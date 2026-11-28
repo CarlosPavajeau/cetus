@@ -135,6 +135,9 @@ mise run gradle-locks                   # rewrite the Gradle lockfiles after cha
   from. Billing emails and notices stay in the worker (`modules/email`).
 - Secrets (PIN, technical key, certificate password and file) are sealed with
   KMS. The `.p12` lives in S3; the database only holds metadata.
+- `/v1` and `/console` load `@TenantScoped` entities with the account
+  (`findForAccount`, or through their checked parent), and every operation that
+  takes an ID has an entry in `CrossAccountMatrix`; the build enforces both.
 
 ## Migrations
 
