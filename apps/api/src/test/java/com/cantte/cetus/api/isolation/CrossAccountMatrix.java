@@ -50,10 +50,16 @@ final class CrossAccountMatrix {
 
     /**
      * {@code operation} is the method and the OpenAPI path; {@code variant} tells apart two entries of one operation.
-     * {@code call} takes the caller and the target.
+     * {@code call} takes the caller and the target. {@code filterOnly} names why the ID only narrows the caller's own
+     * data, so there is no resource of its own to reach: the call on the caller's resources is not checked.
      */
     record Entry(
-            String operation, String variant, Caller caller, BiFunction<Tenant, Tenant, Call> call, Expect expect) {
+            String operation,
+            String variant,
+            Caller caller,
+            BiFunction<Tenant, Tenant, Call> call,
+            Expect expect,
+            String filterOnly) {
 
         String method() {
             return operation.substring(0, operation.indexOf(' '));
@@ -93,51 +99,62 @@ final class CrossAccountMatrix {
 
         api.add(
                 "POST /v1/invoices",
-                (self, t) -> Call.to("/v1/invoices").body(invoice(t.issuerId())),
+                (self, target) -> Call.to("/v1/invoices").body(invoice(target.issuerId())),
                 new Expect(422, "issuer_not_found"));
-        api.add("GET /v1/invoices/{id}", (self, t) -> Call.to("/v1/invoices/" + t.invoiceId()), NOT_FOUND);
+        api.add("GET /v1/invoices/{id}", (self, target) -> Call.to("/v1/invoices/" + target.invoiceId()), NOT_FOUND);
         api.add(
                 "GET /v1/invoices/{id}/files/{file}",
-                (self, t) -> Call.to("/v1/invoices/" + t.invoiceId() + "/files/xml"),
+                (self, target) -> Call.to("/v1/invoices/" + target.invoiceId() + "/files/xml"),
                 NOT_FOUND);
         api.add(
                 "POST /v1/credit-notes",
-                (self, t) -> Call.to("/v1/credit-notes").body(note(t.invoiceId(), "PARTIAL_RETURN")),
+                (self, target) -> Call.to("/v1/credit-notes").body(note(target.invoiceId(), "PARTIAL_RETURN")),
                 NOT_FOUND);
-        api.add("GET /v1/credit-notes/{id}", (self, t) -> Call.to("/v1/credit-notes/" + t.creditNoteId()), NOT_FOUND);
+        api.add(
+                "GET /v1/credit-notes/{id}",
+                (self, target) -> Call.to("/v1/credit-notes/" + target.creditNoteId()),
+                NOT_FOUND);
         api.add(
                 "GET /v1/credit-notes/{id}/files/{file}",
-                (self, t) -> Call.to("/v1/credit-notes/" + t.creditNoteId() + "/files/xml"),
+                (self, target) -> Call.to("/v1/credit-notes/" + target.creditNoteId() + "/files/xml"),
                 NOT_FOUND);
         api.add(
                 "POST /v1/debit-notes",
-                (self, t) -> Call.to("/v1/debit-notes").body(note(t.invoiceId(), "INTEREST")),
+                (self, target) -> Call.to("/v1/debit-notes").body(note(target.invoiceId(), "INTEREST")),
                 NOT_FOUND);
-        api.add("GET /v1/debit-notes/{id}", (self, t) -> Call.to("/v1/debit-notes/" + t.debitNoteId()), NOT_FOUND);
+        api.add(
+                "GET /v1/debit-notes/{id}",
+                (self, target) -> Call.to("/v1/debit-notes/" + target.debitNoteId()),
+                NOT_FOUND);
         api.add(
                 "GET /v1/debit-notes/{id}/files/{file}",
-                (self, t) -> Call.to("/v1/debit-notes/" + t.debitNoteId() + "/files/xml"),
+                (self, target) -> Call.to("/v1/debit-notes/" + target.debitNoteId() + "/files/xml"),
                 NOT_FOUND);
-        api.add("GET /v1/issuers/{id}", (self, t) -> Call.to("/v1/issuers/" + t.issuerId()), NOT_FOUND);
-        api.add("GET /v1/customers/{id}", (self, t) -> Call.to("/v1/customers/" + t.customerId()), NOT_FOUND);
+        api.add("GET /v1/issuers/{id}", (self, target) -> Call.to("/v1/issuers/" + target.issuerId()), NOT_FOUND);
+        api.add("GET /v1/customers/{id}", (self, target) -> Call.to("/v1/customers/" + target.customerId()), NOT_FOUND);
         api.add(
                 "PUT /v1/customers/{id}",
-                (self, t) -> Call.to("/v1/customers/" + t.customerId()).body(customer("Cliente Cambiado SAS")),
+                (self, target) ->
+                        Call.to("/v1/customers/" + target.customerId()).body(customer("Cliente Cambiado SAS")),
                 NOT_FOUND);
-        api.add("GET /v1/products/{id}", (self, t) -> Call.to("/v1/products/" + t.productId()), NOT_FOUND);
+        api.add("GET /v1/products/{id}", (self, target) -> Call.to("/v1/products/" + target.productId()), NOT_FOUND);
         api.add(
                 "PUT /v1/products/{id}",
-                (self, t) -> Call.to("/v1/products/" + t.productId()).body(product("CAMBIO-1")),
+                (self, target) -> Call.to("/v1/products/" + target.productId()).body(product("CAMBIO-1")),
                 NOT_FOUND);
 
-        console.add("GET /console/issuers/{id}", (self, t) -> Call.to("/console/issuers/" + t.issuerId()), NOT_FOUND);
+        console.add(
+                "GET /console/issuers/{id}",
+                (self, target) -> Call.to("/console/issuers/" + target.issuerId()),
+                NOT_FOUND);
         console.add(
                 "PUT /console/issuers/{id}",
-                (self, t) -> Call.to("/console/issuers/" + t.issuerId()).body(issuerUpdate()),
+                (self, target) ->
+                        Call.to("/console/issuers/" + target.issuerId()).body(issuerUpdate()),
                 NOT_FOUND);
         console.add(
                 "PUT /console/issuers/{id}/software",
-                (self, t) -> Call.to("/console/issuers/" + t.issuerId() + "/software")
+                (self, target) -> Call.to("/console/issuers/" + target.issuerId() + "/software")
                         .body(Map.of(
                                 "softwareId",
                                 ConsoleFixtures.SOFTWARE_ID,
@@ -148,7 +165,7 @@ final class CrossAccountMatrix {
                 NOT_FOUND);
         console.add(
                 "PUT /console/issuers/{id}/certificate",
-                (self, t) -> Call.to("/console/issuers/" + t.issuerId() + "/certificate")
+                (self, target) -> Call.to("/console/issuers/" + target.issuerId() + "/certificate")
                         .body(Map.of(
                                 "pkcs12Base64",
                                 ConsoleFixtures.certificateBase64(),
@@ -157,206 +174,232 @@ final class CrossAccountMatrix {
                 NOT_FOUND);
         console.add(
                 "GET /console/issuers/{id}/numbering-ranges",
-                (self, t) -> Call.to("/console/issuers/" + t.issuerId() + "/numbering-ranges"),
+                (self, target) -> Call.to("/console/issuers/" + target.issuerId() + "/numbering-ranges"),
                 NOT_FOUND);
         console.add(
                 "POST /console/issuers/{id}/numbering-ranges",
-                (self, t) -> Call.to("/console/issuers/" + t.issuerId() + "/numbering-ranges")
+                (self, target) -> Call.to("/console/issuers/" + target.issuerId() + "/numbering-ranges")
                         .body(ConsoleFixtures.rangeRequest("SETX")),
                 NOT_FOUND);
         for (String action : List.of("verification", "technical-key-from-dian")) {
             String operation = "POST /console/issuers/{id}/numbering-ranges/{rangeId}/" + action;
             console.add(
                     operation,
-                    (self, t) -> Call.to(
-                            "/console/issuers/" + t.issuerId() + "/numbering-ranges/" + t.rangeId() + "/" + action),
+                    (self, target) -> Call.to("/console/issuers/" + target.issuerId() + "/numbering-ranges/"
+                            + target.rangeId() + "/" + action),
                     NOT_FOUND);
             console.add(
                     operation,
                     "own issuer",
-                    (self, t) -> Call.to(
-                            "/console/issuers/" + self.issuerId() + "/numbering-ranges/" + t.rangeId() + "/" + action),
+                    (self, target) -> Call.to("/console/issuers/" + self.issuerId() + "/numbering-ranges/"
+                            + target.rangeId() + "/" + action),
                     NOT_FOUND);
         }
         console.add(
                 "POST /console/issuers/{id}/promote",
-                (self, t) -> Call.to("/console/issuers/" + t.issuerId() + "/promote"),
+                (self, target) -> Call.to("/console/issuers/" + target.issuerId() + "/promote"),
                 NOT_FOUND);
 
         console.add(
                 "GET /console/documents",
                 "issuerId",
-                (self, t) -> Call.to("/console/documents").query("issuerId", t.issuerId()),
+                (self, target) -> Call.to("/console/documents").query("issuerId", target.issuerId()),
                 new Expect(200, null, Map.of("items.size()", 0)));
         console.add(
                 "GET /console/documents",
                 "batchId",
-                (self, t) -> Call.to("/console/documents").query("batchId", t.batchId()),
+                (self, target) -> Call.to("/console/documents").query("batchId", target.batchId()),
                 new Expect(200, null, Map.of("items.size()", 0)));
         console.add(
                 "POST /console/documents/invoices",
-                (self, t) -> Call.to("/console/documents/invoices").body(invoice(t.issuerId())),
+                (self, target) -> Call.to("/console/documents/invoices").body(invoice(target.issuerId())),
                 NOT_FOUND);
         console.add(
-                "GET /console/documents/{id}", (self, t) -> Call.to("/console/documents/" + t.invoiceId()), NOT_FOUND);
+                "GET /console/documents/{id}",
+                (self, target) -> Call.to("/console/documents/" + target.invoiceId()),
+                NOT_FOUND);
         console.add(
                 "GET /console/documents/{id}/files/{file}",
-                (self, t) -> Call.to("/console/documents/" + t.invoiceId() + "/files/xml"),
+                (self, target) -> Call.to("/console/documents/" + target.invoiceId() + "/files/xml"),
                 NOT_FOUND);
         console.add(
                 "POST /console/documents/{id}/credit-notes",
-                (self, t) -> Call.to("/console/documents/" + t.invoiceId() + "/credit-notes")
+                (self, target) -> Call.to("/console/documents/" + target.invoiceId() + "/credit-notes")
                         .body(noteLines("PARTIAL_RETURN")),
                 NOT_FOUND);
         console.add(
                 "POST /console/documents/{id}/debit-notes",
-                (self, t) -> Call.to("/console/documents/" + t.invoiceId() + "/debit-notes")
+                (self, target) -> Call.to("/console/documents/" + target.invoiceId() + "/debit-notes")
                         .body(noteLines("INTEREST")),
                 NOT_FOUND);
         console.add(
                 "POST /console/documents/{id}/deliveries",
-                (self, t) -> Call.to("/console/documents/" + t.invoiceId() + "/deliveries")
+                (self, target) -> Call.to("/console/documents/" + target.invoiceId() + "/deliveries")
                         .body(Map.of("email", "otro@cliente.test")),
                 NOT_FOUND);
         console.add(
                 "POST /console/documents/{id}/cancellation",
-                (self, t) -> Call.to("/console/documents/" + t.invoiceId() + "/cancellation")
+                (self, target) -> Call.to("/console/documents/" + target.invoiceId() + "/cancellation")
                         .body(Map.of("description", "Error en el valor")),
                 NOT_FOUND);
 
         console.add(
                 "POST /console/document-batches",
-                (self, t) -> Call.to("/console/document-batches")
-                        .body(Map.of("issuerId", t.issuerId().toString(), "items", List.of(batchItem()))),
+                (self, target) -> Call.to("/console/document-batches")
+                        .body(Map.of("issuerId", target.issuerId().toString(), "items", List.of(batchItem()))),
                 NOT_FOUND);
         console.add(
                 "GET /console/document-batches/same-file",
-                (self, t) -> Call.to("/console/document-batches/same-file")
-                        .query("issuerId", t.issuerId())
+                (self, target) -> Call.to("/console/document-batches/same-file")
+                        .query("issuerId", target.issuerId())
                         .query("fileSha256", "b".repeat(64)),
                 NOT_FOUND);
         console.add(
                 "GET /console/document-batches/{id}",
-                (self, t) -> Call.to("/console/document-batches/" + t.batchId()),
+                (self, target) -> Call.to("/console/document-batches/" + target.batchId()),
                 NOT_FOUND);
         console.add(
                 "GET /console/document-batches/{id}/documents",
-                (self, t) -> Call.to("/console/document-batches/" + t.batchId() + "/documents"),
+                (self, target) -> Call.to("/console/document-batches/" + target.batchId() + "/documents"),
                 NOT_FOUND);
         console.add(
                 "GET /console/document-batches/{id}/result.csv",
-                (self, t) -> Call.to("/console/document-batches/" + t.batchId() + "/result.csv"),
+                (self, target) -> Call.to("/console/document-batches/" + target.batchId() + "/result.csv"),
                 NOT_FOUND);
-        console.add(
+        console.addFilter(
                 "DELETE /console/document-batches/senders/{userId}",
-                (self, t) ->
-                        Call.to("/console/document-batches/senders/" + t.user().userId()),
-                new Expect(204, null));
+                (self, target) -> Call.to(
+                        "/console/document-batches/senders/" + target.user().userId()),
+                new Expect(204, null),
+                "It forgets the user on the caller's own batches; the footprint shows B's stay");
 
         console.add(
                 "GET /console/metrics",
-                (self, t) -> Call.to("/console/metrics")
-                        .query("issuerId", t.issuerId())
+                (self, target) -> Call.to("/console/metrics")
+                        .query("issuerId", target.issuerId())
                         .query("from", LocalDate.now().minusDays(7).toString())
                         .query("to", LocalDate.now().plusDays(1).toString()),
                 new Expect(200, null, Map.of("totals.total", 0)));
-        console.add(
+        console.addFilter(
                 "GET /console/alerts",
-                (self, t) -> Call.to("/console/alerts").query("issuerId", t.issuerId()),
-                new Expect(200, null));
+                (self, target) -> Call.to("/console/alerts").query("issuerId", target.issuerId()),
+                new Expect(200, null),
+                "It narrows the caller's alerts; the answer must show nothing of B");
 
-        console.add("GET /console/api-keys/{id}", (self, t) -> Call.to("/console/api-keys/" + t.apiKeyId()), NOT_FOUND);
+        console.add(
+                "GET /console/api-keys/{id}",
+                (self, target) -> Call.to("/console/api-keys/" + target.apiKeyId()),
+                NOT_FOUND);
         console.add(
                 "GET /console/audit-log/{id}",
-                (self, t) -> Call.to("/console/audit-log/" + t.auditEntryId()),
+                (self, target) -> Call.to("/console/audit-log/" + target.auditEntryId()),
                 NOT_FOUND);
         console.add(
-                "GET /console/customers/{id}", (self, t) -> Call.to("/console/customers/" + t.customerId()), NOT_FOUND);
+                "GET /console/customers/{id}",
+                (self, target) -> Call.to("/console/customers/" + target.customerId()),
+                NOT_FOUND);
         console.add(
                 "PUT /console/customers/{id}",
-                (self, t) -> Call.to("/console/customers/" + t.customerId()).body(customer("Cliente Cambiado SAS")),
+                (self, target) ->
+                        Call.to("/console/customers/" + target.customerId()).body(customer("Cliente Cambiado SAS")),
                 NOT_FOUND);
         console.add(
-                "GET /console/products/{id}", (self, t) -> Call.to("/console/products/" + t.productId()), NOT_FOUND);
+                "GET /console/products/{id}",
+                (self, target) -> Call.to("/console/products/" + target.productId()),
+                NOT_FOUND);
         console.add(
                 "PUT /console/products/{id}",
-                (self, t) -> Call.to("/console/products/" + t.productId()).body(product("CAMBIO-2")),
+                (self, target) ->
+                        Call.to("/console/products/" + target.productId()).body(product("CAMBIO-2")),
                 NOT_FOUND);
 
         console.add(
                 "GET /console/webhook-endpoints/{id}",
-                (self, t) -> Call.to("/console/webhook-endpoints/" + t.endpointId()),
+                (self, target) -> Call.to("/console/webhook-endpoints/" + target.endpointId()),
                 NOT_FOUND);
         console.add(
                 "GET /console/webhook-endpoints/{id}/deliveries",
-                (self, t) -> Call.to("/console/webhook-endpoints/" + t.endpointId() + "/deliveries"),
+                (self, target) -> Call.to("/console/webhook-endpoints/" + target.endpointId() + "/deliveries"),
                 NOT_FOUND);
         console.add(
                 "POST /console/webhook-endpoints/{id}/deliveries/{deliveryId}/retry",
-                (self, t) -> Call.to("/console/webhook-endpoints/" + t.endpointId() + "/deliveries/"
-                        + t.webhookDeliveryId() + "/retry"),
+                (self, target) -> Call.to("/console/webhook-endpoints/" + target.endpointId() + "/deliveries/"
+                        + target.webhookDeliveryId() + "/retry"),
                 NOT_FOUND);
         console.add(
                 "POST /console/webhook-endpoints/{id}/deliveries/{deliveryId}/retry",
                 "own endpoint",
-                (self, t) -> Call.to("/console/webhook-endpoints/" + self.endpointId() + "/deliveries/"
-                        + t.webhookDeliveryId() + "/retry"),
+                (self, target) -> Call.to("/console/webhook-endpoints/" + self.endpointId() + "/deliveries/"
+                        + target.webhookDeliveryId() + "/retry"),
                 NOT_FOUND);
 
         console.add(
                 "POST /console/orders",
-                (self, t) -> Call.to("/console/orders").body(Map.of("planVersionId", t.packageVersionId())),
+                (self, target) -> Call.to("/console/orders").body(Map.of("planVersionId", target.packageVersionId())),
                 new Expect(422, "plan_version_not_offered"));
         console.add(
                 "PUT /console/subscription/plan-next",
-                (self, t) -> Call.to("/console/subscription/plan-next")
-                        .body(Map.of("planVersionId", t.subscriptionVersionId())),
+                (self, target) -> Call.to("/console/subscription/plan-next")
+                        .body(Map.of("planVersionId", target.subscriptionVersionId())),
                 new Expect(422, "plan_version_not_offered"));
-        console.add("GET /console/orders/{id}", (self, t) -> Call.to("/console/orders/" + t.orderId()), NOT_FOUND);
+        console.add(
+                "GET /console/orders/{id}",
+                (self, target) -> Call.to("/console/orders/" + target.orderId()),
+                NOT_FOUND);
         console.add(
                 "GET /console/orders/{id}/invoice/files/{file}",
-                (self, t) -> Call.to("/console/orders/" + t.orderId() + "/invoice/files/pdf"),
+                (self, target) -> Call.to("/console/orders/" + target.orderId() + "/invoice/files/pdf"),
                 NOT_FOUND);
         console.add(
                 "GET /console/orders/{id}/credit-notes/{documentId}/files/{file}",
-                (self, t) ->
-                        Call.to("/console/orders/" + t.orderId() + "/credit-notes/" + t.creditNoteId() + "/files/xml"),
+                (self, target) -> Call.to("/console/orders/" + target.orderId() + "/credit-notes/"
+                        + target.creditNoteId() + "/files/xml"),
                 NOT_FOUND);
         console.add(
                 "GET /console/orders/{id}/credit-notes/{documentId}/files/{file}",
                 "own order",
-                (self, t) -> Call.to(
-                        "/console/orders/" + self.orderId() + "/credit-notes/" + t.creditNoteId() + "/files/xml"),
+                (self, target) -> Call.to(
+                        "/console/orders/" + self.orderId() + "/credit-notes/" + target.creditNoteId() + "/files/xml"),
                 NOT_FOUND);
         console.add(
                 "POST /console/orders/{id}/charge",
-                (self, t) -> Call.to("/console/orders/" + t.orderId() + "/charge"),
+                (self, target) -> Call.to("/console/orders/" + target.orderId() + "/charge"),
                 NOT_FOUND);
 
         console.add(
                 "POST /console/support-tickets",
-                (self, t) -> Call.to("/console/support-tickets")
-                        .body(Map.of("message", "Ayuda", "priority", "LOW", "issuerId", t.issuerId())),
+                (self, target) -> Call.to("/console/support-tickets")
+                        .body(Map.of("message", "Ayuda", "priority", "LOW", "issuerId", target.issuerId())),
                 NOT_FOUND);
 
         // Destructive operations last: the call that reaches the caller's own resources removes them.
-        api.add("DELETE /v1/customers/{id}", (self, t) -> Call.to("/v1/customers/" + t.customerSpareId()), NOT_FOUND);
-        api.add("DELETE /v1/products/{id}", (self, t) -> Call.to("/v1/products/" + t.productSpareId()), NOT_FOUND);
-        console.add(
-                "DELETE /console/customers/{id}",
-                (self, t) -> Call.to("/console/customers/" + t.customerId()),
+        api.add(
+                "DELETE /v1/customers/{id}",
+                (self, target) -> Call.to("/v1/customers/" + target.customerIdSpare()),
+                NOT_FOUND);
+        api.add(
+                "DELETE /v1/products/{id}",
+                (self, target) -> Call.to("/v1/products/" + target.productIdSpare()),
                 NOT_FOUND);
         console.add(
-                "DELETE /console/products/{id}", (self, t) -> Call.to("/console/products/" + t.productId()), NOT_FOUND);
+                "DELETE /console/customers/{id}",
+                (self, target) -> Call.to("/console/customers/" + target.customerId()),
+                NOT_FOUND);
         console.add(
-                "DELETE /console/api-keys/{id}", (self, t) -> Call.to("/console/api-keys/" + t.apiKeyId()), NOT_FOUND);
+                "DELETE /console/products/{id}",
+                (self, target) -> Call.to("/console/products/" + target.productId()),
+                NOT_FOUND);
+        console.add(
+                "DELETE /console/api-keys/{id}",
+                (self, target) -> Call.to("/console/api-keys/" + target.apiKeyId()),
+                NOT_FOUND);
         console.add(
                 "DELETE /console/webhook-endpoints/{id}",
-                (self, t) -> Call.to("/console/webhook-endpoints/" + t.endpointId()),
+                (self, target) -> Call.to("/console/webhook-endpoints/" + target.endpointId()),
                 NOT_FOUND);
         console.add(
                 "POST /console/webhook-endpoints/{id}/enable",
-                (self, t) -> Call.to("/console/webhook-endpoints/" + t.endpointId() + "/enable")
+                (self, target) -> Call.to("/console/webhook-endpoints/" + target.endpointId() + "/enable")
                         .body(Map.of("redeliver", true)),
                 NOT_FOUND);
         return List.copyOf(entries);
@@ -369,7 +412,11 @@ final class CrossAccountMatrix {
         }
 
         void add(String operation, String variant, BiFunction<Tenant, Tenant, Call> call, Expect expect) {
-            entries.add(new Entry(operation, variant, caller, call, expect));
+            entries.add(new Entry(operation, variant, caller, call, expect, ""));
+        }
+
+        void addFilter(String operation, BiFunction<Tenant, Tenant, Call> call, Expect expect, String reason) {
+            entries.add(new Entry(operation, "", caller, call, expect, reason));
         }
     }
 

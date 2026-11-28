@@ -48,15 +48,15 @@ public record TwoAccounts(Tenant a, Tenant b) {
             UUID webhookDeliveryId,
             UUID apiKeyId,
             UUID customerId,
-            UUID customerSpareId,
+            UUID customerIdSpare,
             String customerName,
             UUID productId,
-            UUID productSpareId,
+            UUID productIdSpare,
             UUID orderId,
             UUID packageVersionId,
             UUID subscriptionVersionId,
             UUID ticketId,
-            String pendingContactEmail,
+            String contactEmailPending,
             long auditEntryId) {
 
         /** What the other account must never see of this one: its IDs and the names it chose. */
@@ -75,15 +75,15 @@ public record TwoAccounts(Tenant a, Tenant b) {
                     webhookDeliveryId.toString(),
                     apiKeyId.toString(),
                     customerId.toString(),
-                    customerSpareId.toString(),
+                    customerIdSpare.toString(),
                     customerName,
                     productId.toString(),
-                    productSpareId.toString(),
+                    productIdSpare.toString(),
                     orderId.toString(),
                     packageVersionId.toString(),
                     subscriptionVersionId.toString(),
                     ticketId.toString(),
-                    pendingContactEmail,
+                    contactEmailPending,
                     user.userId(),
                     user.email());
         }
@@ -159,9 +159,9 @@ public record TwoAccounts(Tenant a, Tenant b) {
 
         String customerName = "Cliente " + tag + " SAS";
         UUID customerId = customer(user, customerName, "900888777");
-        UUID customerSpareId = customer(user, customerName, "900888778");
+        UUID customerIdSpare = customer(user, customerName, "900888778");
         UUID productId = product(user, "SRV-" + tag);
-        UUID productSpareId = product(user, "SRV2-" + tag);
+        UUID productIdSpare = product(user, "SRV2-" + tag);
 
         user.request()
                 .body(Map.of(
@@ -206,9 +206,9 @@ public record TwoAccounts(Tenant a, Tenant b) {
                 .statusCode(201)
                 .extract()
                 .path("id"));
-        String pendingContactEmail = "tecnico-" + tag + "@cuenta.test";
+        String contactEmailPending = "tecnico-" + tag + "@cuenta.test";
         user.request()
-                .body(Map.of("email", pendingContactEmail))
+                .body(Map.of("email", contactEmailPending))
                 .put("/console/contacts/TECHNICAL")
                 .then()
                 .statusCode(200);
@@ -237,15 +237,15 @@ public record TwoAccounts(Tenant a, Tenant b) {
                 webhookDeliveryId,
                 apiKeyId,
                 customerId,
-                customerSpareId,
+                customerIdSpare,
                 customerName,
                 productId,
-                productSpareId,
+                productIdSpare,
                 orderId,
                 packageVersionId,
                 subscriptionVersionId,
                 ticketId,
-                pendingContactEmail,
+                contactEmailPending,
                 auditEntryId);
     }
 

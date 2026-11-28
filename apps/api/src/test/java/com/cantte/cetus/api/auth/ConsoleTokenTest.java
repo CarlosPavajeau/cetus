@@ -31,10 +31,10 @@ class ConsoleTokenTest {
         String accountId = bootstrap(victim, "Victima SAS");
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
-        PrivateKey foreignKey = generator.generateKeyPair().getPrivate();
+        PrivateKey keyForeign = generator.generateKeyPair().getPrivate();
 
         List<String> forged = List.of(
-                claims(victim, "https://console.test", "cetus-api").sign(foreignKey),
+                claims(victim, "https://console.test", "cetus-api").sign(keyForeign),
                 claims(victim, "https://attacker.test", "cetus-api").sign(),
                 claims(victim, "https://console.test", null).sign(),
                 claims(victim, "https://console.test", "otra-api").sign(),

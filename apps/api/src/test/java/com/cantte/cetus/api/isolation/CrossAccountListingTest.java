@@ -87,7 +87,7 @@ class CrossAccountListingTest {
                 Listing.console("/console/orders", tenant -> tenant.orderId().toString()),
                 Listing.console(
                         "/console/support-tickets", tenant -> tenant.ticketId().toString()),
-                Listing.console("/console/contacts", Tenant::pendingContactEmail),
+                Listing.console("/console/contacts", Tenant::contactEmailPending),
                 Listing.console(
                         "/console/plans", tenant -> tenant.packageVersionId().toString()),
                 Listing.console(
@@ -165,12 +165,12 @@ class CrossAccountListingTest {
             b.marks().stream().filter(body::contains).forEach(mark -> failures.add(label + ": shows B's " + mark));
             if (listing.own() != null) {
                 String own = listing.own().apply(a);
-                String ownBody = request(listing, a)
+                String bodyOwn = request(listing, a)
                         .queryParams(listing.query().apply(a))
                         .get(listing.path())
                         .asString();
-                if (!ownBody.contains(own)) {
-                    failures.add(label + ": does not show A's own " + own + ", so it proves nothing: " + ownBody);
+                if (!bodyOwn.contains(own)) {
+                    failures.add(label + ": does not show A's own " + own + ", so it proves nothing: " + bodyOwn);
                 }
             }
         }

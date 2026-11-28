@@ -16,31 +16,32 @@ test("a person cannot make an organization they do not belong to active, nor rea
   organization,
 }) => {
   const other = await createOrganization("Ajena SAS");
-  const ownId = await tokenOrganization(organization);
-  const otherId = await tokenOrganization(other);
+  const idOwn = await tokenOrganization(organization);
+  const idOther = await tokenOrganization(other);
 
   const switched = await organization.authResponse("/organization/set-active", {
-    organizationId: otherId,
+    organizationId: idOther,
   });
   expect(switched.status).toBe(403);
   // Better Auth also leaves the session with no active organization: the next token names none.
   expect(await tokenOrganization(organization)).toBeNull();
 
-  await organization.auth("/organization/set-active", { organizationId: ownId });
+  await organization.auth("/organization/set-active", { organizationId: idOwn });
   const read = await organization.authResponse(
-    `/organization/get-full-organization?organizationId=${otherId}`,
+    `/organization/get-full-organization?organizationId=${idOther}`,
   );
-  expect(await read.text()).not.toContain(otherId);
-  expect(await tokenOrganization(organization)).not.toBe(otherId);
+  expect(read.status).toBe(403);
+  expect(await read.text()).not.toContain(idOther);
+  expect(await tokenOrganization(organization)).not.toBe(idOther);
 
-  await organization.auth("/organization/set-active", { organizationId: ownId });
-  expect(await tokenOrganization(organization)).toBe(ownId);
+  await organization.auth("/organization/set-active", { organizationId: idOwn });
+  expect(await tokenOrganization(organization)).toBe(idOwn);
 
   const account = await organization.api("/console/account");
-  const otherAccount = await other.api("/console/account");
+  const accountOther = await other.api("/console/account");
   expect(account.status).toBe(200);
   const accountIds = type({ id: "string" });
   expect(accountIds.assert(await account.json()).id).not.toBe(
-    accountIds.assert(await otherAccount.json()).id,
+    accountIds.assert(await accountOther.json()).id,
   );
 });

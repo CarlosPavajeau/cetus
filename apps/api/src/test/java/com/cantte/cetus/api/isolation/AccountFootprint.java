@@ -106,10 +106,10 @@ final class AccountFootprint {
         if (depth < DEPTH_MAX) {
             for (String[] foreignKey : parents.getOrDefault(table, List.of())) {
                 String parent = foreignKey[1];
-                String parentPredicate = predicate(parent, columns, parents, depth + 1);
-                if (parentPredicate != null && !parent.equals("accounts")) {
+                String predicateParent = predicate(parent, columns, parents, depth + 1);
+                if (predicateParent != null && !parent.equals("accounts")) {
                     conditions.add("t.%s IN (SELECT t.id FROM billing.%s t WHERE %s)"
-                            .formatted(foreignKey[0], parent, parentPredicate));
+                            .formatted(foreignKey[0], parent, predicateParent));
                 }
             }
         }

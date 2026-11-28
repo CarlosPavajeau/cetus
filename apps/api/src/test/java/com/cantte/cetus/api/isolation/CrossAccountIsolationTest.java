@@ -41,6 +41,9 @@ class CrossAccountIsolationTest {
                 failures.add(entry.label() + ": wrote B's rows in " + changed(before, after));
             }
 
+            if (!entry.filterOnly().isEmpty()) {
+                continue;
+            }
             Response own = send(entry, a, entry.call().apply(a, a));
             if (!reaches(entry.expect(), own)) {
                 failures.add(entry.label() + ": the same call on A's own resources answered " + own.statusCode() + " "
@@ -89,10 +92,8 @@ class CrossAccountIsolationTest {
             return status != crossed.status() || !Objects.equals(code(own), crossed.code());
         }
         return status < 300
-                && (crossed.body().isEmpty()
-                        || crossed.body().entrySet().stream()
-                                .anyMatch(each ->
-                                        !each.getValue().equals(own.jsonPath().get(each.getKey()))));
+                && crossed.body().entrySet().stream()
+                        .anyMatch(each -> !each.getValue().equals(own.jsonPath().get(each.getKey())));
     }
 
     private static Response send(Entry entry, Tenant caller, Call call) {

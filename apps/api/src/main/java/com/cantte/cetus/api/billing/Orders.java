@@ -161,7 +161,6 @@ public class Orders {
      * A short-lived URL to one of the files of the order's invoice. The invoice belongs to Cetus' own account, so it
      * is reached only through an order of the caller's account.
      */
-    @SuppressWarnings("TenantUnscopedLookup")
     @Transactional(Transactional.TxType.MANDATORY)
     public DocumentFiles.DocumentFileResponse invoiceFile(UUID accountId, UUID orderId, String file) {
         BillingOrderEntity order = BillingOrderEntity.findForAccount(accountId, orderId)
@@ -169,6 +168,7 @@ public class Orders {
         if (order.invoiceDocumentId == null) {
             throw new DocumentFiles.FileNotAvailable(file);
         }
+        @SuppressWarnings("TenantUnscopedLookup")
         DocumentEntity invoice = DocumentEntity.findById(order.invoiceDocumentId);
         return files.presign(invoice.accountId, invoice.environment, invoice.id, invoice.documentType, file);
     }
@@ -177,7 +177,6 @@ public class Orders {
      * A short-lived URL to one of the files of a credit note of money that went back from the order; like the
      * invoice, it belongs to Cetus' own account and is reached only through the order.
      */
-    @SuppressWarnings("TenantUnscopedLookup")
     @Transactional(Transactional.TxType.MANDATORY)
     public DocumentFiles.DocumentFileResponse creditNoteFile(
             UUID accountId, UUID orderId, UUID documentId, String file) {
@@ -188,6 +187,7 @@ public class Orders {
         if (!credited) {
             throw new NotFoundException("Credit note not found");
         }
+        @SuppressWarnings("TenantUnscopedLookup")
         DocumentEntity note = DocumentEntity.findById(documentId);
         return files.presign(note.accountId, note.environment, note.id, note.documentType, file);
     }

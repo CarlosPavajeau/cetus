@@ -116,8 +116,8 @@ public class AdminSupportResource {
     @Path("/support-tickets/{id}")
     @Transactional
     @APIResponse(responseCode = "200", description = "OK")
-    @SuppressWarnings("TenantUnscopedLookup")
     public AdminTicketDetailView get(@PathParam("id") UUID id) {
+        @SuppressWarnings("TenantUnscopedLookup")
         SupportTicketEntity ticket = SupportTicketEntity.<SupportTicketEntity>findByIdOptional(id)
                 .orElseThrow(() -> new NotFoundException("Ticket not found"));
         return detail(ticket);
@@ -127,9 +127,9 @@ public class AdminSupportResource {
     @Path("/support-tickets/{id}/status")
     @Transactional
     @APIResponse(responseCode = "200", description = "OK")
-    @SuppressWarnings("TenantUnscopedLookup")
     public AdminTicketDetailView changeStatus(
             @PathParam("id") UUID id, @Valid @NotNull ChangeTicketStatusRequest request) {
+        @SuppressWarnings("TenantUnscopedLookup")
         SupportTicketEntity ticket = SupportTicketEntity.<SupportTicketEntity>findByIdOptional(
                         id, LockModeType.PESSIMISTIC_WRITE)
                 .orElseThrow(() -> new NotFoundException("Ticket not found"));
