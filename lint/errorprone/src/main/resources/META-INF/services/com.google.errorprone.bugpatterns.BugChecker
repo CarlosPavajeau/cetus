@@ -1,1 +1,2 @@
 com.cantte.cetus.lint.errorprone.RawJsonInTests
+com.cantte.cetus.lint.errorprone.TenantUnscopedLookup

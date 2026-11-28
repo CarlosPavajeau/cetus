@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** The address that receives an account's notices of one category; see V18. */
+@TenantScoped
 @Entity
 @Table(name = "account_contacts")
 public class AccountContactEntity extends PanacheEntityBase {

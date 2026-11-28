@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** A month of a subscription; see V38. */
+@TenantScoped(via = "subscription")
 @Entity
 @Table(name = "subscription_periods")
 public class SubscriptionPeriodEntity extends PanacheEntityBase {

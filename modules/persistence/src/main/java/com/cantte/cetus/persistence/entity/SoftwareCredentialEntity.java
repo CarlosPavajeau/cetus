@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,6 +13,7 @@ import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
 /** Software ID, PIN (sealed) and test set id registered in the DIAN portal. */
+@TenantScoped(via = "issuer")
 @Entity
 @Table(name = "issuer_software_credentials")
 public class SoftwareCredentialEntity extends PanacheEntityBase {

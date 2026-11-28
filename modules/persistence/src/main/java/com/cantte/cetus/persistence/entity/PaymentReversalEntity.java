@@ -1,6 +1,7 @@
 package com.cantte.cetus.persistence.entity;
 
 import com.cantte.cetus.domain.Ids;
+import com.cantte.cetus.persistence.TenantScoped;
 import com.cantte.cetus.persistence.audit.Actor;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
@@ -18,6 +19,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** Money that goes back from a paid order, a refund or a chargeback (V41), or a payment it could not take (V50). */
+@TenantScoped
 @Entity
 @Table(name = "payment_reversals")
 public class PaymentReversalEntity extends PanacheEntityBase {

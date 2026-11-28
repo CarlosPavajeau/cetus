@@ -15,7 +15,6 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.NotFoundException;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -30,7 +29,7 @@ public class BillingProfiles {
 
     @Transactional(Transactional.TxType.MANDATORY)
     public BillingProfileView get(UUID accountId) {
-        return Optional.<BillingProfileEntity>ofNullable(BillingProfileEntity.findById(accountId))
+        return BillingProfileEntity.findForAccount(accountId)
                 .map(BillingProfileView::from)
                 .orElseThrow(() -> new NotFoundException("The account has no billing profile yet"));
     }
@@ -47,7 +46,8 @@ public class BillingProfiles {
                 .createNativeQuery("SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:key, 0))")
                 .setParameter("key", "billing-profile:" + accountId)
                 .getSingleResult();
-        BillingProfileEntity profile = BillingProfileEntity.findById(accountId);
+        BillingProfileEntity profile =
+                BillingProfileEntity.findForAccount(accountId).orElse(null);
         if (profile == null) {
             profile = new BillingProfileEntity();
             profile.accountId = accountId;

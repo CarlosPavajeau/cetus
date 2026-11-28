@@ -2,6 +2,7 @@ package com.cantte.cetus.persistence.entity;
 
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.NumberingAuthorization;
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+@TenantScoped(via = "issuer")
 @Entity
 @Table(name = "numbering_ranges")
 public class NumberingRangeEntity extends PanacheEntityBase {

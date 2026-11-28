@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,6 +17,7 @@ import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /** Hand-over of a validated document (AttachedDocument + PDF) to its customer. */
+@TenantScoped(via = "document")
 @Entity
 @Table(name = "document_deliveries")
 public class DocumentDeliveryEntity extends PanacheEntityBase {

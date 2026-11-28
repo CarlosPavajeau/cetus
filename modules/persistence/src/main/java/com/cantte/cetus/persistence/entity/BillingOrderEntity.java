@@ -2,6 +2,7 @@ package com.cantte.cetus.persistence.entity;
 
 import com.cantte.cetus.domain.Ids;
 import com.cantte.cetus.domain.model.Party;
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,6 +21,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /** What an account buys and what it pays; see V34. */
+@TenantScoped
 @Entity
 @Table(name = "billing_orders")
 public class BillingOrderEntity extends PanacheEntityBase {
@@ -193,7 +195,7 @@ public class BillingOrderEntity extends PanacheEntityBase {
         return Optional.ofNullable(findById(id, LockModeType.PESSIMISTIC_WRITE));
     }
 
-    public static Optional<BillingOrderEntity> findForAccount(UUID id, UUID accountId) {
+    public static Optional<BillingOrderEntity> findForAccount(UUID accountId, UUID id) {
         return find("id = ?1 and accountId = ?2", id, accountId).firstResultOptional();
     }
 

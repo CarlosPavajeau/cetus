@@ -3,6 +3,7 @@ package com.cantte.cetus.persistence.entity;
 import com.cantte.cetus.domain.model.LineInput;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PaymentInfo;
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,6 +19,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /** One invoice of a batch, at its position; see V60. */
+@TenantScoped(via = "batch")
 @Entity
 @Table(name = "document_batch_items")
 @IdClass(DocumentBatchItemEntity.Key.class)

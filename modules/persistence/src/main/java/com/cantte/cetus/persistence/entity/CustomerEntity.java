@@ -3,6 +3,7 @@ package com.cantte.cetus.persistence.entity;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.IdentificationType;
 import com.cantte.cetus.domain.model.Party;
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -19,6 +20,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /** A customer saved in an account's catalog for one environment; see V22. */
+@TenantScoped
 @Entity
 @Table(name = "customers")
 public class CustomerEntity extends PanacheEntityBase {

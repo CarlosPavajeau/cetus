@@ -60,7 +60,8 @@ public class CertificateUploadResource {
     public UploadLinkView get(@PathParam("token") @Pattern(regexp = TOKEN) String token) {
         CertificateUploadLinkEntity link =
                 CertificateUploadLinkEntity.findUsable(ApiKeys.hash(token)).orElseThrow(UploadLinkNotFound::new);
-        IssuerEntity issuer = IssuerEntity.findById(link.issuerId);
+        IssuerEntity issuer =
+                IssuerEntity.findForAccount(link.accountId, link.issuerId).orElseThrow();
         return new UploadLinkView(issuer.legalName, issuer.nit, issuer.environment, link.expiresAt);
     }
 
@@ -77,7 +78,8 @@ public class CertificateUploadResource {
         if (account.status != AccountEntity.Status.ACTIVE) {
             throw new DomainException("account_suspended", "This account is suspended");
         }
-        IssuerEntity issuer = IssuerEntity.findById(link.issuerId);
+        IssuerEntity issuer =
+                IssuerEntity.findForAccount(link.accountId, link.issuerId).orElseThrow();
         var certificate = onboarding.setCertificate(
                 issuer,
                 request,

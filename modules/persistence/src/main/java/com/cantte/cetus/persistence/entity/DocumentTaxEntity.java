@@ -1,6 +1,7 @@
 package com.cantte.cetus.persistence.entity;
 
 import com.cantte.cetus.domain.model.TaxType;
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +16,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /** Tax of a line (line set) or a document-level subtotal (line null). */
+@TenantScoped(via = "line")
 @Entity
 @Table(name = "document_taxes")
 public class DocumentTaxEntity extends PanacheEntityBase {

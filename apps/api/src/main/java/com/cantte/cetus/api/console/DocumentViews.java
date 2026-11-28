@@ -127,8 +127,10 @@ public final class DocumentViews {
 
         static DocumentDetail from(DocumentEntity doc, IssuerEntity issuer) {
             boolean invoice = doc.documentType == DocumentType.INVOICE;
-            DocumentEntity referenced =
-                    doc.referencedDocumentId == null ? null : DocumentEntity.findById(doc.referencedDocumentId);
+            DocumentEntity referenced = doc.referencedDocumentId == null
+                    ? null
+                    : DocumentEntity.findForAccount(doc.accountId, doc.referencedDocumentId, doc.environment)
+                            .orElseThrow();
             return new DocumentDetail(
                     doc.id,
                     doc.environment,

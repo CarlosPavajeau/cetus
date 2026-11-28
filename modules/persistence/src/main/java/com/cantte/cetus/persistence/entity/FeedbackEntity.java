@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 /** An opinion or idea shared from the console's help page; see V28. */
+@TenantScoped
 @Entity
 @Table(name = "feedback")
 public class FeedbackEntity extends PanacheEntityBase {

@@ -1,6 +1,7 @@
 package com.cantte.cetus.persistence.entity;
 
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -21,6 +22,7 @@ import org.hibernate.generator.EventType;
 import org.hibernate.type.SqlTypes;
 
 /** A URL of the integrator that receives the events of its documents in one environment. */
+@TenantScoped
 @Entity
 @Table(name = "webhook_endpoints")
 public class WebhookEndpointEntity extends PanacheEntityBase {

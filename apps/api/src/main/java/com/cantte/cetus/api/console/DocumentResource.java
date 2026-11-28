@@ -160,7 +160,8 @@ public class DocumentResource {
     @APIResponse(responseCode = "200", description = "OK")
     public DocumentDetail get(@PathParam("id") UUID id) {
         DocumentEntity doc = find(id);
-        return DocumentDetail.from(doc, IssuerEntity.findById(doc.issuerId));
+        return DocumentDetail.from(
+                doc, IssuerEntity.findForAccount(doc.accountId, doc.issuerId).orElseThrow());
     }
 
     /**

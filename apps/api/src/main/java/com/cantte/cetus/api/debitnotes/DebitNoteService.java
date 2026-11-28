@@ -29,7 +29,8 @@ public class DebitNoteService {
     @Transactional(Transactional.TxType.MANDATORY)
     public DocumentEntity create(UUID accountId, Environment environment, DebitNoteRequest request, String rawJson) {
         DocumentEntity invoice = drafts.lockCorrectedInvoice(accountId, environment, request, "debited");
-        IssuerEntity issuer = IssuerEntity.findById(invoice.issuerId);
+        IssuerEntity issuer =
+                IssuerEntity.findForAccount(accountId, invoice.issuerId).orElseThrow();
         drafts.ensureReady(issuer, environment);
 
         CalculationResult calculation = calculator.calculate(InvoiceService.toLines(request.lines()));

@@ -34,7 +34,8 @@ public class CreditNoteService {
     @Transactional(Transactional.TxType.MANDATORY)
     public DocumentEntity create(UUID accountId, Environment environment, CreditNoteRequest request, String rawJson) {
         DocumentEntity invoice = drafts.lockCorrectedInvoice(accountId, environment, request, "credited");
-        IssuerEntity issuer = IssuerEntity.findById(invoice.issuerId);
+        IssuerEntity issuer =
+                IssuerEntity.findForAccount(accountId, invoice.issuerId).orElseThrow();
         drafts.ensureReady(issuer, environment);
 
         CalculationResult calculation = calculator.calculate(lines(request, invoice));

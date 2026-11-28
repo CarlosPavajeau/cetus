@@ -139,11 +139,16 @@ public class AccountSubscription {
                 .orElseThrow(() -> new IllegalStateException(
                         "Subscription " + subscription.id + " is not canceled and has no open period"));
         PlanVersionEntity versionPeriod = PlanVersionEntity.findById(period.planVersionId);
-        Integer available =
-                period.grantId == null ? null : CreditGrantEntity.<CreditGrantEntity>findById(period.grantId).remaining;
+        Integer available = period.grantId == null
+                ? null
+                : CreditGrantEntity.findForAccount(subscription.accountId, period.grantId)
+                        .orElseThrow()
+                        .remaining;
         int overage = ledger.overageUsed(period.id, true);
-        BillingOrderEntity opening =
-                period.openingOrderId == null ? null : BillingOrderEntity.findById(period.openingOrderId);
+        BillingOrderEntity opening = period.openingOrderId == null
+                ? null
+                : BillingOrderEntity.findForAccount(subscription.accountId, period.openingOrderId)
+                        .orElseThrow();
         boolean unpaid = opening != null && opening.status != BillingOrderEntity.Status.PAID;
         PlanEntity planNext = subscription.nextPlanVersionId == null ? null : plan(subscription.nextPlanVersionId);
         return new SubscriptionView(

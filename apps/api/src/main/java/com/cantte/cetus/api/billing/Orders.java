@@ -111,7 +111,8 @@ public class Orders {
                     "Buying " + plan.name + " needs a "
                             + plan.requiresKind.name().toLowerCase() + " in force");
         }
-        BillingProfileEntity profile = BillingProfileEntity.findById(accountId);
+        BillingProfileEntity profile =
+                BillingProfileEntity.findForAccount(accountId).orElse(null);
         if (profile == null) {
             throw new DomainException(
                     "billing_profile_required", "Set who Cetus invoices for the account before buying");
@@ -146,7 +147,7 @@ public class Orders {
 
     @Transactional(Transactional.TxType.MANDATORY)
     public OrderView get(UUID accountId, UUID orderId) {
-        BillingOrderEntity order = BillingOrderEntity.findForAccount(orderId, accountId)
+        BillingOrderEntity order = BillingOrderEntity.findForAccount(accountId, orderId)
                 .orElseThrow(() -> new NotFoundException("Order not found"));
         return views(List.of(order)).getFirst();
     }
@@ -160,9 +161,10 @@ public class Orders {
      * A short-lived URL to one of the files of the order's invoice. The invoice belongs to Cetus' own account, so it
      * is reached only through an order of the caller's account.
      */
+    @SuppressWarnings("TenantUnscopedLookup")
     @Transactional(Transactional.TxType.MANDATORY)
     public DocumentFiles.DocumentFileResponse invoiceFile(UUID accountId, UUID orderId, String file) {
-        BillingOrderEntity order = BillingOrderEntity.findForAccount(orderId, accountId)
+        BillingOrderEntity order = BillingOrderEntity.findForAccount(accountId, orderId)
                 .orElseThrow(() -> new NotFoundException("Order not found"));
         if (order.invoiceDocumentId == null) {
             throw new DocumentFiles.FileNotAvailable(file);
@@ -175,10 +177,11 @@ public class Orders {
      * A short-lived URL to one of the files of a credit note of money that went back from the order; like the
      * invoice, it belongs to Cetus' own account and is reached only through the order.
      */
+    @SuppressWarnings("TenantUnscopedLookup")
     @Transactional(Transactional.TxType.MANDATORY)
     public DocumentFiles.DocumentFileResponse creditNoteFile(
             UUID accountId, UUID orderId, UUID documentId, String file) {
-        BillingOrderEntity order = BillingOrderEntity.findForAccount(orderId, accountId)
+        BillingOrderEntity order = BillingOrderEntity.findForAccount(accountId, orderId)
                 .orElseThrow(() -> new NotFoundException("Order not found"));
         boolean credited = PaymentReversalEntity.listByOrder(order.id).stream()
                 .anyMatch(reversal -> documentId.equals(reversal.creditNoteDocumentId));
@@ -268,7 +271,7 @@ public class Orders {
         if (payments.gateway().isEmpty()) {
             throw new PaymentsUnavailable();
         }
-        if (BillingOrderEntity.findForAccount(orderId, accountId).isEmpty()) {
+        if (BillingOrderEntity.findForAccount(accountId, orderId).isEmpty()) {
             throw new NotFoundException("Order not found");
         }
         BillingOrderEntity order = BillingOrderEntity.lock(orderId).orElseThrow();

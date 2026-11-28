@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,6 +17,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /** A payment attempt of an order as the gateway reports it; see V35. */
+@TenantScoped(via = "order")
 @Entity
 @Table(name = "payment_transactions")
 public class PaymentTransactionEntity extends PanacheEntityBase {

@@ -259,7 +259,10 @@ public class WebhookEndpointResource {
         delivery.lastError = null;
         jobs.enqueue(JobTypes.DELIVER_WEBHOOK, delivery.id);
         audit(AuditAction.WEBHOOK_DELIVERY_RETRIED, endpoint, Map.of("deliveryId", delivery.id));
-        return WebhookDeliveryView.from(delivery, WebhookEventEntity.findById(delivery.eventId));
+        return WebhookDeliveryView.from(
+                delivery,
+                WebhookEventEntity.findForAccount(endpoint.accountId, delivery.eventId)
+                        .orElseThrow());
     }
 
     private static WebhookEndpointEntity find(UUID accountId, UUID id) {

@@ -2,6 +2,7 @@ package com.cantte.cetus.persistence.entity;
 
 import com.cantte.cetus.domain.Ids;
 import com.cantte.cetus.domain.billing.Price;
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 /** A line of an order, with the amounts it applied; see V34. */
+@TenantScoped(via = "order")
 @Entity
 @Table(name = "billing_order_items")
 public class BillingOrderItemEntity extends PanacheEntityBase {

@@ -1,6 +1,7 @@
 package com.cantte.cetus.persistence.entity;
 
 import com.cantte.cetus.domain.Ids;
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,6 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** An attempt to charge an order to a saved card; see V40. */
+@TenantScoped(via = "order")
 @Entity
 @Table(name = "payment_charges")
 public class PaymentChargeEntity extends PanacheEntityBase {

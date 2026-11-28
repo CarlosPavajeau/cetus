@@ -54,6 +54,15 @@ tasks.withType<JavaCompile>().configureEach {
         if (name == "compileJava" && project.path != errorproneChecks) {
             disable("RawJsonInTests")
         }
+        // Only the API serves one account per request; the worker and the admin work across accounts.
+        if (name == "compileJava" && project.path == ":apps:api") {
+            option(
+                "TenantUnscopedLookup:CrossTenantPackages",
+                "com.cantte.cetus.api.admin,com.cantte.cetus.api.leads",
+            )
+        } else if (project.path != errorproneChecks) {
+            disable("TenantUnscopedLookup")
+        }
     }
 }
 
