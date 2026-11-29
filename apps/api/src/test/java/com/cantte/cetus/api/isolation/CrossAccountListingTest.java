@@ -3,16 +3,25 @@ package com.cantte.cetus.api.isolation;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cantte.cetus.api.support.IssuedDocuments;
 import com.cantte.cetus.api.support.TwoAccounts;
 import com.cantte.cetus.api.support.TwoAccounts.Tenant;
+import com.cantte.cetus.domain.model.DocumentStatus;
+import com.cantte.cetus.domain.model.DocumentType;
+import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.persistence.entity.DocumentEntity;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
+import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
@@ -147,6 +156,47 @@ class CrossAccountListingTest {
                         null));
 
         assertThat(failures(listings)).isEmpty();
+    }
+
+    @Test
+    void metricsCountAndAddUpOnlyTheCallersDocuments() {
+        Tenant a = accounts().a();
+        Tenant b = accounts().b();
+        UUID extra =
+                IssuedDocuments.invoice(new IssuedDocuments.Issuer(b.issuerId().toString(), b.apiKey()));
+        IssuedDocuments.accept(extra);
+        List<DocumentEntity> own = QuarkusTransaction.requiringNew()
+                .call(() ->
+                        DocumentEntity.list("accountId = ?1 and environment = ?2", a.accountId(), Environment.TEST));
+        String from = LocalDate.now().minusDays(7).toString();
+        String to = LocalDate.now().plusDays(1).toString();
+
+        JsonPath metrics = a.user()
+                .request()
+                .queryParam("environment", "TEST")
+                .queryParam("from", from)
+                .queryParam("to", to)
+                .get("/console/metrics")
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath();
+
+        assertThat(metrics.getLong("totals.total")).isEqualTo(own.size());
+        assertThat(metrics.getList("amounts")).hasSize(1);
+        assertThat(new BigDecimal(metrics.getString("amounts[0].invoiced")))
+                .isEqualByComparingTo(acceptedTotal(own, DocumentType.INVOICE));
+        assertThat(new BigDecimal(metrics.getString("amounts[0].credited")))
+                .isEqualByComparingTo(acceptedTotal(own, DocumentType.CREDIT_NOTE));
+        assertThat(new BigDecimal(metrics.getString("amounts[0].debited")))
+                .isEqualByComparingTo(acceptedTotal(own, DocumentType.DEBIT_NOTE));
+    }
+
+    private static BigDecimal acceptedTotal(List<DocumentEntity> documents, DocumentType type) {
+        return documents.stream()
+                .filter(doc -> doc.documentType == type && doc.status == DocumentStatus.ACCEPTED)
+                .map(doc -> doc.payableAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static List<String> failures(List<Listing> listings) {
