@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** A card an account saved to pay its renewals; see V40. */
+@TenantScoped
 @Entity
 @Table(name = "payment_methods")
 public class PaymentMethodEntity extends PanacheEntityBase {

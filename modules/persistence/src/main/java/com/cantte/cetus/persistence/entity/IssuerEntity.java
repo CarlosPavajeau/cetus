@@ -5,6 +5,7 @@ import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.IdentificationType;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PersonType;
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -21,6 +22,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+@TenantScoped
 @Entity
 @Table(name = "issuers")
 public class IssuerEntity extends PanacheEntityBase {

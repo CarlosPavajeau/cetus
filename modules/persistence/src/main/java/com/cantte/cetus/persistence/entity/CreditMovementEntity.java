@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,6 +14,7 @@ import java.util.UUID;
 import org.hibernate.annotations.Immutable;
 
 /** A change of credits; the database refuses to change or delete one (V36). */
+@TenantScoped
 @Entity
 @Immutable
 @Table(name = "credit_movements")

@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,6 +12,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** A one-time link to upload an issuer's certificate; see V13. */
+@TenantScoped
 @Entity
 @Table(name = "certificate_upload_links")
 public class CertificateUploadLinkEntity extends PanacheEntityBase {

@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,6 +10,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /** A slot of a promotion an account took with the NIT of its first production issuer; see V47. */
+@TenantScoped
 @Entity
 @Table(name = "promotion_claims")
 public class PromotionClaimEntity extends PanacheEntityBase {

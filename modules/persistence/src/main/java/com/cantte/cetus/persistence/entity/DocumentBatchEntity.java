@@ -2,6 +2,7 @@ package com.cantte.cetus.persistence.entity;
 
 import com.cantte.cetus.domain.model.DocumentStatus;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,6 +25,7 @@ import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
 /** Invoices issued together from a file; see V60. */
+@TenantScoped
 @Entity
 @Table(name = "document_batches")
 public class DocumentBatchEntity extends PanacheEntityBase {

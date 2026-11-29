@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 
 /** What a LIVE document holds of the account's credits; see V36. */
+@TenantScoped
 @Entity
 @Table(name = "credit_reservations")
 public class CreditReservationEntity extends PanacheEntityBase {

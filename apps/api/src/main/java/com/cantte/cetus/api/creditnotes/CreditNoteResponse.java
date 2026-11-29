@@ -69,7 +69,9 @@ public record CreditNoteResponse(
             @Schema(description = "CUFE de la factura.") String cufe) {}
 
     public static CreditNoteResponse from(DocumentEntity note) {
-        DocumentEntity invoice = DocumentEntity.findById(note.referencedDocumentId);
+        DocumentEntity invoice = DocumentEntity.findForAccount(
+                        note.accountId, note.referencedDocumentId, note.environment)
+                .orElseThrow();
         return new CreditNoteResponse(
                 note.id,
                 note.environment,

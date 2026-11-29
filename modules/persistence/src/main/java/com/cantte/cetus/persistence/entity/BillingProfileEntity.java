@@ -2,6 +2,7 @@ package com.cantte.cetus.persistence.entity;
 
 import com.cantte.cetus.domain.model.IdentificationType;
 import com.cantte.cetus.domain.model.Party;
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,11 +12,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
+import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /** Who Cetus invoices for an account's purchases; see V31. */
+@TenantScoped
 @Entity
 @Table(name = "billing_profiles")
 public class BillingProfileEntity extends PanacheEntityBase {
@@ -46,6 +49,11 @@ public class BillingProfileEntity extends PanacheEntityBase {
     @PreUpdate
     void touch() {
         updatedAt = OffsetDateTime.now();
+    }
+
+    /** The account's profile: its ID is the account's. */
+    public static Optional<BillingProfileEntity> findForAccount(UUID accountId) {
+        return findByIdOptional(accountId);
     }
 
     /** Keeps the searchable columns in step with the party. */

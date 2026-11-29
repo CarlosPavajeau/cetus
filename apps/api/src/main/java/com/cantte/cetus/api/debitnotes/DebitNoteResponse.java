@@ -60,7 +60,9 @@ public record DebitNoteResponse(
         List<DeliveryView> deliveries) {
 
     public static DebitNoteResponse from(DocumentEntity note) {
-        DocumentEntity invoice = DocumentEntity.findById(note.referencedDocumentId);
+        DocumentEntity invoice = DocumentEntity.findForAccount(
+                        note.accountId, note.referencedDocumentId, note.environment)
+                .orElseThrow();
         return new DebitNoteResponse(
                 note.id,
                 note.environment,

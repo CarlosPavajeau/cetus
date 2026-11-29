@@ -1,6 +1,7 @@
 package com.cantte.cetus.persistence.entity;
 
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,6 +17,7 @@ import java.util.UUID;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
+@TenantScoped
 @Entity
 @Table(name = "api_keys")
 public class ApiKeyEntity extends PanacheEntityBase {

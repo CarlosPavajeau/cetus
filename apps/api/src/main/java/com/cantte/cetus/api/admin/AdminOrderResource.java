@@ -366,7 +366,7 @@ public class AdminOrderResource {
 
     private static BillingOrderEntity lock(UUID accountId, UUID orderId) {
         AccountEntity account = account(accountId);
-        if (BillingOrderEntity.findForAccount(orderId, account.id).isEmpty()) {
+        if (BillingOrderEntity.findForAccount(account.id, orderId).isEmpty()) {
             throw new NotFoundException("Order not found");
         }
         return BillingOrderEntity.lock(orderId).orElseThrow();

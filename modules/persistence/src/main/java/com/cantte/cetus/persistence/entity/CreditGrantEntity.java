@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** A lot of credits from one source; see V36. */
+@TenantScoped
 @Entity
 @Table(name = "credit_grants")
 public class CreditGrantEntity extends PanacheEntityBase {
@@ -73,6 +75,10 @@ public class CreditGrantEntity extends PanacheEntityBase {
     @PreUpdate
     void touch() {
         updatedAt = OffsetDateTime.now();
+    }
+
+    public static Optional<CreditGrantEntity> findForAccount(UUID accountId, UUID id) {
+        return find("id = ?1 and accountId = ?2", id, accountId).firstResultOptional();
     }
 
     public static Optional<CreditGrantEntity> findBySource(SourceType type, UUID sourceId) {

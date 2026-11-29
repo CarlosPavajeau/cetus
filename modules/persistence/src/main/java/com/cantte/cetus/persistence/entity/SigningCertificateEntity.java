@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,6 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** Metadata of the issuer certificate. The .p12 itself lives sealed in S3. */
+@TenantScoped(via = "issuer")
 @Entity
 @Table(name = "signing_certificates")
 public class SigningCertificateEntity extends PanacheEntityBase {

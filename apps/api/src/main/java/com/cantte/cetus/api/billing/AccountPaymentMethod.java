@@ -64,7 +64,8 @@ public class AccountPaymentMethod {
     @Transactional(Transactional.TxType.MANDATORY)
     public PaymentMethodView save(UUID accountId, SavePaymentMethodRequest request, Actor actor, RequestOrigin origin) {
         PaymentGateway gateway = payments.gateway().orElseThrow(PaymentsUnavailable::new);
-        BillingProfileEntity profile = BillingProfileEntity.findById(accountId);
+        BillingProfileEntity profile =
+                BillingProfileEntity.findForAccount(accountId).orElse(null);
         if (profile == null) {
             throw new DomainException(
                     "billing_profile_required", "Set who Cetus invoices for the account before saving a card");

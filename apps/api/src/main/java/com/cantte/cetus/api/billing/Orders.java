@@ -111,7 +111,8 @@ public class Orders {
                     "Buying " + plan.name + " needs a "
                             + plan.requiresKind.name().toLowerCase() + " in force");
         }
-        BillingProfileEntity profile = BillingProfileEntity.findById(accountId);
+        BillingProfileEntity profile =
+                BillingProfileEntity.findForAccount(accountId).orElse(null);
         if (profile == null) {
             throw new DomainException(
                     "billing_profile_required", "Set who Cetus invoices for the account before buying");
@@ -146,7 +147,7 @@ public class Orders {
 
     @Transactional(Transactional.TxType.MANDATORY)
     public OrderView get(UUID accountId, UUID orderId) {
-        BillingOrderEntity order = BillingOrderEntity.findForAccount(orderId, accountId)
+        BillingOrderEntity order = BillingOrderEntity.findForAccount(accountId, orderId)
                 .orElseThrow(() -> new NotFoundException("Order not found"));
         return views(List.of(order)).getFirst();
     }
@@ -162,11 +163,12 @@ public class Orders {
      */
     @Transactional(Transactional.TxType.MANDATORY)
     public DocumentFiles.DocumentFileResponse invoiceFile(UUID accountId, UUID orderId, String file) {
-        BillingOrderEntity order = BillingOrderEntity.findForAccount(orderId, accountId)
+        BillingOrderEntity order = BillingOrderEntity.findForAccount(accountId, orderId)
                 .orElseThrow(() -> new NotFoundException("Order not found"));
         if (order.invoiceDocumentId == null) {
             throw new DocumentFiles.FileNotAvailable(file);
         }
+        @SuppressWarnings("TenantUnscopedLookup")
         DocumentEntity invoice = DocumentEntity.findById(order.invoiceDocumentId);
         return files.presign(invoice.accountId, invoice.environment, invoice.id, invoice.documentType, file);
     }
@@ -178,13 +180,14 @@ public class Orders {
     @Transactional(Transactional.TxType.MANDATORY)
     public DocumentFiles.DocumentFileResponse creditNoteFile(
             UUID accountId, UUID orderId, UUID documentId, String file) {
-        BillingOrderEntity order = BillingOrderEntity.findForAccount(orderId, accountId)
+        BillingOrderEntity order = BillingOrderEntity.findForAccount(accountId, orderId)
                 .orElseThrow(() -> new NotFoundException("Order not found"));
         boolean credited = PaymentReversalEntity.listByOrder(order.id).stream()
                 .anyMatch(reversal -> documentId.equals(reversal.creditNoteDocumentId));
         if (!credited) {
             throw new NotFoundException("Credit note not found");
         }
+        @SuppressWarnings("TenantUnscopedLookup")
         DocumentEntity note = DocumentEntity.findById(documentId);
         return files.presign(note.accountId, note.environment, note.id, note.documentType, file);
     }
@@ -268,7 +271,7 @@ public class Orders {
         if (payments.gateway().isEmpty()) {
             throw new PaymentsUnavailable();
         }
-        if (BillingOrderEntity.findForAccount(orderId, accountId).isEmpty()) {
+        if (BillingOrderEntity.findForAccount(accountId, orderId).isEmpty()) {
             throw new NotFoundException("Order not found");
         }
         BillingOrderEntity order = BillingOrderEntity.lock(orderId).orElseThrow();

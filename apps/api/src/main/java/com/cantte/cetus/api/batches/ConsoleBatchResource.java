@@ -196,7 +196,8 @@ public class ConsoleBatchResource {
     @APIResponse(responseCode = "200", description = "OK")
     public BatchView get(@PathParam("id") UUID id) {
         DocumentBatchEntity batch = find(id);
-        IssuerEntity issuer = IssuerEntity.findById(batch.issuerId);
+        IssuerEntity issuer =
+                IssuerEntity.findForAccount(batch.accountId, batch.issuerId).orElseThrow();
         return BatchView.from(batch, issuer.legalName, batch.counts(), batch.movedAt(), waitingAfter);
     }
 

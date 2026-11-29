@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -19,6 +20,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /** A help request from the console, emailed to the Cetus support mailbox; see V28. */
+@TenantScoped
 @Entity
 @Table(name = "support_tickets")
 public class SupportTicketEntity extends PanacheEntityBase {

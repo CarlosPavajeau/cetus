@@ -1,5 +1,6 @@
 package com.cantte.cetus.persistence.entity;
 
+import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,6 +18,7 @@ import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
 /** One event sent to one endpoint, retried by its DELIVER_WEBHOOK job until the endpoint answers 2xx. */
+@TenantScoped(via = "endpoint")
 @Entity
 @Table(name = "webhook_deliveries")
 public class WebhookDeliveryEntity extends PanacheEntityBase {
