@@ -2031,6 +2031,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/invoice-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crear un lote de facturas
+         * @description Recibe hasta 1000 facturas de un mismo emisor y responde 202 antes de numerarlas. Valida todas al recibirlas: si alguna tiene errores, responde 422 con todos ellos y no guarda ninguna. Después, Cetus numera las facturas en el orden del lote y las envía a la DIAN en segundo plano. Sigue el avance con `GET /v1/invoice-batches/{id}` o con el webhook `batch.completed`.
+         */
+        post: operations["InvoiceBatchResource_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoice-batches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar un lote de facturas
+         * @description El estado del lote y cuántas de sus facturas aceptó, rechazó o tiene pendientes la DIAN.
+         */
+        get: operations["InvoiceBatchResource_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invoice-batches/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las facturas de un lote
+         * @description Las facturas que el lote ya creó, en el orden del lote, con su número y su estado ante la DIAN. Pasa `nextCursor` como `after` para pedir la siguiente página.
+         */
+        get: operations["InvoiceBatchResource_documents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invoices": {
         parameters: {
             query?: never;
@@ -2596,16 +2656,30 @@ export interface components {
         };
         /** @description El adquiriente. Si su identificación está en el catálogo de clientes, los campos vacíos se toman de allí. */
         BatchCustomer: {
+            /** @description Persona natural o jurídica. Obligatoria si no está en el catálogo. */
             personType?: components["schemas"]["PersonType"];
+            /** @description Tipo de documento de identificación. */
             identificationType: components["schemas"]["IdentificationType"];
+            /**
+             * @description Número de identificación, sin dígito de verificación: busca al cliente en el catálogo.
+             * @example 900123456
+             */
             identificationNumber: string;
+            /** @description Dígito de verificación, solo para un NIT. Si lo envías, Cetus comprueba que corresponda; si no, lo calcula. */
             checkDigit?: string;
+            /** @description Razón social o nombre completo. Obligatorio si no está en el catálogo. */
             legalName?: string;
+            /** @description Nombre comercial. */
             tradeName?: string;
+            /** @description Responsabilidades fiscales del RUT, como en `POST /v1/invoices`. */
             taxLevelCodes?: string[];
+            /** @description Si es responsable de IVA. */
             taxScheme?: components["schemas"]["CustomerTaxScheme"];
+            /** @description Dirección del adquiriente. */
             address?: components["schemas"]["AddressInput"];
+            /** @description Correo al que Cetus entrega la factura cuando la DIAN la acepta. */
             email?: string;
+            /** @description Teléfono. */
             phone?: string;
         };
         BatchDocument: {
@@ -2654,18 +2728,34 @@ export interface components {
             reference: string;
             /** @description Moneda ISO 4217. Por defecto, `COP`. */
             currency?: string;
+            /** @description El adquiriente: a quien se le factura. */
             customer: components["schemas"]["BatchCustomer"];
+            /** @description Forma y medio de pago. */
             payment: components["schemas"]["Payment"];
+            /** @description Lo que se factura, de 1 a 500 líneas. */
             lines: components["schemas"]["BatchLine"][];
+            /** @description Notas libres que aparecen en el documento. */
             notes?: string[];
         };
         /** @description Una línea. Con un código del catálogo de productos, la descripción, la unidad, el precio y los impuestos vacíos se toman de allí. */
         BatchLine: {
+            /**
+             * @description Código del producto: busca la línea en el catálogo. Sin él, el código de la línea es la referencia más su posición.
+             * @example ARR-1
+             */
             productCode?: string;
+            /** @description Descripción. Obligatoria si el producto no está en el catálogo. */
             description?: string;
+            /**
+             * @description Cantidad, mayor que cero.
+             * @example 1
+             */
             quantity: number;
+            /** @description Código de unidad de medida de la DIAN. Por defecto, `94` (unidad). */
             unitCode?: string;
+            /** @description Precio unitario antes de impuestos. Obligatorio si el producto no está en el catálogo. */
             unitPrice?: number;
+            /** @description Impuestos de la línea. Si el producto está en el catálogo y no los envías, se toman de allí. */
             taxes?: components["schemas"]["LineTax"][];
         };
         BatchPage: {
@@ -2705,7 +2795,10 @@ export interface components {
         };
         /** @enum {string} */
         BatchSource: "CONSOLE" | "API";
-        /** @enum {string} */
+        /**
+         * @description Estado del lote: `RECEIVED` y `EXPANDING` mientras se crean los documentos, `PROCESSING` mientras la DIAN los valida; `COMPLETED`, `PARTIAL` y `FAILED` son finales.
+         * @enum {string}
+         */
         BatchStatus: "RECEIVED" | "EXPANDING" | "PROCESSING" | "COMPLETED" | "PARTIAL" | "FAILED";
         BatchView: {
             id: components["schemas"]["UUID"];
@@ -3670,6 +3763,112 @@ export interface components {
             email: string;
             policyVersion: string;
             integration: components["schemas"]["Integration"];
+        };
+        /** @description Un lote de facturas y su avance. */
+        InvoiceBatch: {
+            /** @description Identificador del lote. */
+            id: components["schemas"]["UUID"];
+            /** @description Emisor de las facturas. */
+            issuerId: components["schemas"]["UUID"];
+            /** @description Ambiente de la llave con la que se envió. */
+            environment: components["schemas"]["Environment"];
+            /** @description `RECEIVED` y `EXPANDING` mientras se crean los documentos, `PROCESSING` mientras la DIAN los valida; `COMPLETED`, `PARTIAL` (se detuvo antes de crear todos) y `FAILED` (no creó ninguno) son finales. */
+            status: components["schemas"]["BatchStatus"];
+            /**
+             * Format: int32
+             * @description Cantidad de facturas del lote.
+             */
+            items: number;
+            /** @description Las facturas del lote por estado. */
+            counts: components["schemas"]["InvoiceBatchCounts"];
+            /** @description Por qué el lote dejó de crear documentos, como `insufficient_credits` o `numbering_range_insufficient`. */
+            stopReason: string | null;
+            /** @description Cuando se recibió. */
+            createdAt: components["schemas"]["OffsetDateTime"];
+            /** @description Cuando terminó de crear documentos. */
+            expandedAt: ((string | components["schemas"]["OffsetDateTime"] | null) | null) | components["schemas"]["OffsetDateTime"] | null;
+            /** @description Cuando llegó a un estado final. */
+            completedAt: ((string | components["schemas"]["OffsetDateTime"] | null) | null) | components["schemas"]["OffsetDateTime"] | null;
+        };
+        /** @description Los documentos del lote por estado. Suman `items` del lote. */
+        InvoiceBatchCounts: {
+            /**
+             * Format: int64
+             * @description Aceptados por la DIAN.
+             */
+            accepted: number;
+            /**
+             * Format: int64
+             * @description Rechazados por la DIAN.
+             */
+            rejected: number;
+            /**
+             * Format: int64
+             * @description Fallidos: no se pudieron enviar a la DIAN.
+             */
+            failed: number;
+            /**
+             * Format: int64
+             * @description Creados y todavía sin respuesta final de la DIAN.
+             */
+            pending: number;
+            /**
+             * Format: int64
+             * @description Facturas que todavía no tienen documento o que no lo tendrán, si el lote se detuvo.
+             */
+            notCreated: number;
+        };
+        /** @description El lote recibido, todavía sin documentos. */
+        InvoiceBatchCreated: {
+            /** @description Identificador del lote. */
+            id: components["schemas"]["UUID"];
+            /** @description Siempre `RECEIVED`. */
+            status: components["schemas"]["BatchStatus"];
+            /**
+             * Format: int32
+             * @description Cantidad de facturas del lote.
+             */
+            items: number;
+        };
+        /** @description La factura creada para un ítem del lote. */
+        InvoiceBatchDocument: {
+            /** @description Identificador de la factura; consúltala con `GET /v1/invoices/{id}`. */
+            id: components["schemas"]["UUID"];
+            /**
+             * Format: int32
+             * @description Posición del ítem en el lote, desde 0.
+             */
+            position: number;
+            /** @description Tu referencia del ítem. */
+            reference: string;
+            /**
+             * @description Número con prefijo.
+             * @example SETP990000001
+             */
+            number: string;
+            /** @description Estado ante la DIAN. */
+            status: components["schemas"]["DocumentStatus"];
+            /** @description CUFE, cuando ya se generó. */
+            cufe: string | null;
+            /** @description Mensaje de la DIAN si no fue aceptada. */
+            statusMessage: string | null;
+        };
+        /** @description Una página de las facturas del lote. */
+        InvoiceBatchDocumentPage: {
+            /** @description Por posición. */
+            items: components["schemas"]["InvoiceBatchDocument"][];
+            /**
+             * Format: int32
+             * @description Pásalo como `after` para pedir la siguiente página.
+             */
+            nextCursor: number | null;
+        };
+        /** @description Facturas para emitir juntas. Cada una se valida al recibir el lote: si alguna tiene errores, no se guarda ninguna. */
+        InvoiceBatchRequest: {
+            /** @description Emisor de todas las facturas. Omítelo si solo uno de tus emisores puede emitir con esta llave. */
+            issuerId?: components["schemas"]["UUID"];
+            /** @description De 1 a 1000 facturas. */
+            items: components["schemas"]["BatchItem"][];
         };
         /** @description La factura que corrige una nota. */
         InvoiceRef: {
@@ -5039,6 +5238,75 @@ export interface components {
             };
         };
         /**
+         * @description El lote no se puede emitir y no se guardó ninguna de sus facturas:
+         *
+         *     - `invalid_batch`: una o más facturas tienen errores; `errors` los trae todos, con la posición
+         *       (`index`, desde 0), la referencia, el campo y el código de cada uno, como en `POST /v1/invoices`.
+         *       `reference_duplicated`: dos facturas comparten referencia.
+         *     - `idempotency_mismatch`: la `Idempotency-Key` ya se usó con un cuerpo distinto.
+         *     - `issuer_not_found`, `issuer_required`, `issuer_not_ready`, `issuer_missing_software`,
+         *       `issuer_missing_certificate`: no hay emisor que pueda emitir, o hay varios y falta `issuerId`.
+         *     - `no_active_numbering_range`, `technical_key_pending`, `numbering_range_insufficient`: el rango
+         *       vigente del emisor no tiene números para todas las facturas, descontando los lotes en curso.
+         */
+        BatchRejected: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["BatchProblem"] | components["schemas"]["ProblemDetail"];
+            };
+        };
+        /**
+         * @description `idempotency_in_progress`: otra petición con la misma `Idempotency-Key` todavía se está procesando.
+         *     `too_many_open_batches`: la cuenta ya tiene 5 lotes sin terminar; espera a que alguno termine.
+         */
+        BatchConflict: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetail"];
+            };
+        };
+        /** @description `length_required`: envía el lote con `Content-Length`; no se acepta un cuerpo por partes. */
+        BatchLengthRequired: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetail"];
+            };
+        };
+        /** @description `batch_too_large`: el cuerpo pasa de 5 MB; divide el lote. */
+        BatchTooLarge: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetail"];
+            };
+        };
+        /**
+         * @description `rate_limited`: la cuenta envió demasiados lotes en el último minuto, contando los de la consola, o
+         *     superaste las solicitudes por segundo de tu llave. `sandbox_daily_limit`: las facturas del lote no
+         *     caben en lo que queda de los documentos de simulación del día. Espera los segundos de `Retry-After`.
+         */
+        TooManyBatches: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                "Retry-After": components["headers"]["Retry-After"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetail"];
+            };
+        };
+        /**
          * @description `internal_error`: un error inesperado de Cetus. Reintenta con la misma `Idempotency-Key`; si sigue
          *     pasando, escríbenos con el `X-Request-Id`.
          */
@@ -5068,6 +5336,8 @@ export interface components {
          *     - `attached-document`: el AttachedDocument que recibe el cliente, con el XML y la respuesta de la DIAN.
          */
         DocumentFile: "xml" | "pdf" | "attached-document";
+        /** @description El `id` que devolvió la creación del lote. */
+        BatchId: string;
         ResourceId: string;
     };
     requestBodies: never;
@@ -12053,6 +12323,113 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["FileNotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    InvoiceBatchResource_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Identificador único que eliges para esta emisión, por ejemplo un UUID o el número de tu pedido.
+                 *     Si la petición falla por red y la repites con la misma llave, Cetus devuelve el documento ya
+                 *     creado en lugar de emitir otro. Vale por cuenta y ambiente.
+                 * @example 6f1c2a3e-4b5d-4e6f-8a9b-0c1d2e3f4a5b
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Lote recibido. Repetir la petición con la misma `Idempotency-Key` devuelve esta misma respuesta. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceBatchCreated"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            402: components["responses"]["CreditsRefused"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["BatchConflict"];
+            411: components["responses"]["BatchLengthRequired"];
+            413: components["responses"]["BatchTooLarge"];
+            422: components["responses"]["BatchRejected"];
+            429: components["responses"]["TooManyBatches"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    InvoiceBatchResource_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description El `id` que devolvió la creación del lote. */
+                id: components["parameters"]["BatchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El lote. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceBatch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    InvoiceBatchResource_documents: {
+        parameters: {
+            query?: {
+                /** @description Posición desde la que sigue la página: el `nextCursor` de la anterior. */
+                after?: number;
+                /** @description Facturas por página, de 1 a 100. */
+                limit?: number;
+                /** @description Solo las facturas en este estado. */
+                status?: components["schemas"]["DocumentStatus"];
+            };
+            header?: never;
+            path: {
+                /** @description El `id` que devolvió la creación del lote. */
+                id: components["parameters"]["BatchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una página de facturas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceBatchDocumentPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };

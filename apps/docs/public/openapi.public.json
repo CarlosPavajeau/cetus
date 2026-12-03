@@ -30,6 +30,10 @@
       "description": "Aumentan el valor de una factura aceptada por la DIAN, por ejemplo con intereses o gastos."
     },
     {
+      "name": "Lotes de facturas",
+      "description": "Hasta 1000 facturas de un mismo emisor en una sola petición. Se validan todas al recibirlas y se\nnumeran en el orden del lote. Cada ítem puede tomar del catálogo el adquiriente (por su\nidentificación) y las líneas (por el código del producto).\n"
+    },
+    {
       "name": "Emisores",
       "description": "Las empresas o personas que facturan con tu cuenta en el ambiente de la llave. Si solo uno puede\nemitir, los documentos lo toman sin enviar `issuerId`.\n"
     },
@@ -675,6 +679,222 @@
         ]
       }
     },
+    "/v1/invoice-batches": {
+      "post": {
+        "summary": "Crear un lote de facturas",
+        "description": "Recibe hasta 1000 facturas de un mismo emisor y responde 202 antes de numerarlas. Valida todas al recibirlas: si alguna tiene errores, responde 422 con todos ellos y no guarda ninguna. Después, Cetus numera las facturas en el orden del lote y las envía a la DIAN en segundo plano. Sigue el avance con `GET /v1/invoice-batches/{id}` o con el webhook `batch.completed`.",
+        "operationId": "InvoiceBatchResource_create",
+        "tags": [
+          "Lotes de facturas"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "catalogo": {
+                  "$ref": "#/components/examples/CatalogBatch"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Lote recibido. Repetir la petición con la misma `Idempotency-Key` devuelve esta misma respuesta.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "examples": {
+                  "recibido": {
+                    "$ref": "#/components/examples/BatchReceived"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceBatchCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/CreditsRefused"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/BatchConflict"
+          },
+          "411": {
+            "$ref": "#/components/responses/BatchLengthRequired"
+          },
+          "413": {
+            "$ref": "#/components/responses/BatchTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/BatchRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyBatches"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/invoice-batches/{id}": {
+      "get": {
+        "summary": "Consultar un lote de facturas",
+        "description": "El estado del lote y cuántas de sus facturas aceptó, rechazó o tiene pendientes la DIAN.",
+        "operationId": "InvoiceBatchResource_get",
+        "tags": [
+          "Lotes de facturas"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BatchId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El lote.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "terminado": {
+                    "$ref": "#/components/examples/BatchCompleted"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceBatch"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/invoice-batches/{id}/documents": {
+      "get": {
+        "summary": "Listar las facturas de un lote",
+        "description": "Las facturas que el lote ya creó, en el orden del lote, con su número y su estado ante la DIAN. Pasa `nextCursor` como `after` para pedir la siguiente página.",
+        "operationId": "InvoiceBatchResource_documents",
+        "tags": [
+          "Lotes de facturas"
+        ],
+        "parameters": [
+          {
+            "description": "Posición desde la que sigue la página: el `nextCursor` de la anterior.",
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "description": "Facturas por página, de 1 a 100.",
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          },
+          {
+            "description": "Solo las facturas en este estado.",
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DocumentStatus"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BatchId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de facturas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceBatchDocumentPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
     "/v1/invoices": {
       "post": {
         "summary": "Crear una factura",
@@ -1229,6 +1449,35 @@
   },
   "components": {
     "examples": {
+      "BatchCompleted": {
+        "summary": "Lote terminado",
+        "value": {
+          "id": "019a3c4e-2f10-7b6d-9e21-4c5d6e7f8a90",
+          "issuerId": "0199f6a2-5b1c-7c3e-9a51-2f8d4c6e7a10",
+          "environment": "SANDBOX",
+          "status": "COMPLETED",
+          "items": 2,
+          "counts": {
+            "accepted": 2,
+            "rejected": 0,
+            "failed": 0,
+            "pending": 0,
+            "notCreated": 0
+          },
+          "stopReason": null,
+          "createdAt": "2026-11-30T14:02:11.410Z",
+          "expandedAt": "2026-11-30T14:02:12.035Z",
+          "completedAt": "2026-11-30T14:02:15.872Z"
+        }
+      },
+      "BatchReceived": {
+        "summary": "Lote recibido",
+        "value": {
+          "id": "019a3c4e-2f10-7b6d-9e21-4c5d6e7f8a90",
+          "status": "RECEIVED",
+          "items": 2
+        }
+      },
       "CancellationCreditNote": {
         "summary": "Anulación total de una factura",
         "description": "Una anulación sin líneas acredita la factura completa.",
@@ -1236,6 +1485,58 @@
           "invoiceId": "0199f6b0-0a2e-7d41-8c3f-5e6a7b8c9d01",
           "concept": "CANCELLATION",
           "description": "Factura emitida por error"
+        }
+      },
+      "CatalogBatch": {
+        "summary": "Dos facturas, una con datos del catálogo",
+        "value": {
+          "items": [
+            {
+              "reference": "ARR-2026-11-001",
+              "customer": {
+                "identificationType": "NIT",
+                "identificationNumber": "900123456"
+              },
+              "payment": {
+                "method": "CASH",
+                "meansCode": "10"
+              },
+              "lines": [
+                {
+                  "productCode": "ARR-1",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "reference": "ARR-2026-11-002",
+              "customer": {
+                "personType": "NATURAL_PERSON",
+                "identificationType": "CITIZEN_ID",
+                "identificationNumber": "1234567890",
+                "legalName": "Ana Pérez",
+                "taxScheme": "NOT_APPLICABLE",
+                "email": "ana@example.com"
+              },
+              "payment": {
+                "method": "CASH",
+                "meansCode": "10"
+              },
+              "lines": [
+                {
+                  "description": "Arriendo local 2",
+                  "quantity": 1,
+                  "unitPrice": 1500000,
+                  "taxes": [
+                    {
+                      "type": "IVA",
+                      "percent": 19
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       },
       "CompanyCreditInvoice": {
@@ -1328,6 +1629,30 @@
               "description": "Intereses de mora de noviembre",
               "quantity": 1,
               "unitPrice": 3500
+            }
+          ]
+        }
+      },
+      "InvalidBatchProblem": {
+        "summary": "Facturas con errores",
+        "value": {
+          "status": 422,
+          "code": "invalid_batch",
+          "detail": "2 errors in the batch's invoices",
+          "errors": [
+            {
+              "index": 0,
+              "reference": "ARR-2026-11-001",
+              "field": null,
+              "code": "customer_check_digit_invalid",
+              "message": "The NIT check digit does not match (expected 8)"
+            },
+            {
+              "index": 1,
+              "reference": "ARR-2026-11-002",
+              "field": "lines[0].quantity",
+              "code": "invalid_field",
+              "message": "must not be null"
             }
           ]
         }
@@ -1524,6 +1849,16 @@
       }
     },
     "parameters": {
+      "BatchId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "El `id` que devolvió la creación del lote.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
       "DocumentFile": {
         "name": "file",
         "in": "path",
@@ -1587,6 +1922,78 @@
               "invalid_request": {
                 "$ref": "#/components/examples/InvalidRequestProblem"
               }
+            }
+          }
+        }
+      },
+      "BatchConflict": {
+        "description": "`idempotency_in_progress`: otra petición con la misma `Idempotency-Key` todavía se está procesando.\n`too_many_open_batches`: la cuenta ya tiene 5 lotes sin terminar; espera a que alguno termine.\n",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetail"
+            }
+          }
+        }
+      },
+      "BatchLengthRequired": {
+        "description": "`length_required`: envía el lote con `Content-Length`; no se acepta un cuerpo por partes.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetail"
+            }
+          }
+        }
+      },
+      "BatchRejected": {
+        "description": "El lote no se puede emitir y no se guardó ninguna de sus facturas:\n\n- `invalid_batch`: una o más facturas tienen errores; `errors` los trae todos, con la posición\n  (`index`, desde 0), la referencia, el campo y el código de cada uno, como en `POST /v1/invoices`.\n  `reference_duplicated`: dos facturas comparten referencia.\n- `idempotency_mismatch`: la `Idempotency-Key` ya se usó con un cuerpo distinto.\n- `issuer_not_found`, `issuer_required`, `issuer_not_ready`, `issuer_missing_software`,\n  `issuer_missing_certificate`: no hay emisor que pueda emitir, o hay varios y falta `issuerId`.\n- `no_active_numbering_range`, `technical_key_pending`, `numbering_range_insufficient`: el rango\n  vigente del emisor no tiene números para todas las facturas, descontando los lotes en curso.\n",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/BatchProblem"
+                },
+                {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              ]
+            },
+            "examples": {
+              "invalid_batch": {
+                "$ref": "#/components/examples/InvalidBatchProblem"
+              }
+            }
+          }
+        }
+      },
+      "BatchTooLarge": {
+        "description": "`batch_too_large`: el cuerpo pasa de 5 MB; divide el lote.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetail"
             }
           }
         }
@@ -1736,6 +2143,24 @@
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetail"
+            }
+          }
+        }
+      },
+      "TooManyBatches": {
+        "description": "`rate_limited`: la cuenta envió demasiados lotes en el último minuto, contando los de la consola, o\nsuperaste las solicitudes por segundo de tu llave. `sandbox_daily_limit`: las facturas del lote no\ncaben en lo que queda de los documentos de simulación del día. Espera los segundos de `Retry-After`.\n",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry-After"
           }
         },
         "content": {
@@ -1925,6 +2350,278 @@
             "maxLength": 100
           }
         }
+      },
+      "BatchCustomer": {
+        "type": "object",
+        "description": "El adquiriente. Si su identificación está en el catálogo de clientes, los campos vacíos se toman de allí.",
+        "properties": {
+          "personType": {
+            "description": "Persona natural o jurídica. Obligatoria si no está en el catálogo.",
+            "type": "string",
+            "$ref": "#/components/schemas/PersonType"
+          },
+          "identificationType": {
+            "description": "Tipo de documento de identificación.",
+            "type": "string",
+            "$ref": "#/components/schemas/IdentificationType"
+          },
+          "identificationNumber": {
+            "type": "string",
+            "description": "Número de identificación, sin dígito de verificación: busca al cliente en el catálogo.",
+            "examples": [
+              "900123456"
+            ],
+            "pattern": "\\S",
+            "maxLength": 20
+          },
+          "checkDigit": {
+            "type": "string",
+            "description": "Dígito de verificación, solo para un NIT. Si lo envías, Cetus comprueba que corresponda; si no, lo calcula.",
+            "pattern": "\\d"
+          },
+          "legalName": {
+            "type": "string",
+            "description": "Razón social o nombre completo. Obligatorio si no está en el catálogo.",
+            "maxLength": 450
+          },
+          "tradeName": {
+            "type": "string",
+            "description": "Nombre comercial.",
+            "maxLength": 450
+          },
+          "taxLevelCodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "O-13|O-15|O-23|O-47|R-99-PN"
+            },
+            "description": "Responsabilidades fiscales del RUT, como en `POST /v1/invoices`.",
+            "maxItems": 5
+          },
+          "taxScheme": {
+            "description": "Si es responsable de IVA.",
+            "type": "string",
+            "$ref": "#/components/schemas/CustomerTaxScheme"
+          },
+          "address": {
+            "description": "Dirección del adquiriente.",
+            "type": "object",
+            "$ref": "#/components/schemas/AddressInput"
+          },
+          "email": {
+            "type": "string",
+            "description": "Correo al que Cetus entrega la factura cuando la DIAN la acepta.",
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "description": "Teléfono.",
+            "pattern": "[0-9+() -]*",
+            "maxLength": 50
+          }
+        },
+        "required": [
+          "identificationType",
+          "identificationNumber"
+        ]
+      },
+      "BatchError": {
+        "description": "Un error de una factura del lote.",
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Posición de la factura en el lote, desde 0."
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Referencia de la factura."
+          },
+          "field": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Campo de la factura, como `lines[0].quantity`; vacío si es de toda la factura."
+          },
+          "code": {
+            "type": "string",
+            "description": "Código estable del error.",
+            "examples": [
+              "customer_check_digit_invalid"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "Explicación para personas."
+          }
+        },
+        "required": [
+          "index",
+          "reference",
+          "field",
+          "code",
+          "message"
+        ]
+      },
+      "BatchItem": {
+        "type": "object",
+        "description": "Una factura del lote.",
+        "required": [
+          "reference",
+          "customer",
+          "payment",
+          "lines"
+        ],
+        "properties": {
+          "reference": {
+            "type": "string",
+            "description": "Tu referencia de la factura, única en el lote.",
+            "examples": [
+              "ARR-2026-11-001"
+            ],
+            "pattern": "[^\\p{Cntrl}]*",
+            "maxLength": 40
+          },
+          "currency": {
+            "type": "string",
+            "description": "Moneda ISO 4217. Por defecto, `COP`.",
+            "pattern": "[A-Z]{3}"
+          },
+          "customer": {
+            "description": "El adquiriente: a quien se le factura.",
+            "type": "object",
+            "$ref": "#/components/schemas/BatchCustomer"
+          },
+          "payment": {
+            "description": "Forma y medio de pago.",
+            "type": "object",
+            "$ref": "#/components/schemas/Payment"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchLine"
+            },
+            "description": "Lo que se factura, de 1 a 500 líneas.",
+            "maxItems": 500,
+            "minItems": 1
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "description": "Notas libres que aparecen en el documento.",
+            "maxItems": 20
+          }
+        }
+      },
+      "BatchLine": {
+        "type": "object",
+        "description": "Una línea. Con un código del catálogo de productos, la descripción, la unidad, el precio y los impuestos vacíos se toman de allí.",
+        "properties": {
+          "productCode": {
+            "type": "string",
+            "description": "Código del producto: busca la línea en el catálogo. Sin él, el código de la línea es la referencia más su posición.",
+            "examples": [
+              "ARR-1"
+            ],
+            "pattern": "[^\\p{Cntrl}]*",
+            "maxLength": 50
+          },
+          "description": {
+            "type": "string",
+            "description": "Descripción. Obligatoria si el producto no está en el catálogo.",
+            "maxLength": 300
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Cantidad, mayor que cero.",
+            "examples": [
+              1
+            ],
+            "multipleOf": 0.000001,
+            "exclusiveMinimum": 0
+          },
+          "unitCode": {
+            "type": "string",
+            "description": "Código de unidad de medida de la DIAN. Por defecto, `94` (unidad).",
+            "pattern": "[0-9A-Z]{1,3}"
+          },
+          "unitPrice": {
+            "type": "number",
+            "description": "Precio unitario antes de impuestos. Obligatorio si el producto no está en el catálogo.",
+            "multipleOf": 0.000001,
+            "minimum": 0
+          },
+          "taxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineTax"
+            },
+            "description": "Impuestos de la línea. Si el producto está en el catálogo y no los envías, se toman de allí.",
+            "maxItems": 5
+          }
+        },
+        "required": [
+          "quantity"
+        ]
+      },
+      "BatchProblem": {
+        "description": "Un lote rechazado por sus facturas, con todos sus errores.",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Estado HTTP.",
+            "examples": [
+              422
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "Código estable del error.",
+            "examples": [
+              "invalid_batch"
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "description": "Explicación para personas."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchError"
+            },
+            "description": "Los errores, por factura."
+          }
+        },
+        "required": [
+          "status",
+          "code",
+          "detail",
+          "errors"
+        ]
+      },
+      "BatchStatus": {
+        "description": "Estado del lote: `RECEIVED` y `EXPANDING` mientras se crean los documentos, `PROCESSING` mientras la DIAN los valida; `COMPLETED`, `PARTIAL` y `FAILED` son finales.",
+        "type": "string",
+        "enum": [
+          "RECEIVED",
+          "EXPANDING",
+          "PROCESSING",
+          "COMPLETED",
+          "PARTIAL",
+          "FAILED"
+        ]
       },
       "Channel": {
         "type": "string",
@@ -2844,6 +3541,263 @@
           "NUIP"
         ],
         "description": "Tipo de documento de identificación; entre paréntesis, su código DIAN.\n\n- `CIVIL_REGISTRY`: Registro civil (11).\n- `IDENTITY_CARD`: Tarjeta de identidad (12).\n- `CITIZEN_ID`: Cédula de ciudadanía (13).\n- `FOREIGNER_CARD`: Tarjeta de extranjería (21).\n- `FOREIGNER_ID`: Cédula de extranjería (22).\n- `NIT`: NIT (31).\n- `PASSPORT`: Pasaporte (41).\n- `FOREIGN_DOCUMENT`: Documento de identificación extranjero (42).\n- `PEP`: Permiso especial de permanencia (47).\n- `FOREIGN_NIT`: NIT de otro país (50).\n- `NUIP`: NUIP (91)."
+      },
+      "InvoiceBatch": {
+        "description": "Un lote de facturas y su avance.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Identificador del lote.",
+            "type": "string",
+            "$ref": "#/components/schemas/UUID"
+          },
+          "issuerId": {
+            "description": "Emisor de las facturas.",
+            "type": "string",
+            "$ref": "#/components/schemas/UUID"
+          },
+          "environment": {
+            "description": "Ambiente de la llave con la que se envió.",
+            "type": "string",
+            "$ref": "#/components/schemas/Environment"
+          },
+          "status": {
+            "description": "`RECEIVED` y `EXPANDING` mientras se crean los documentos, `PROCESSING` mientras la DIAN los valida; `COMPLETED`, `PARTIAL` (se detuvo antes de crear todos) y `FAILED` (no creó ninguno) son finales.",
+            "type": "string",
+            "$ref": "#/components/schemas/BatchStatus"
+          },
+          "items": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Cantidad de facturas del lote."
+          },
+          "counts": {
+            "description": "Las facturas del lote por estado.",
+            "type": "object",
+            "$ref": "#/components/schemas/InvoiceBatchCounts"
+          },
+          "stopReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Por qué el lote dejó de crear documentos, como `insufficient_credits` o `numbering_range_insufficient`."
+          },
+          "createdAt": {
+            "description": "Cuando se recibió.",
+            "type": "string",
+            "$ref": "#/components/schemas/OffsetDateTime"
+          },
+          "expandedAt": {
+            "description": "Cuando terminó de crear documentos.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OffsetDateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completedAt": {
+            "description": "Cuando llegó a un estado final.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OffsetDateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "issuerId",
+          "environment",
+          "status",
+          "items",
+          "counts",
+          "stopReason",
+          "createdAt",
+          "expandedAt",
+          "completedAt"
+        ]
+      },
+      "InvoiceBatchCounts": {
+        "type": "object",
+        "description": "Los documentos del lote por estado. Suman `items` del lote.",
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Aceptados por la DIAN."
+          },
+          "rejected": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rechazados por la DIAN."
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Fallidos: no se pudieron enviar a la DIAN."
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Creados y todavía sin respuesta final de la DIAN."
+          },
+          "notCreated": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Facturas que todavía no tienen documento o que no lo tendrán, si el lote se detuvo."
+          }
+        },
+        "required": [
+          "accepted",
+          "rejected",
+          "failed",
+          "pending",
+          "notCreated"
+        ]
+      },
+      "InvoiceBatchCreated": {
+        "description": "El lote recibido, todavía sin documentos.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Identificador del lote.",
+            "type": "string",
+            "$ref": "#/components/schemas/UUID"
+          },
+          "status": {
+            "description": "Siempre `RECEIVED`.",
+            "type": "string",
+            "$ref": "#/components/schemas/BatchStatus"
+          },
+          "items": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Cantidad de facturas del lote."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "items"
+        ]
+      },
+      "InvoiceBatchDocument": {
+        "description": "La factura creada para un ítem del lote.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Identificador de la factura; consúltala con `GET /v1/invoices/{id}`.",
+            "type": "string",
+            "$ref": "#/components/schemas/UUID"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Posición del ítem en el lote, desde 0."
+          },
+          "reference": {
+            "type": "string",
+            "description": "Tu referencia del ítem."
+          },
+          "number": {
+            "type": "string",
+            "description": "Número con prefijo.",
+            "examples": [
+              "SETP990000001"
+            ]
+          },
+          "status": {
+            "description": "Estado ante la DIAN.",
+            "type": "string",
+            "$ref": "#/components/schemas/DocumentStatus"
+          },
+          "cufe": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "CUFE, cuando ya se generó."
+          },
+          "statusMessage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mensaje de la DIAN si no fue aceptada."
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "reference",
+          "number",
+          "status",
+          "cufe",
+          "statusMessage"
+        ]
+      },
+      "InvoiceBatchDocumentPage": {
+        "description": "Una página de las facturas del lote.",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceBatchDocument"
+            },
+            "description": "Por posición."
+          },
+          "nextCursor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Pásalo como `after` para pedir la siguiente página."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "InvoiceBatchRequest": {
+        "description": "Facturas para emitir juntas. Cada una se valida al recibir el lote: si alguna tiene errores, no se guarda ninguna.",
+        "type": "object",
+        "properties": {
+          "issuerId": {
+            "description": "Emisor de todas las facturas. Omítelo si solo uno de tus emisores puede emitir con esta llave.",
+            "type": "string",
+            "$ref": "#/components/schemas/UUID"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchItem"
+            },
+            "description": "De 1 a 1000 facturas.",
+            "maxItems": 1000,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "items"
+        ]
       },
       "InvoiceRef": {
         "description": "La factura que corrige una nota.",

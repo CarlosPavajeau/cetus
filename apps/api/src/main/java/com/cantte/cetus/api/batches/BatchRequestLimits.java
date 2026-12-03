@@ -1,5 +1,6 @@
 package com.cantte.cetus.api.batches;
 
+import com.cantte.cetus.api.auth.ApiPrincipal;
 import com.cantte.cetus.api.console.ConsoleContext;
 import com.cantte.cetus.api.error.ProblemDetail;
 import com.cantte.cetus.cache.RateLimiter;
@@ -12,20 +13,26 @@ import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.ext.Provider;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
- * Sending a batch is the console's heaviest request: its body is refused above {@code cetus.batches.body-max-bytes}
- * before it is read, well below the server's own limit, and so is a body without a declared length, and each account sends at most a few batches a minute.
+ * Sending a batch, from the console or the API, is the heaviest request: its body is refused above
+ * {@code cetus.batches.body-max-bytes} before it is read, well below the server's own limit, and so is a body without a
+ * declared length, and each account sends at most a few batches a minute, counting both routes.
  */
 @Provider
 @Priority(Priorities.USER)
 public class BatchRequestLimits implements ContainerRequestFilter {
 
     static final String PATH = "/console/document-batches";
+    static final String API_PATH = "/v1/invoice-batches";
 
     @Inject
     ConsoleContext context;
+
+    @Inject
+    ApiPrincipal principal;
 
     @Inject
     RateLimiter buckets;
@@ -41,8 +48,11 @@ public class BatchRequestLimits implements ContainerRequestFilter {
 
     @Override
     public void filter(ContainerRequestContext request) {
-        if (!HttpMethod.POST.equals(request.getMethod())
-                || !PATH.equals(request.getUriInfo().getPath())) {
+        if (!HttpMethod.POST.equals(request.getMethod())) {
+            return;
+        }
+        String path = request.getUriInfo().getPath();
+        if (!PATH.equals(path) && !API_PATH.equals(path)) {
             return;
         }
         if (request.getLength() < 0) {
@@ -56,7 +66,7 @@ public class BatchRequestLimits implements ContainerRequestFilter {
             return;
         }
         Optional<Duration> wait =
-                buckets.acquire("batches:" + context.accountId(), new RateLimiter.Limits(perMinute / 60.0, burst));
+                buckets.acquire("batches:" + accountId(path), new RateLimiter.Limits(perMinute / 60.0, burst));
         if (wait.isPresent()) {
             long seconds = Math.max(1, (long) Math.ceil(wait.get().toMillis() / 1000.0));
             request.abortWith(
@@ -64,5 +74,9 @@ public class BatchRequestLimits implements ContainerRequestFilter {
                             .header("Retry-After", seconds)
                             .build());
         }
+    }
+
+    private UUID accountId(String path) {
+        return API_PATH.equals(path) ? principal.accountId() : context.accountId();
     }
 }

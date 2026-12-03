@@ -14,7 +14,10 @@ public final class BatchViews {
 
     private BatchViews() {}
 
-    @Schema(name = "BatchStatus")
+    @Schema(
+            name = "BatchStatus",
+            description = "Estado del lote: `RECEIVED` y `EXPANDING` mientras se crean los documentos, `PROCESSING` "
+                    + "mientras la DIAN los valida; `COMPLETED`, `PARTIAL` y `FAILED` son finales.")
     public enum Status {
         RECEIVED,
         EXPANDING,

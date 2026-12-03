@@ -54,7 +54,7 @@ public class InvoiceService {
      * The issuer named in the request, or, when the request names none, the only one of the account
      * that can issue in this environment. With several, the request has to say which.
      */
-    private static IssuerEntity resolveIssuer(UUID accountId, Environment environment, UUID issuerId) {
+    public static IssuerEntity resolveIssuer(UUID accountId, Environment environment, UUID issuerId) {
         if (issuerId != null) {
             return IssuerEntity.findForAccount(accountId, issuerId)
                     .filter(found -> found.environment == environment)

@@ -53,41 +53,65 @@ public record BatchRequest(
             @Schema(description = "Moneda ISO 4217. Por defecto, `COP`.") @Pattern(regexp = "[A-Z]{3}")
             String currency,
 
-            @NotNull @Valid Customer customer,
+            @Schema(description = "El adquiriente: a quien se le factura.") @NotNull @Valid
+            Customer customer,
 
-            @NotNull @Valid InvoiceRequest.Payment payment,
+            @Schema(description = "Forma y medio de pago.") @NotNull @Valid
+            InvoiceRequest.Payment payment,
 
-            @NotEmpty @Size(max = 500) List<@Valid @NotNull Line> lines,
+            @Schema(description = "Lo que se factura, de 1 a 500 líneas.") @NotEmpty @Size(max = 500)
+            List<@Valid @NotNull Line> lines,
 
-            @Size(max = 20) List<@Size(max = 500) String> notes) {}
+            @Schema(description = "Notas libres que aparecen en el documento.") @Size(max = 20)
+            List<@Size(max = 500) String> notes) {}
 
     @Schema(
             name = "BatchCustomer",
             description = "El adquiriente. Si su identificación está en el catálogo de clientes, los campos vacíos "
                     + "se toman de allí.")
     public record Customer(
+            @Schema(description = "Persona natural o jurídica. Obligatoria si no está en el catálogo.")
             PersonType personType,
 
-            @NotNull IdentificationType identificationType,
+            @Schema(description = "Tipo de documento de identificación.") @NotNull
+            IdentificationType identificationType,
 
-            @NotBlank @Size(max = 20) String identificationNumber,
+            @Schema(
+                    description = "Número de identificación, sin dígito de verificación: busca al cliente en el "
+                            + "catálogo.",
+                    example = "900123456")
+            @NotBlank
+            @Size(max = 20)
+            String identificationNumber,
 
-            @Pattern(regexp = "\\d") String checkDigit,
+            @Schema(
+                    description = "Dígito de verificación, solo para un NIT. Si lo envías, Cetus comprueba que "
+                            + "corresponda; si no, lo calcula.")
+            @Pattern(regexp = "\\d")
+            String checkDigit,
 
-            @Size(max = 450) String legalName,
+            @Schema(description = "Razón social o nombre completo. Obligatorio si no está en el catálogo.")
+            @Size(max = 450)
+            String legalName,
 
-            @Size(max = 450) String tradeName,
+            @Schema(description = "Nombre comercial.") @Size(max = 450)
+            String tradeName,
 
-            @Size(max = 5) List<@NotNull @Pattern(regexp = InvoiceRequest.TAX_LEVEL_CODE) String> taxLevelCodes,
+            @Schema(description = "Responsabilidades fiscales del RUT, como en `POST /v1/invoices`.") @Size(max = 5)
+            List<@NotNull @Pattern(regexp = InvoiceRequest.TAX_LEVEL_CODE) String> taxLevelCodes,
 
+            @Schema(description = "Si es responsable de IVA.")
             InvoiceRequest.CustomerTaxScheme taxScheme,
 
-            @Valid InvoiceRequest.AddressInput address,
+            @Schema(description = "Dirección del adquiriente.") @Valid
+            InvoiceRequest.AddressInput address,
 
-            @Size(max = 254) @Email(regexp = InvoiceRequest.EMAIL)
+            @Schema(description = "Correo al que Cetus entrega la factura cuando la DIAN la acepta.")
+            @Size(max = 254)
+            @Email(regexp = InvoiceRequest.EMAIL)
             String email,
 
-            @Size(max = 50) @Pattern(regexp = InvoiceRequest.PHONE)
+            @Schema(description = "Teléfono.") @Size(max = 50) @Pattern(regexp = InvoiceRequest.PHONE)
             String phone) {}
 
     @Schema(
@@ -95,18 +119,37 @@ public record BatchRequest(
             description = "Una línea. Con un código del catálogo de productos, la descripción, la unidad, el precio "
                     + "y los impuestos vacíos se toman de allí.")
     public record Line(
-            @Size(max = 50) @Pattern(regexp = "[^\\p{Cntrl}]*")
+            @Schema(
+                    description = "Código del producto: busca la línea en el catálogo. Sin él, el código de la "
+                            + "línea es la referencia más su posición.",
+                    example = "ARR-1")
+            @Size(max = 50)
+            @Pattern(regexp = "[^\\p{Cntrl}]*")
             String productCode,
 
-            @Size(max = 300) String description,
+            @Schema(description = "Descripción. Obligatoria si el producto no está en el catálogo.") @Size(max = 300)
+            String description,
 
-            @NotNull @Positive @Digits(integer = 14, fraction = 6)
+            @Schema(description = "Cantidad, mayor que cero.", example = "1")
+            @NotNull
+            @Positive
+            @Digits(integer = 14, fraction = 6)
             BigDecimal quantity,
 
-            @Pattern(regexp = InvoiceRequest.DIAN_CODE) String unitCode,
+            @Schema(description = "Código de unidad de medida de la DIAN. Por defecto, `94` (unidad).")
+            @Pattern(regexp = InvoiceRequest.DIAN_CODE)
+            String unitCode,
 
-            @PositiveOrZero @Digits(integer = 14, fraction = 6)
+            @Schema(
+                    description = "Precio unitario antes de impuestos. Obligatorio si el producto no está en el "
+                            + "catálogo.")
+            @PositiveOrZero
+            @Digits(integer = 14, fraction = 6)
             BigDecimal unitPrice,
 
-            @Size(max = 5) List<@Valid @NotNull LineTax> taxes) {}
+            @Schema(
+                    description = "Impuestos de la línea. Si el producto está en el catálogo y no los envías, se "
+                            + "toman de allí.")
+            @Size(max = 5)
+            List<@Valid @NotNull LineTax> taxes) {}
 }

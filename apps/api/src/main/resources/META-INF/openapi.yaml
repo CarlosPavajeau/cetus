@@ -36,6 +36,11 @@ tags:
     description: Anulan o disminuyen el valor de una factura aceptada por la DIAN.
   - name: Notas débito
     description: Aumentan el valor de una factura aceptada por la DIAN, por ejemplo con intereses o gastos.
+  - name: Lotes de facturas
+    description: |
+      Hasta 1000 facturas de un mismo emisor en una sola petición. Se validan todas al recibirlas y se
+      numeran en el orden del lote. Cada ítem puede tomar del catálogo el adquiriente (por su
+      identificación) y las líneas (por el código del producto).
   - name: Emisores
     description: |
       Las empresas o personas que facturan con tu cuenta en el ambiente de la llave. Si solo uno puede
@@ -91,6 +96,14 @@ components:
       schema:
         type: string
         enum: [xml, pdf, attached-document]
+    BatchId:
+      name: id
+      in: path
+      required: true
+      description: El `id` que devolvió la creación del lote.
+      schema:
+        type: string
+        format: uuid
     ResourceId:
       name: id
       in: path
@@ -276,6 +289,73 @@ components:
         `rate_limited`: superaste las solicitudes por segundo de tu llave o de tu plan.
         `sandbox_daily_limit`: la cuenta ya emitió los documentos de simulación del día; el límite se
         reinicia a medianoche, hora de Colombia. En ambos casos, espera los segundos de `Retry-After`.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+        Retry-After:
+          $ref: "#/components/headers/Retry-After"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    BatchRejected:
+      description: |
+        El lote no se puede emitir y no se guardó ninguna de sus facturas:
+
+        - `invalid_batch`: una o más facturas tienen errores; `errors` los trae todos, con la posición
+          (`index`, desde 0), la referencia, el campo y el código de cada uno, como en `POST /v1/invoices`.
+          `reference_duplicated`: dos facturas comparten referencia.
+        - `idempotency_mismatch`: la `Idempotency-Key` ya se usó con un cuerpo distinto.
+        - `issuer_not_found`, `issuer_required`, `issuer_not_ready`, `issuer_missing_software`,
+          `issuer_missing_certificate`: no hay emisor que pueda emitir, o hay varios y falta `issuerId`.
+        - `no_active_numbering_range`, `technical_key_pending`, `numbering_range_insufficient`: el rango
+          vigente del emisor no tiene números para todas las facturas, descontando los lotes en curso.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/BatchProblem"
+              - $ref: "#/components/schemas/ProblemDetail"
+          examples:
+            invalid_batch:
+              $ref: "#/components/examples/InvalidBatchProblem"
+    BatchConflict:
+      description: |
+        `idempotency_in_progress`: otra petición con la misma `Idempotency-Key` todavía se está procesando.
+        `too_many_open_batches`: la cuenta ya tiene 5 lotes sin terminar; espera a que alguno termine.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    BatchLengthRequired:
+      description: "`length_required`: envía el lote con `Content-Length`; no se acepta un cuerpo por partes."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    BatchTooLarge:
+      description: "`batch_too_large`: el cuerpo pasa de 5 MB; divide el lote."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    TooManyBatches:
+      description: |
+        `rate_limited`: la cuenta envió demasiados lotes en el último minuto, contando los de la consola, o
+        superaste las solicitudes por segundo de tu llave. `sandbox_daily_limit`: las facturas del lote no
+        caben en lo que queda de los documentos de simulación del día. Espera los segundos de `Retry-After`.
       headers:
         X-Request-Id:
           $ref: "#/components/headers/X-Request-Id"
@@ -481,6 +561,79 @@ components:
           departmentName: Bogotá
           line: "Calle 93 # 11-26"
         email: facturas@andina.example
+    CatalogBatch:
+      summary: Dos facturas, una con datos del catálogo
+      value:
+        items:
+          - reference: ARR-2026-11-001
+            customer:
+              identificationType: NIT
+              identificationNumber: "900123456"
+            payment:
+              method: CASH
+              meansCode: "10"
+            lines:
+              - productCode: ARR-1
+                quantity: 1
+          - reference: ARR-2026-11-002
+            customer:
+              personType: NATURAL_PERSON
+              identificationType: CITIZEN_ID
+              identificationNumber: "1234567890"
+              legalName: Ana Pérez
+              taxScheme: NOT_APPLICABLE
+              email: ana@example.com
+            payment:
+              method: CASH
+              meansCode: "10"
+            lines:
+              - description: Arriendo local 2
+                quantity: 1
+                unitPrice: 1500000
+                taxes:
+                  - type: IVA
+                    percent: 19
+    BatchReceived:
+      summary: Lote recibido
+      value:
+        id: 019a3c4e-2f10-7b6d-9e21-4c5d6e7f8a90
+        status: RECEIVED
+        items: 2
+    BatchCompleted:
+      summary: Lote terminado
+      value:
+        id: 019a3c4e-2f10-7b6d-9e21-4c5d6e7f8a90
+        issuerId: 0199f6a2-5b1c-7c3e-9a51-2f8d4c6e7a10
+        environment: SANDBOX
+        status: COMPLETED
+        items: 2
+        counts:
+          accepted: 2
+          rejected: 0
+          failed: 0
+          pending: 0
+          notCreated: 0
+        stopReason: null
+        createdAt: "2026-11-30T14:02:11.410Z"
+        expandedAt: "2026-11-30T14:02:12.035Z"
+        completedAt: "2026-11-30T14:02:15.872Z"
+    InvalidBatchProblem:
+      summary: Facturas con errores
+      value:
+        status: 422
+        code: invalid_batch
+        detail: 2 errors in the batch's invoices
+        errors:
+          - index: 0
+            reference: ARR-2026-11-001
+            field: null
+            code: customer_check_digit_invalid
+            message: The NIT check digit does not match (expected 8)
+          - index: 1
+            reference: ARR-2026-11-002
+            field: lines[0].quantity
+            code: invalid_field
+            message: must not be null
     InvalidRequestProblem:
       summary: Campo inválido
       value:

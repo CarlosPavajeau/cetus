@@ -243,6 +243,20 @@ final class CrossAccountMatrix {
                         .body(Map.of("description", "Error en el valor")),
                 NOT_FOUND);
 
+        api.add(
+                "POST /v1/invoice-batches",
+                (self, target) -> Call.to("/v1/invoice-batches")
+                        .body(Map.of("issuerId", target.issuerId().toString(), "items", List.of(batchItem()))),
+                new Expect(422, "issuer_not_found"));
+        api.add(
+                "GET /v1/invoice-batches/{id}",
+                (self, target) -> Call.to("/v1/invoice-batches/" + target.batchId()),
+                NOT_FOUND);
+        api.add(
+                "GET /v1/invoice-batches/{id}/documents",
+                (self, target) -> Call.to("/v1/invoice-batches/" + target.batchId() + "/documents"),
+                NOT_FOUND);
+
         console.add(
                 "POST /console/document-batches",
                 (self, target) -> Call.to("/console/document-batches")
