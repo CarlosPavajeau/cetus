@@ -9,6 +9,7 @@ import static org.hamcrest.Matchers.equalTo;
 import com.cantte.cetus.api.support.ConsoleUser;
 import com.cantte.cetus.api.support.Credits;
 import com.cantte.cetus.api.support.IssuedDocuments;
+import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.persistence.entity.DocumentBatchEntity;
 import com.cantte.cetus.persistence.entity.DocumentBatchItemEntity;
@@ -216,6 +217,40 @@ class ConsoleBatchResourceTest {
                         user,
                         UUID.randomUUID().toString(),
                         batch(issuerId, item("D-X", newCustomer("900999999", null), List.of(line(1, 100)))))
+                .then()
+                .statusCode(409)
+                .body("code", equalTo("too_many_open_batches"));
+    }
+
+    @Test
+    void theOpenBatchesOfAnotherEnvironmentDoNotCount() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        bootstrap(user, "Lote Ambientes SAS");
+        String testIssuer = onboard(user).issuerId();
+        UUID accountId = UUID.fromString(user.request().get("/console/account").path("id"));
+        QuarkusTransaction.requiringNew().run(() -> {
+            for (int i = 0; i < BatchIntake.OPEN_MAX; i++) {
+                DocumentBatchEntity open = new DocumentBatchEntity();
+                open.id = UUID.randomUUID();
+                open.accountId = accountId;
+                open.issuerId = UUID.fromString(testIssuer);
+                open.environment = Environment.TEST;
+                open.source = DocumentBatchEntity.Source.CONSOLE;
+                open.items = 1;
+                open.persist();
+            }
+        });
+
+        send(
+                        user,
+                        UUID.randomUUID().toString(),
+                        batch(sandboxIssuer(user), item("S-1", newCustomer("900999999", null), List.of(line(1, 100)))))
+                .then()
+                .statusCode(202);
+        send(
+                        user,
+                        UUID.randomUUID().toString(),
+                        batch(testIssuer, item("T-1", newCustomer("900999999", null), List.of(line(1, 100)))))
                 .then()
                 .statusCode(409)
                 .body("code", equalTo("too_many_open_batches"));

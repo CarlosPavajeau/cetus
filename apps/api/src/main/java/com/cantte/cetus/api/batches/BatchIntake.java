@@ -65,7 +65,7 @@ public class BatchIntake {
         em.createNativeQuery("SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:key, 0))")
                 .setParameter("key", "batches:" + accountId)
                 .getSingleResult();
-        if (DocumentBatchEntity.countOpen(accountId) >= OPEN_MAX) {
+        if (DocumentBatchEntity.countOpen(accountId, environment) >= OPEN_MAX) {
             throw new TooManyOpen();
         }
 
@@ -145,14 +145,15 @@ public class BatchIntake {
         }
     }
 
-    /** 409 while the account has {@link #OPEN_MAX} batches without a final status. */
+    /** 409 while the account has {@link #OPEN_MAX} batches without a final status in the environment. */
     public static class TooManyOpen extends WebApplicationException {
 
         TooManyOpen() {
             super(ProblemDetail.response(
                     409,
                     "too_many_open_batches",
-                    "The account already has " + OPEN_MAX + " batches in progress; wait for one to finish"));
+                    "The account already has " + OPEN_MAX
+                            + " batches in progress in this environment; wait for one to finish"));
         }
     }
 }
