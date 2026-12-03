@@ -53,3 +53,6 @@ mise.local.toml
 
 # Plans folder
 plans/
+
+# Agent skill registry, generated locally
+.atl/
