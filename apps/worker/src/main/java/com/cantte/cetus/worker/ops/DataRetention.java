@@ -31,7 +31,8 @@ import org.jboss.logging.Logger;
  *     <li>SANDBOX documents older than {@code cetus.retention.sandbox-documents}, with everything about them
  *     (submissions, deliveries, webhook events, jobs) and their files in S3, stored without Object Lock for
  *     this. They have no fiscal value; an invoice goes with the notes that refer to it, however recent, so no
- *     document outlives the bucket's lifecycle rule on its files.</li>
+ *     document outlives the bucket's lifecycle rule on its files. The webhook events of SANDBOX batches go
+ *     after the same time, with their deliveries.</li>
  *     <li>support attachments older than {@code cetus.retention.support-attachments} that no ticket took: the
  *     person uploaded them and never sent the ticket.</li>
  *     <li>provider events (Resend, Wompi) processed or ignored more than
@@ -66,6 +67,13 @@ public class DataRetention {
             "DELETE FROM billing.document_artifacts WHERE document_id IN (:ids)",
             "DELETE FROM billing.jobs WHERE reference_id IN (:ids)",
             "DELETE FROM billing.documents WHERE id IN (:ids)");
+
+    /** What refers to a batch's webhook event, in the order the foreign keys let it go, and the event last. */
+    private static final List<String> SANDBOX_BATCH_EVENT_ROWS = List.of(
+            "DELETE FROM billing.jobs WHERE reference_id IN "
+                    + "(SELECT id FROM billing.webhook_deliveries WHERE event_id IN (:ids))",
+            "DELETE FROM billing.webhook_deliveries WHERE event_id IN (:ids)",
+            "DELETE FROM billing.webhook_events WHERE id IN (:ids)");
 
     /** The most keys one S3 DeleteObjects request takes. */
     static final int S3_DELETE_MAX = 1000;
@@ -152,6 +160,7 @@ public class DataRetention {
                 Long::sum);
         deleted.put("leads", deleteInBatches("leads", "created_at < :before", now.minus(leads)));
         deleted.put("sandbox_documents", deleteSandboxDocuments(now.minus(sandboxDocuments)));
+        deleted.put("sandbox_batch_events", deleteSandboxBatchEvents(now.minus(sandboxDocuments)));
         deleted.put("support_attachments", deleteUnsentAttachments(now.minus(supportAttachments)));
         LOG.infof("Data retention deleted %s", deleted);
         return deleted;
@@ -166,6 +175,34 @@ public class DataRetention {
             return MIN_NOTIFICATIONS;
         }
         return notifications;
+    }
+
+    /** The webhook events of SANDBOX batches, which would otherwise outlive the batches' documents. */
+    private long deleteSandboxBatchEvents(OffsetDateTime before) {
+        long total = 0;
+        int deleted;
+        do {
+            deleted = QuarkusTransaction.requiringNew().call(() -> {
+                @SuppressWarnings("unchecked")
+                List<UUID> expired = em.createNativeQuery("""
+                                SELECT id FROM billing.webhook_events
+                                WHERE batch_id IS NOT NULL AND environment = 'SANDBOX' AND created_at < :before
+                                LIMIT :limit
+                                """, UUID.class)
+                        .setParameter("before", before)
+                        .setParameter("limit", batchSize)
+                        .getResultList();
+                if (expired.isEmpty()) {
+                    return 0;
+                }
+                for (String statement : SANDBOX_BATCH_EVENT_ROWS) {
+                    em.createNativeQuery(statement).setParameter("ids", expired).executeUpdate();
+                }
+                return expired.size();
+            });
+            total += deleted;
+        } while (deleted > 0);
+        return total;
     }
 
     /**
