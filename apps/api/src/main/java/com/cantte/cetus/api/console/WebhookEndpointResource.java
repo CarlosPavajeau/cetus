@@ -356,7 +356,13 @@ public class WebhookEndpointResource {
             @Schema(description = "Sent as webhook-id") UUID eventId,
 
             String eventType,
+
+            @Schema(nullable = true, description = "The document the event is about; null for a batch's event")
             UUID documentId,
+
+            @Schema(nullable = true, description = "The batch the event is about; null for a document's event")
+            UUID batchId,
+
             WebhookDeliveryEntity.Status status,
             int attempts,
             @Schema(nullable = true) Integer lastResponseStatus,
@@ -374,6 +380,7 @@ public class WebhookEndpointResource {
                     delivery.eventId,
                     event.type,
                     event.documentId,
+                    event.batchId,
                     delivery.status,
                     delivery.attempts,
                     delivery.lastResponseStatus,

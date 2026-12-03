@@ -5010,7 +5010,10 @@ export interface components {
             /** @description Sent as webhook-id */
             eventId: components["schemas"]["UUID"];
             eventType: string;
-            documentId: components["schemas"]["UUID"];
+            /** @description The document the event is about; null for a batch's event */
+            documentId: ((string | components["schemas"]["UUID"] | null) | null) | components["schemas"]["UUID"] | null;
+            /** @description The batch the event is about; null for a document's event */
+            batchId: ((string | components["schemas"]["UUID"] | null) | null) | components["schemas"]["UUID"] | null;
             status: components["schemas"]["Status7"];
             /** Format: int32 */
             attempts: number;

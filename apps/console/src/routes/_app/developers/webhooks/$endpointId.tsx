@@ -221,13 +221,23 @@ function DeliveryRow({
       <TableCell className="pl-4 text-2xs">
         <div className="flex flex-col gap-0.5">
           <span className="font-medium">{eventTypeLabel(delivery.eventType)}</span>
-          <Link
-            to="/documents/$documentId"
-            params={{ documentId: delivery.documentId }}
-            className="w-fit text-muted-foreground underline-offset-4 hover:underline"
-          >
-            Ver documento
-          </Link>
+          {delivery.documentId ? (
+            <Link
+              to="/documents/$documentId"
+              params={{ documentId: delivery.documentId }}
+              className="w-fit text-muted-foreground underline-offset-4 hover:underline"
+            >
+              Ver documento
+            </Link>
+          ) : delivery.batchId ? (
+            <Link
+              to="/documents/batches/$batchId"
+              params={{ batchId: delivery.batchId }}
+              className="w-fit text-muted-foreground underline-offset-4 hover:underline"
+            >
+              Ver lote
+            </Link>
+          ) : null}
         </div>
       </TableCell>
       <TableCell className="text-2xs">

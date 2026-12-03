@@ -6,6 +6,7 @@ import com.cantte.cetus.notifications.Notifications;
 import com.cantte.cetus.persistence.AfterCommit;
 import com.cantte.cetus.persistence.entity.DocumentBatchEntity;
 import com.cantte.cetus.persistence.entity.DocumentBatchEntity.Status;
+import com.cantte.cetus.webhooks.WebhookPublisher;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.runtime.StartupEvent;
@@ -37,6 +38,9 @@ public class BatchClosure {
     AfterCommit afterCommit;
 
     @Inject
+    WebhookPublisher webhooks;
+
+    @Inject
     MeterRegistry meters;
 
     void registerCounters(@Observes StartupEvent event) {
@@ -57,7 +61,8 @@ public class BatchClosure {
 
     /**
      * COMPLETED when every item got its document, PARTIAL when the expansion stopped after creating some, FAILED when
-     * it created none. The person who sent the batch gets a notice.
+     * it created none. The person who sent the batch gets a notice, and the account's endpoints a
+     * {@code batch.completed} webhook.
      *
      * @param batch locked by the caller
      * @return whether it closed the batch now
@@ -72,6 +77,7 @@ public class BatchClosure {
                 batch.stopReason == null ? Status.COMPLETED : counts.created() == 0 ? Status.FAILED : Status.PARTIAL;
         batch.completedAt = OffsetDateTime.now();
         notice(batch, counts);
+        webhooks.publishBatch(batch, counts);
         LOG.infof("Batch %s closed as %s", batch.id, batch.status);
         Counter counter = completed(batch.environment, batch.status);
         afterCommit.run(counter::increment);

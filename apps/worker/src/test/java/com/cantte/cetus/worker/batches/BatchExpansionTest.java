@@ -26,9 +26,14 @@ import com.cantte.cetus.persistence.entity.NotificationEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity;
 import com.cantte.cetus.persistence.entity.PlanEntity;
 import com.cantte.cetus.persistence.entity.PlanVersionEntity;
+import com.cantte.cetus.persistence.entity.WebhookDeliveryEntity;
+import com.cantte.cetus.persistence.entity.WebhookEventEntity;
+import com.cantte.cetus.webhooks.WebhookPublisher;
 import com.cantte.cetus.worker.support.NotificationRecorder;
 import com.cantte.cetus.worker.support.ResultRecorder;
 import com.cantte.cetus.worker.support.WorkerFixtures;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -64,6 +69,9 @@ class BatchExpansionTest {
 
     @Inject
     NotificationRecorder notifications;
+
+    @Inject
+    WebhookPublisher webhooks;
 
     @Test
     void theDocumentsFollowThePositionsAndARunAgainDuplicatesNone() {
@@ -190,6 +198,54 @@ class BatchExpansionTest {
 
         QuarkusTransaction.requiringNew().run(() -> DocumentBatchEntity.forgetSender(batch.accountId(), "user_test"));
         assertThat(notifications.load(notice.id).orElseThrow().recipients()).isEmpty();
+    }
+
+    @Test
+    void aClosedBatchIsPublishedOnceToTheEndpointsSubscribedToIt() throws Exception {
+        Batch batch = batch(Environment.TEST, 2);
+        handler.handle(job(batch.id()));
+        List<DocumentEntity> documents = documents(batch.id());
+        UUID subscribed = fixtures.webhookEndpoint(
+                        documents.getFirst().id, Environment.TEST, "https://erp.example/lotes", "batch.completed")
+                .id();
+        fixtures.webhookEndpoint(
+                documents.getFirst().id, Environment.TEST, "https://erp.example/facturas", "invoice.failed");
+
+        documents.forEach(doc -> recorder.gaveUp(doc.id, "Prueba"));
+
+        List<WebhookEventEntity> events = batchEvents(batch.id());
+        assertThat(events).hasSize(1);
+        assertThat(events.getFirst().type).isEqualTo("batch.completed");
+        assertThat(events.getFirst().documentId).isNull();
+        JsonNode payload = new ObjectMapper().readTree(events.getFirst().payload);
+        assertThat(payload.path("type").asText()).isEqualTo("batch.completed");
+        assertThat(payload.path("environment").asText()).isEqualTo("TEST");
+        assertThat(payload.path("data").path("id").asText())
+                .isEqualTo(batch.id().toString());
+        assertThat(payload.path("data").path("issuerId").asText())
+                .isEqualTo(batch.issuerId().toString());
+        assertThat(payload.path("data").path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(payload.path("data").path("items").asInt()).isEqualTo(2);
+        assertThat(payload.path("data").path("counts").path("failed").asLong()).isEqualTo(2);
+        assertThat(payload.path("data").path("counts").path("notCreated").asLong())
+                .isZero();
+        assertThat(payload.path("data").path("stopReason").isNull()).isTrue();
+        assertThat(payload.path("data").path("completedAt").asText()).isNotBlank();
+        List<WebhookDeliveryEntity> deliveries = QuarkusTransaction.requiringNew()
+                .call(() -> WebhookDeliveryEntity.<WebhookDeliveryEntity>list("eventId", events.getFirst().id));
+        assertThat(deliveries).extracting(delivery -> delivery.endpointId).containsExactly(subscribed);
+
+        boolean again = QuarkusTransaction.requiringNew().call(() -> {
+            DocumentBatchEntity closed = DocumentBatchEntity.findById(batch.id());
+            return webhooks.publishBatch(closed, closed.counts());
+        });
+        assertThat(again).isFalse();
+        assertThat(batchEvents(batch.id())).hasSize(1);
+    }
+
+    private static List<WebhookEventEntity> batchEvents(UUID batchId) {
+        return QuarkusTransaction.requiringNew()
+                .call(() -> WebhookEventEntity.<WebhookEventEntity>list("batchId", batchId));
     }
 
     @Test

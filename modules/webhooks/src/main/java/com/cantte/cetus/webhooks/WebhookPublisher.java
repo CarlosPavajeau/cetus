@@ -1,8 +1,10 @@
 package com.cantte.cetus.webhooks;
 
 import com.cantte.cetus.domain.Ids;
+import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.jobs.JobQueue;
 import com.cantte.cetus.jobs.JobTypes;
+import com.cantte.cetus.persistence.entity.DocumentBatchEntity;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.WebhookDeliveryEntity;
 import com.cantte.cetus.persistence.entity.WebhookEndpointEntity;
@@ -21,7 +23,7 @@ import java.util.UUID;
 import org.hibernate.query.NativeQuery;
 
 /**
- * Records an event of a document and enqueues one delivery per subscribed endpoint, in the caller's
+ * Records an event of a document or a batch and enqueues one delivery per subscribed endpoint, in the caller's
  * transaction: the event exists if and only if the change it reports was committed.
  */
 @ApplicationScoped
@@ -68,8 +70,37 @@ public class WebhookPublisher {
         if (inserted == 0) {
             return false;
         }
+        deliver(eventId, document.accountId, document.environment, type);
+        return true;
+    }
+
+    /** A batch reached its final status; false when it was already published. */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public boolean publishBatch(DocumentBatchEntity batch, DocumentBatchEntity.Counts counts) {
+        WebhookEventType type = WebhookEventType.BATCH_COMPLETED;
+        UUID eventId = Ids.newId();
+        NativeQuery<?> insert = em.createNativeQuery("""
+                        INSERT INTO billing.webhook_events (id, account_id, environment, type, batch_id, payload)
+                        VALUES (:id, :account, :environment, :type, :batch, CAST(:payload AS json))
+                        ON CONFLICT (batch_id, type) WHERE batch_id IS NOT NULL DO NOTHING
+                        """).unwrap(NativeQuery.class);
+        int inserted = insert.setParameter("id", eventId, UUID.class)
+                .setParameter("account", batch.accountId, UUID.class)
+                .setParameter("environment", batch.environment.name(), String.class)
+                .setParameter("type", type.wireName(), String.class)
+                .setParameter("batch", batch.id, UUID.class)
+                .setParameter("payload", batchPayload(eventId, batch, counts), String.class)
+                .executeUpdate();
+        if (inserted == 0) {
+            return false;
+        }
+        deliver(eventId, batch.accountId, batch.environment, type);
+        return true;
+    }
+
+    private void deliver(UUID eventId, UUID accountId, Environment environment, WebhookEventType type) {
         for (WebhookEndpointEntity endpoint :
-                WebhookEndpointEntity.listSubscribed(document.accountId, document.environment, type.wireName())) {
+                WebhookEndpointEntity.listSubscribed(accountId, environment, type.wireName())) {
             WebhookDeliveryEntity created = new WebhookDeliveryEntity();
             created.id = Ids.newId();
             created.eventId = eventId;
@@ -77,7 +108,40 @@ public class WebhookPublisher {
             created.persist();
             jobs.enqueue(JobTypes.DELIVER_WEBHOOK, created.id);
         }
-        return true;
+    }
+
+    private String batchPayload(UUID eventId, DocumentBatchEntity batch, DocumentBatchEntity.Counts counts) {
+        ObjectNode root = mapper.createObjectNode();
+        root.put("id", eventId.toString());
+        root.put("type", WebhookEventType.BATCH_COMPLETED.wireName());
+        root.put("createdAt", OffsetDateTime.now(ZoneOffset.UTC).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+        root.put("environment", batch.environment.name());
+
+        ObjectNode data = root.putObject("data");
+        data.put("id", batch.id.toString());
+        data.put("issuerId", batch.issuerId.toString());
+        data.put("source", batch.source.name());
+        data.put("status", batch.status.name());
+        data.put("items", batch.items);
+        ObjectNode node = data.putObject("counts");
+        node.put("accepted", counts.accepted());
+        node.put("rejected", counts.rejected());
+        node.put("failed", counts.failed());
+        node.put("pending", counts.pending());
+        node.put("notCreated", counts.notCreated());
+        data.put("stopReason", batch.stopReason);
+        data.put(
+                "completedAt",
+                batch.completedAt == null
+                        ? null
+                        : batch.completedAt
+                                .withOffsetSameInstant(ZoneOffset.UTC)
+                                .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+        try {
+            return mapper.writeValueAsString(root);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Cannot serialize the webhook event", e);
+        }
     }
 
     private String payload(UUID eventId, WebhookEventType type, DocumentEntity document, DeliveryInfo delivery) {

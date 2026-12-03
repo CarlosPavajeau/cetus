@@ -24,6 +24,7 @@ const eventTypeLabels: Record<string, string> = {
   "debit_note.failed": "Nota débito fallida",
   "document.delivered": "Documento entregado al cliente",
   "document.delivery_failed": "Entrega al cliente fallida",
+  "batch.completed": "Lote terminado",
 };
 
 export function eventTypeLabel(type: string) {
