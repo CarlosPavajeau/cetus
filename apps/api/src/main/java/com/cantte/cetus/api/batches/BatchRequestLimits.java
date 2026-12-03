@@ -51,7 +51,7 @@ public class BatchRequestLimits implements ContainerRequestFilter {
         if (!HttpMethod.POST.equals(request.getMethod())) {
             return;
         }
-        String path = request.getUriInfo().getPath();
+        String path = request.getUriInfo().getPath().replaceFirst("/+$", "");
         if (!PATH.equals(path) && !API_PATH.equals(path)) {
             return;
         }

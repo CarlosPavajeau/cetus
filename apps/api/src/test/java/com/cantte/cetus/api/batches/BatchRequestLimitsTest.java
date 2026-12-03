@@ -95,6 +95,20 @@ class BatchRequestLimitsTest {
     }
 
     @Test
+    void aTrailingSlashDoesNotSkipTheLimits() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        bootstrap(user, "Lote API Barra SAS");
+        String apiKey = InvoiceBatchResourceTest.apiKey(user, "TEST");
+
+        InvoiceBatchResourceTest.authorized(apiKey)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .body(Map.of("items", List.of(Map.of("reference", "x".repeat(6 * 1024 * 1024)))))
+                .post("/v1/invoice-batches/")
+                .then()
+                .statusCode(413);
+    }
+
+    @Test
     void theConsoleAndTheApiShareTheAccountsBatchesAMinute() {
         ConsoleUser user = ConsoleUser.newOrganization();
         bootstrap(user, "Lote API Rafaga SAS");

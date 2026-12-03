@@ -105,7 +105,8 @@ class OpenApiExamplesTest {
                 .extract()
                 .path("secret");
         JsonPath spec = spec();
-        for (var example : Map.of("Customer", "/v1/customers", "Product", "/v1/products").entrySet()) {
+        for (var example :
+                Map.of("Customer", "/v1/customers", "Product", "/v1/products").entrySet()) {
             given().header("Authorization", "Bearer " + apiKey)
                     .contentType(ContentType.JSON)
                     .body(spec.getMap("components.examples." + example.getKey() + ".value"))
