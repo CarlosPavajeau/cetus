@@ -146,8 +146,8 @@ public class DocumentBatchEntity extends PanacheEntityBase {
                 userId);
     }
 
-    public static long countOpen(UUID accountId) {
-        return count("accountId = ?1 and status in ?2", accountId, Status.OPEN);
+    public static long countOpen(UUID accountId, Environment environment) {
+        return count("accountId = ?1 and environment = ?2 and status in ?3", accountId, environment, Status.OPEN);
     }
 
     public static List<DocumentBatchEntity> listOpen() {

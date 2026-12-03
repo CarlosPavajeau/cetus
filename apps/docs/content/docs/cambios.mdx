@@ -12,6 +12,7 @@ cuáles pueden llegar sin aviso.
   `GET /v1/invoice-batches/{id}` y `GET /v1/invoice-batches/{id}/documents` siguen su avance. Ver
   [Emitir lotes por API](/guias/lotes-por-api).
 - Nuevo evento de webhook `batch.completed`, cuando un lote (de la API o de la consola) termina.
+- El tope de 5 lotes sin terminar ahora cuenta por ambiente: los lotes de pruebas no bloquean los de producción.
 
 ## 2026-11-19
 

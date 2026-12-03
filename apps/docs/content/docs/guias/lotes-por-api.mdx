@@ -107,13 +107,13 @@ llegar más de una vez: descarta los repetidos por `webhook-id` (ver
 
 ## Límites
 
-| Qué                           | Límite                                |
-| ----------------------------- | ------------------------------------- |
-| Facturas por lote             | 1000                                  |
-| Líneas por factura            | 500                                   |
-| Tamaño del cuerpo             | 5 MB (`413 batch_too_large`)          |
-| Lotes sin terminar por cuenta | 5 (`409 too_many_open_batches`)       |
-| Lotes por minuto por cuenta   | 6, contando los de la consola (`429`) |
+| Qué                                      | Límite                                |
+| ---------------------------------------- | ------------------------------------- |
+| Facturas por lote                        | 1000                                  |
+| Líneas por factura                       | 500                                   |
+| Tamaño del cuerpo                        | 5 MB (`413 batch_too_large`)          |
+| Lotes sin terminar por cuenta y ambiente | 5 (`409 too_many_open_batches`)       |
+| Lotes por minuto por cuenta              | 6, contando los de la consola (`429`) |
 
 Cetus envía las facturas de los lotes a la DIAN con menos prioridad que las sueltas: un lote grande no
 retrasa las facturas que emites una por una.
