@@ -43,7 +43,7 @@
     },
     {
       "name": "Productos",
-      "description": "Productos y servicios guardados para completar las líneas. Las líneas siguen enviando descripción,\nprecio e impuestos completos: el catálogo no se referencia desde los documentos.\n"
+      "description": "Productos y servicios guardados para completar las líneas. Las facturas, notas crédito y notas\ndébito sueltas siguen enviando descripción, precio e impuestos completos; solo los lotes de facturas\ntoman del catálogo lo que una línea omite, por su `productCode`. Cada documento guarda su propia copia\nde las líneas.\n"
     }
   ],
   "paths": {
@@ -1489,6 +1489,7 @@
       },
       "CatalogBatch": {
         "summary": "Dos facturas, una con el cliente y el producto del catálogo",
+        "description": "La primera factura toma del catálogo el cliente con NIT `900123456` y el producto `PROD-001`. En una\ncuenta nueva, créalos antes con la misma llave: `POST /v1/customers` con el ejemplo del cliente y\n`POST /v1/products` con el del producto.\n",
         "value": {
           "items": [
             {

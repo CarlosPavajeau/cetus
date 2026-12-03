@@ -12,6 +12,7 @@ import static org.hamcrest.Matchers.equalTo;
 
 import com.cantte.cetus.api.support.ConsoleUser;
 import com.cantte.cetus.persistence.entity.DocumentBatchEntity;
+import com.cantte.cetus.persistence.entity.DocumentEntity;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
@@ -97,6 +98,32 @@ class InvoiceBatchResourceTest {
 
         assertThat(problem.getList("errors.index", Integer.class)).containsExactly(0, 1);
         assertThat(problem.getList("errors.reference", String.class)).containsExactly("E-1", "E-2");
+    }
+
+    @Test
+    void aRefusedBatchLeavesNothingAndItsKeyCanBeSentAgainFixed() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        bootstrap(user, "Lote API Mixto SAS");
+        onboard(user);
+        String apiKey = apiKey(user, "TEST");
+        UUID accountId = UUID.fromString(user.request().get("/console/account").path("id"));
+        String key = UUID.randomUUID().toString();
+        Map<String, Object> valid = item("M-1", newCustomer("900999999", null), List.of(line(1, 100)));
+
+        send(apiKey, key, batch(null, valid, item("M-2", newCustomer("900999999", null), List.of(line(null, 100)))))
+                .then()
+                .statusCode(422)
+                .body("errors.index", equalTo(List.of(1)));
+
+        assertThat(QuarkusTransaction.requiringNew().call(() -> DocumentBatchEntity.count("accountId", accountId)))
+                .isZero();
+        assertThat(QuarkusTransaction.requiringNew().call(() -> DocumentEntity.count("accountId", accountId)))
+                .isZero();
+
+        send(apiKey, key, batch(null, valid, item("M-2", newCustomer("900999999", null), List.of(line(1, 100)))))
+                .then()
+                .statusCode(202)
+                .body("items", equalTo(2));
     }
 
     @Test

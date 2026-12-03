@@ -99,9 +99,11 @@ rechazadas. Cada factura se consulta y se descarga como cualquier otra, con `GET
 
 ## 4. Recibe el aviso
 
-En lugar de consultar el lote, suscribe un [webhook](/guias/webhooks) a `batch.completed`: llega una vez,
-cuando el lote termina en `COMPLETED`, `PARTIAL` o `FAILED`, con sus contadores. Los eventos de cada factura
-(`invoice.accepted`, `invoice.rejected`…) siguen llegando como siempre.
+En lugar de consultar el lote, suscribe un [webhook](/guias/webhooks) a `batch.completed`: se publica una vez
+por lote, cuando termina en `COMPLETED`, `PARTIAL` o `FAILED`, con sus contadores. Como todo webhook, puede
+llegar más de una vez: descarta los repetidos por `webhook-id` (ver
+[Responde rápido](/guias/webhooks#responde-rápido)). Los eventos de cada factura (`invoice.accepted`,
+`invoice.rejected`…) siguen llegando como siempre.
 
 ## Límites
 
