@@ -1488,7 +1488,7 @@
         }
       },
       "CatalogBatch": {
-        "summary": "Dos facturas, una con datos del catálogo",
+        "summary": "Dos facturas, una con el cliente y el producto del catálogo",
         "value": {
           "items": [
             {
@@ -1503,7 +1503,7 @@
               },
               "lines": [
                 {
-                  "productCode": "ARR-1",
+                  "productCode": "PROD-001",
                   "quantity": 1
                 }
               ]

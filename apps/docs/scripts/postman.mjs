@@ -46,6 +46,7 @@ const ID_VARIABLES = {
     Emisores: "issuerId",
     Clientes: "customerId",
     Productos: "productId",
+    "Lotes de facturas": "batchId",
 };
 const exampleInvoiceId =
     JSON.parse(spec).components.examples.CancellationCreditNote.value.invoiceId;

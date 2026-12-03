@@ -93,6 +93,36 @@ class OpenApiExamplesTest {
                 .statusCode(202);
     }
 
+    @Test
+    void theCatalogBatchIssuesInTheSandboxAfterTheCatalogExamples() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        ConsoleFixtures.bootstrap(user, "Examples Lote SAS");
+        String apiKey = user.request()
+                .body(Map.of("name", "Lotes", "environment", "SANDBOX"))
+                .post("/console/api-keys")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("secret");
+        JsonPath spec = spec();
+        for (var example : Map.of("Customer", "/v1/customers", "Product", "/v1/products").entrySet()) {
+            given().header("Authorization", "Bearer " + apiKey)
+                    .contentType(ContentType.JSON)
+                    .body(spec.getMap("components.examples." + example.getKey() + ".value"))
+                    .post(example.getValue())
+                    .then()
+                    .statusCode(201);
+        }
+
+        given().header("Authorization", "Bearer " + apiKey)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(ContentType.JSON)
+                .body(spec.getMap("components.examples.CatalogBatch.value"))
+                .post("/v1/invoice-batches")
+                .then()
+                .statusCode(202);
+    }
+
     private static JsonPath spec() {
         return given().queryParam("format", "json")
                 .get("/q/openapi")

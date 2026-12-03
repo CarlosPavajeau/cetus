@@ -562,7 +562,7 @@ components:
           line: "Calle 93 # 11-26"
         email: facturas@andina.example
     CatalogBatch:
-      summary: Dos facturas, una con datos del catálogo
+      summary: Dos facturas, una con el cliente y el producto del catálogo
       value:
         items:
           - reference: ARR-2026-11-001
@@ -573,7 +573,7 @@ components:
               method: CASH
               meansCode: "10"
             lines:
-              - productCode: ARR-1
+              - productCode: PROD-001
                 quantity: 1
           - reference: ARR-2026-11-002
             customer:

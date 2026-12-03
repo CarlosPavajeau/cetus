@@ -6,6 +6,7 @@
     "configurar-ante-la-dian",
     "emitir-desde-la-consola",
     "emitir-desde-excel",
+    "lotes-por-api",
     "ciclo-de-vida",
     "errores-de-rechazo",
     "idempotencia",

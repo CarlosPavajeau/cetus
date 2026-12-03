@@ -6,6 +6,13 @@ description: Los cambios de la API, del más reciente al más antiguo.
 Los cambios de la API `/v1`, del más reciente al más antiguo. Ver [Versionado](/versionado) para saber
 cuáles pueden llegar sin aviso.
 
+## 2026-12-03
+
+- Lotes de facturas por API: `POST /v1/invoice-batches` recibe hasta 1000 facturas con validación completa,
+  `GET /v1/invoice-batches/{id}` y `GET /v1/invoice-batches/{id}/documents` siguen su avance. Ver
+  [Emitir lotes por API](/guias/lotes-por-api).
+- Nuevo evento de webhook `batch.completed`, cuando un lote (de la API o de la consola) termina.
+
 ## 2026-11-19
 
 - `issueDate` de facturas y notas puede cambiar después de crear el documento: si Cetus lo firma un día distinto al

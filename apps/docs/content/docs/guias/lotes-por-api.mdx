@@ -1,0 +1,117 @@
+---
+title: Emitir lotes por API
+description: Envía hasta 1000 facturas en una petición, con validación completa antes de numerar, y sigue el lote hasta el final.
+---
+
+Para facturar en masa desde tu sistema (suscripciones, arriendos, el cierre de mes) no hace falta una
+petición por factura. `POST /v1/invoice-batches` recibe hasta 1000 facturas de un mismo emisor, las valida
+todas y responde en segundos; Cetus las numera y las envía a la DIAN en segundo plano.
+
+Es el mismo motor de [Emitir facturas desde Excel](/guias/emitir-desde-excel): un lote enviado por API
+aparece también en la consola, en **Documentos → Lotes desde Excel**.
+
+## 1. Envía el lote
+
+```bash
+curl https://cetus-api.cantte.com/v1/invoice-batches \
+  -H "Authorization: Bearer $CETUS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: cierre-2026-11" \
+  -d @lote.json
+```
+
+```json
+{
+    "items": [
+        {
+            "reference": "ARR-2026-11-001",
+            "customer": { "identificationType": "NIT", "identificationNumber": "900123456" },
+            "payment": { "method": "CASH", "meansCode": "10" },
+            "lines": [{ "productCode": "PROD-001", "quantity": 1 }]
+        }
+    ]
+}
+```
+
+- `reference` es tuya y única en el lote: vuelve en cada factura como `externalReference`.
+- Cada ítem es una factura como la de `POST /v1/invoices`, pero puede apoyarse en el catálogo: el
+  adquiriente se busca por su identificación entre tus clientes y cada línea por su
+  `productCode` entre tus productos (ver la [referencia](/reference)). Los campos que envías reemplazan a los del catálogo;
+  los que omites se toman de allí. Si el cliente o el producto no están en el catálogo, envía todos sus
+  datos.
+- `issuerId` es opcional si solo uno de tus emisores puede emitir con la llave, como en las facturas sueltas.
+- Usa una `Idempotency-Key` por lote: si repites la petición con la misma llave, recibes el mismo lote. Ver
+  [Idempotencia](/guias/idempotencia).
+
+La respuesta es `202` con el lote todavía sin documentos:
+
+```json
+{ "id": "019a3c4e-2f10-7b6d-9e21-4c5d6e7f8a90", "status": "RECEIVED", "items": 1 }
+```
+
+## 2. Todo o nada al recibirlo
+
+Cetus valida **todas** las facturas antes de guardar el lote. Si alguna tiene un error, responde
+`422 invalid_batch` con todos los errores juntos, y no guarda ninguna:
+
+```json
+{
+    "status": 422,
+    "code": "invalid_batch",
+    "detail": "1 errors in the batch's invoices",
+    "errors": [
+        {
+            "index": 0,
+            "reference": "ARR-2026-11-001",
+            "field": "lines[0].quantity",
+            "code": "invalid_field",
+            "message": "must not be null"
+        }
+    ]
+}
+```
+
+`index` es la posición de la factura en `items`, desde 0. También se revisa que el emisor esté listo, que su
+rango tenga números para todas las facturas y que la cuenta tenga créditos (en producción) o cupo diario (en
+simulación) para todas, descontando lo que aún deben tomar sus otros lotes en curso.
+
+## 3. Sigue el lote
+
+`GET /v1/invoice-batches/{id}` devuelve el estado y los contadores:
+
+| `status`     | Qué significa                                                       |
+| ------------ | ------------------------------------------------------------------- |
+| `RECEIVED`   | Recibido, esperando turno.                                          |
+| `EXPANDING`  | Cetus está numerando y creando las facturas, de a 100.              |
+| `PROCESSING` | Todas las facturas existen y la DIAN las está validando.            |
+| `COMPLETED`  | Todas las facturas tienen respuesta final de la DIAN.               |
+| `PARTIAL`    | El lote se detuvo antes de crear todas (`stopReason` dice por qué). |
+| `FAILED`     | El lote se detuvo sin crear ninguna factura.                        |
+
+`counts` suma `items`: `accepted`, `rejected`, `failed`, `pending` (creadas y sin respuesta final) y
+`notCreated` (todavía sin factura, o que no la tendrán si el lote se detuvo). Los números se toman en el
+orden del lote, sin huecos: si se acaban los créditos a mitad de camino, las facturas restantes quedan sin
+crear y no consumen números.
+
+`GET /v1/invoice-batches/{id}/documents` lista las facturas ya creadas por posición, con su `id`, número,
+CUFE y estado. Pasa `nextCursor` como `after` para la siguiente página, y `status=REJECTED` para ver solo las
+rechazadas. Cada factura se consulta y se descarga como cualquier otra, con `GET /v1/invoices/{id}`.
+
+## 4. Recibe el aviso
+
+En lugar de consultar el lote, suscribe un [webhook](/guias/webhooks) a `batch.completed`: llega una vez,
+cuando el lote termina en `COMPLETED`, `PARTIAL` o `FAILED`, con sus contadores. Los eventos de cada factura
+(`invoice.accepted`, `invoice.rejected`…) siguen llegando como siempre.
+
+## Límites
+
+| Qué                           | Límite                                |
+| ----------------------------- | ------------------------------------- |
+| Facturas por lote             | 1000                                  |
+| Líneas por factura            | 500                                   |
+| Tamaño del cuerpo             | 5 MB (`413 batch_too_large`)          |
+| Lotes sin terminar por cuenta | 5 (`409 too_many_open_batches`)       |
+| Lotes por minuto por cuenta   | 6, contando los de la consola (`429`) |
+
+Cetus envía las facturas de los lotes a la DIAN con menos prioridad que las sueltas: un lote grande no
+retrasa las facturas que emites una por una.
