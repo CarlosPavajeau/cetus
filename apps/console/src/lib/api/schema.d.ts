@@ -5263,7 +5263,7 @@ export interface components {
         };
         /**
          * @description `idempotency_in_progress`: otra petición con la misma `Idempotency-Key` todavía se está procesando.
-         *     `too_many_open_batches`: la cuenta ya tiene 5 lotes sin terminar; espera a que alguno termine.
+         *     `too_many_open_batches`: la cuenta ya tiene 5 lotes sin terminar en este ambiente; espera a que alguno termine.
          */
         BatchConflict: {
             headers: {
