@@ -32,8 +32,13 @@ public class WebhookEventEntity extends PanacheEntityBase {
     /** Wire name, e.g. {@code invoice.accepted}. */
     public String type;
 
+    /** The document the event is about; null for a batch's event. */
     @Column(name = "document_id")
     public UUID documentId;
+
+    /** The batch the event is about; null for a document's event. */
+    @Column(name = "batch_id")
+    public UUID batchId;
     /** The exact JSON body every endpoint receives. */
     @JdbcTypeCode(SqlTypes.JSON)
     public String payload;

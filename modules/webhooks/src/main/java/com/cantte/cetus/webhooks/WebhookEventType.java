@@ -18,7 +18,9 @@ public enum WebhookEventType {
     /** The customer's mail server took the email with the AttachedDocument and the PDF. */
     DOCUMENT_DELIVERED("document.delivered"),
     /** The email could not be delivered (bounced, complaint, skipped or failed): deliver it by other means. */
-    DOCUMENT_DELIVERY_FAILED("document.delivery_failed");
+    DOCUMENT_DELIVERY_FAILED("document.delivery_failed"),
+    /** A document batch reached its final status: COMPLETED, PARTIAL or FAILED. */
+    BATCH_COMPLETED("batch.completed");
 
     /** How the DIAN validation of a document ended. */
     public enum Outcome {

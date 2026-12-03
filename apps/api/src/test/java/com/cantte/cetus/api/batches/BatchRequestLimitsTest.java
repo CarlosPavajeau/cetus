@@ -80,4 +80,52 @@ class BatchRequestLimitsTest {
                 .body("code", equalTo("rate_limited"))
                 .header("Retry-After", notNullValue());
     }
+
+    @Test
+    void theApiRouteHasTheSameBodyLimit() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        bootstrap(user, "Lote API Grande SAS");
+        String apiKey = InvoiceBatchResourceTest.apiKey(user, "TEST");
+        Map<String, Object> request = Map.of("items", List.of(Map.of("reference", "x".repeat(6 * 1024 * 1024))));
+
+        InvoiceBatchResourceTest.send(apiKey, UUID.randomUUID().toString(), request)
+                .then()
+                .statusCode(413)
+                .body("code", equalTo("batch_too_large"));
+    }
+
+    @Test
+    void aTrailingSlashDoesNotSkipTheLimits() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        bootstrap(user, "Lote API Barra SAS");
+        String apiKey = InvoiceBatchResourceTest.apiKey(user, "TEST");
+
+        InvoiceBatchResourceTest.authorized(apiKey)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .body(Map.of("items", List.of(Map.of("reference", "x".repeat(6 * 1024 * 1024)))))
+                .post("/v1/invoice-batches/")
+                .then()
+                .statusCode(413);
+    }
+
+    @Test
+    void theConsoleAndTheApiShareTheAccountsBatchesAMinute() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        bootstrap(user, "Lote API Rafaga SAS");
+        String apiKey = InvoiceBatchResourceTest.apiKey(user, "TEST");
+        for (int i = 0; i < 6; i++) {
+            ConsoleBatchResourceTest.send(
+                            user,
+                            UUID.randomUUID().toString(),
+                            Map.of("issuerId", UUID.randomUUID(), "items", List.of()))
+                    .then()
+                    .statusCode(400);
+        }
+
+        InvoiceBatchResourceTest.send(apiKey, UUID.randomUUID().toString(), Map.of("items", List.of()))
+                .then()
+                .statusCode(429)
+                .body("code", equalTo("rate_limited"))
+                .header("Retry-After", notNullValue());
+    }
 }

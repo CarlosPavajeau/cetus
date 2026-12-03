@@ -7,9 +7,12 @@ import com.cantte.cetus.domain.Ids;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.persistence.entity.AccountEntity;
 import com.cantte.cetus.persistence.entity.DocumentArtifactEntity;
+import com.cantte.cetus.persistence.entity.DocumentBatchEntity;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.SupportAttachmentEntity;
 import com.cantte.cetus.persistence.entity.SupportTicketEntity;
+import com.cantte.cetus.persistence.entity.WebhookEventEntity;
+import com.cantte.cetus.webhooks.WebhookPublisher;
 import com.cantte.cetus.worker.handlers.DeliverDocumentHandler;
 import com.cantte.cetus.worker.handlers.ProcessDocumentHandler;
 import com.cantte.cetus.worker.support.FakeDocumentStorage;
@@ -37,6 +40,9 @@ class DataRetentionTest {
 
     @Inject
     WorkerFixtures fixtures;
+
+    @Inject
+    WebhookPublisher webhooks;
 
     @Inject
     ProcessDocumentHandler processor;
@@ -205,6 +211,68 @@ class DataRetentionTest {
         assertThat(count("dian_submissions", List.of(invoice, note))).isZero();
         assertThat(count("document_dian_rules", List.of(invoice, note))).isZero();
         assertThat(existing("jobs", webhookJobs)).isEmpty();
+    }
+
+    @Test
+    void sandboxBatchEventsGoWithTheirDeliveriesAfterTenDays() {
+        DocumentEntity sandbox = document(fixtures.sandboxInvoice("1000000002"));
+        fixtures.webhookEndpoint(sandbox.id, Environment.SANDBOX, "http://localhost:4000/hooks", "batch.completed");
+        DocumentEntity test = document(fixtures.invoice());
+        fixtures.webhookEndpoint(test.id, Environment.TEST, "http://localhost:4000/hooks", "batch.completed");
+        UUID expired = batchEvent(sandbox);
+        UUID recent = batchEvent(sandbox);
+        UUID testEvent = batchEvent(test);
+        ageEvent(expired, 11);
+        ageEvent(testEvent, 400);
+        List<UUID> expiredJobs = eventJobs(expired);
+        assertThat(expiredJobs).hasSize(1);
+
+        retention.run();
+
+        assertThat(existing("webhook_events", List.of(expired, recent, testEvent)))
+                .containsExactlyInAnyOrder(recent, testEvent);
+        assertThat(eventJobs(recent)).hasSize(1);
+        assertThat(existing("jobs", expiredJobs)).isEmpty();
+    }
+
+    private UUID batchEvent(DocumentEntity from) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            DocumentBatchEntity batch = new DocumentBatchEntity();
+            batch.id = Ids.newId();
+            batch.accountId = from.accountId;
+            batch.issuerId = from.issuerId;
+            batch.environment = from.environment;
+            batch.source = DocumentBatchEntity.Source.API;
+            batch.items = 1;
+            batch.status = DocumentBatchEntity.Status.COMPLETED;
+            batch.completedAt = OffsetDateTime.now();
+            batch.persistAndFlush();
+            webhooks.publishBatch(batch, new DocumentBatchEntity.Counts(0, 0, 0, 0, 0));
+            return WebhookEventEntity.<WebhookEventEntity>find("batchId", batch.id)
+                    .singleResult()
+                    .id;
+        });
+    }
+
+    private void ageEvent(UUID eventId, int days) {
+        QuarkusTransaction.requiringNew()
+                .run(() -> em.createNativeQuery(
+                                "UPDATE billing.webhook_events SET created_at = now() - make_interval(days => :days) WHERE id = :id")
+                        .setParameter("days", days)
+                        .setParameter("id", eventId)
+                        .executeUpdate());
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<UUID> eventJobs(UUID eventId) {
+        return QuarkusTransaction.requiringNew()
+                .call(() -> em.createNativeQuery("""
+                        SELECT j.id FROM billing.jobs j
+                        JOIN billing.webhook_deliveries d ON d.id = j.reference_id
+                        WHERE d.event_id = :event
+                        """, UUID.class)
+                        .setParameter("event", eventId)
+                        .getResultList());
     }
 
     private long count(String table, List<UUID> documentIds) {

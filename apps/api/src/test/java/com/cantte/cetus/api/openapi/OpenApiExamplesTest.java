@@ -3,6 +3,8 @@ package com.cantte.cetus.api.openapi;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cantte.cetus.api.batches.BatchProblem;
+import com.cantte.cetus.api.batches.InvoiceBatchViews;
 import com.cantte.cetus.api.catalog.ProductRequest;
 import com.cantte.cetus.api.creditnotes.CreditNoteRequest;
 import com.cantte.cetus.api.debitnotes.DebitNoteRequest;
@@ -37,7 +39,11 @@ class OpenApiExamplesTest {
             Map.entry("InvoiceReceived", InvoiceResponse.class),
             Map.entry("InvoiceAccepted", InvoiceResponse.class),
             Map.entry("InvalidRequestProblem", ProblemDetail.class),
-            Map.entry("IssuerRequiredProblem", ProblemDetail.class));
+            Map.entry("IssuerRequiredProblem", ProblemDetail.class),
+            Map.entry("CatalogBatch", InvoiceBatchViews.Request.class),
+            Map.entry("BatchReceived", InvoiceBatchViews.Created.class),
+            Map.entry("BatchCompleted", InvoiceBatchViews.Batch.class),
+            Map.entry("InvalidBatchProblem", BatchProblem.class));
 
     @Inject
     ObjectMapper mapper;
@@ -83,6 +89,37 @@ class OpenApiExamplesTest {
                 .contentType(ContentType.JSON)
                 .body(spec().getMap("components.examples.MinimalInvoice.value"))
                 .post("/v1/invoices")
+                .then()
+                .statusCode(202);
+    }
+
+    @Test
+    void theCatalogBatchIssuesInTheSandboxAfterTheCatalogExamples() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        ConsoleFixtures.bootstrap(user, "Examples Lote SAS");
+        String apiKey = user.request()
+                .body(Map.of("name", "Lotes", "environment", "SANDBOX"))
+                .post("/console/api-keys")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("secret");
+        JsonPath spec = spec();
+        for (var example :
+                Map.of("Customer", "/v1/customers", "Product", "/v1/products").entrySet()) {
+            given().header("Authorization", "Bearer " + apiKey)
+                    .contentType(ContentType.JSON)
+                    .body(spec.getMap("components.examples." + example.getKey() + ".value"))
+                    .post(example.getValue())
+                    .then()
+                    .statusCode(201);
+        }
+
+        given().header("Authorization", "Bearer " + apiKey)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(ContentType.JSON)
+                .body(spec.getMap("components.examples.CatalogBatch.value"))
+                .post("/v1/invoice-batches")
                 .then()
                 .statusCode(202);
     }

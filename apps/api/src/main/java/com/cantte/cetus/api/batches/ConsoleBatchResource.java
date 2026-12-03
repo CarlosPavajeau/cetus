@@ -221,19 +221,9 @@ public class ConsoleBatchResource {
             @QueryParam("after") Integer after,
             @QueryParam("limit") @DefaultValue("50") int limit) {
         DocumentBatchEntity batch = find(id);
-        int size = Math.clamp(limit, 1, PAGE_MAX);
-        String query = "batchId = ?1 and batchPosition > ?2" + (status == null ? "" : " and status = ?3")
-                + " order by batchPosition";
-        int from = after == null ? -1 : after;
-        List<DocumentEntity> rows = (status == null
-                        ? DocumentEntity.<DocumentEntity>find(query, batch.id, from)
-                        : DocumentEntity.<DocumentEntity>find(query, batch.id, from, status))
-                .page(0, size + 1)
-                .list();
-        List<DocumentEntity> page = rows.subList(0, Math.min(size, rows.size()));
+        BatchDocuments.Page page = BatchDocuments.page(batch.id, status, after, limit);
         return new BatchDocumentPage(
-                page.stream().map(BatchDocument::from).toList(),
-                rows.size() > size ? page.getLast().batchPosition : null);
+                page.documents().stream().map(BatchDocument::from).toList(), page.nextAfter());
     }
 
     /** Every item of the batch with its document, if it got one, as a CSV for a spreadsheet. */

@@ -23,13 +23,14 @@ Solo el dueño y los administradores de la organización registran, desactivan y
 
 ## Eventos
 
-| Evento                                                            | Cuándo                                                                                                          |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `invoice.accepted`, `credit_note.accepted`, `debit_note.accepted` | La DIAN aceptó el documento.                                                                                    |
-| `invoice.rejected`, `credit_note.rejected`, `debit_note.rejected` | La DIAN lo rechazó. `data.dian.errors` dice por qué.                                                            |
-| `invoice.failed`, `credit_note.failed`, `debit_note.failed`       | Cetus no pudo enviarlo después de todos sus reintentos.                                                         |
-| `document.delivered`                                              | El correo con el documento llegó al cliente. Ver [Entrega por correo](/guias/entrega-por-correo).               |
-| `document.delivery_failed`                                        | El correo no llegó (rebotó, fue marcado como no deseado o no había a quién enviarlo): entrégalo por otro medio. |
+| Evento                                                            | Cuándo                                                                                                            |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `invoice.accepted`, `credit_note.accepted`, `debit_note.accepted` | La DIAN aceptó el documento.                                                                                      |
+| `invoice.rejected`, `credit_note.rejected`, `debit_note.rejected` | La DIAN lo rechazó. `data.dian.errors` dice por qué.                                                              |
+| `invoice.failed`, `credit_note.failed`, `debit_note.failed`       | Cetus no pudo enviarlo después de todos sus reintentos.                                                           |
+| `document.delivered`                                              | El correo con el documento llegó al cliente. Ver [Entrega por correo](/guias/entrega-por-correo).                 |
+| `document.delivery_failed`                                        | El correo no llegó (rebotó, fue marcado como no deseado o no había a quién enviarlo): entrégalo por otro medio.   |
+| `batch.completed`                                                 | Un lote de facturas terminó: `COMPLETED`, `PARTIAL` o `FAILED`. Ver [Emitir lotes por API](/guias/lotes-por-api). |
 
 Cada hecho se publica **una sola vez**, con un `id` propio.
 
@@ -59,6 +60,30 @@ Cada hecho se publica **una sola vez**, con un `id` propio.
 - `data.externalReference` es la referencia que enviaste al crearlo, para encontrarlo en tu sistema.
 - `data.referencedInvoiceId` es la factura que corrige una nota; es `null` en las facturas.
 - Los eventos `document.*` traen además `data.delivery`, con `status`, `recipient` y `reason`.
+
+`batch.completed` trae el lote en lugar de un documento:
+
+```json
+{
+    "id": "019a3c51-6d02-7e18-8b4f-1a2b3c4d5e6f",
+    "type": "batch.completed",
+    "createdAt": "2026-11-30T14:02:15.901Z",
+    "environment": "LIVE",
+    "data": {
+        "id": "019a3c4e-2f10-7b6d-9e21-4c5d6e7f8a90",
+        "issuerId": "0199f6a2-5b1c-7c3e-9a51-2f8d4c6e7a10",
+        "source": "API",
+        "status": "PARTIAL",
+        "items": 1000,
+        "counts": { "accepted": 640, "rejected": 2, "failed": 0, "pending": 0, "notCreated": 358 },
+        "stopReason": "insufficient_credits",
+        "completedAt": "2026-11-30T14:02:15.872Z"
+    }
+}
+```
+
+- `data.id` es el lote: con él lo consultas en `GET /v1/invoice-batches/{id}`.
+- `data.source` es `API` o `CONSOLE`, según desde dónde se envió.
 
 Ignora los campos y los tipos de evento que no conozcas: Cetus puede agregar nuevos sin aviso. Ver
 [Versionado](/versionado).

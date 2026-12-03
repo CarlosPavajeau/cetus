@@ -251,6 +251,37 @@ se acreditan.
 **422.** Ya hay un producto con ese código en el ambiente. Búscalo en `GET /v1/products` y actualízalo con
 `PUT`.
 
+### Lotes
+
+Al enviar un lote con `POST /v1/invoice-batches`. Ver [Emitir lotes por API](/guias/lotes-por-api).
+
+#### `invalid_batch`
+
+**422.** Una o más facturas del lote tienen errores y no se guardó ninguna. `errors` los trae todos, cada uno
+con la posición de la factura (`index`, desde 0), su `reference`, el campo y su propio código, como
+`invalid_field` o `customer_check_digit_invalid`. Corrige y envía el lote de nuevo.
+
+#### `reference_duplicated`
+
+**422**, dentro de `errors` de `invalid_batch`. Dos facturas del lote tienen la misma `reference`.
+
+#### `numbering_range_insufficient`
+
+**422.** Al rango vigente del emisor no le quedan números para todas las facturas del lote, descontando los
+lotes en curso. Divide el lote o registra una nueva resolución.
+
+#### `too_many_open_batches`
+
+**409.** La cuenta ya tiene 5 lotes sin terminar. Espera a que alguno llegue a un estado final.
+
+#### `batch_too_large`
+
+**413.** El cuerpo pasa de 5 MB. Divide el lote.
+
+#### `length_required`
+
+**411.** El lote se envió sin `Content-Length` (por partes). Envíalo con su tamaño.
+
 ### Plan y créditos
 
 Solo en producción, al emitir facturas y notas débito. Las notas crédito nunca reciben estos errores. Ver
