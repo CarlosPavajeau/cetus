@@ -19,6 +19,7 @@ import com.google.zxing.EncodeHintType;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
@@ -35,6 +36,7 @@ import org.openpdf.text.Element;
 import org.openpdf.text.Font;
 import org.openpdf.text.FontFactory;
 import org.openpdf.text.Image;
+import org.openpdf.text.ImgTemplate;
 import org.openpdf.text.PageSize;
 import org.openpdf.text.Paragraph;
 import org.openpdf.text.Phrase;
@@ -52,7 +54,10 @@ import org.openpdf.text.pdf.PdfWriter;
  * Graphic representation of a validated invoice or credit note: a single plain template with the minimum
  * content the DIAN asks for (parties, number, dates, resolution, lines, taxes, totals, CUFE/CUDE, QR and
  * the software legend). Customization per issuer (logo, colors) comes later.
+ *
+ * <p>OpenPDF copies the QR's image through its class's constructor, by reflection: registered for the native image.
  */
+@RegisterForReflection(targets = ImgTemplate.class)
 public final class PdfRenderer {
 
     private static final Locale COLOMBIA = Locale.of("es", "CO");

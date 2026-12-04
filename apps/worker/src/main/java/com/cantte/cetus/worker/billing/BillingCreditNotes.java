@@ -16,6 +16,7 @@ import com.cantte.cetus.persistence.entity.IssuerEntity;
 import com.cantte.cetus.persistence.entity.PaymentReversalEntity;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
@@ -54,6 +55,7 @@ public class BillingCreditNotes {
     }
 
     /** What the note stores as its request: the reversal it credits. */
+    @RegisterForReflection
     record Source(UUID reversalId, String reference, PaymentReversalEntity.Kind kind, long amountCents) {}
 
     /** Enqueued in the transaction that approves the reversal; an order without invoice gets none. */

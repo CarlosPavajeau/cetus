@@ -22,6 +22,7 @@ import com.cantte.cetus.persistence.entity.SoftwareCredentialEntity;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -66,6 +67,7 @@ public class BillingInvoices {
     }
 
     /** What the document stores as its request: the order it invoices. */
+    @RegisterForReflection
     record Source(UUID orderId, String reference, List<Item> items) {
 
         record Item(UUID id, BillingOrderItemEntity.Type type, String description, int quantity, long unitPriceCents) {}

@@ -3,15 +3,19 @@ plugins {
     id("cetus.java-conventions")
 }
 
-val apiRuntime = configurations.dependencyScope("apiRuntime")
-val apiRuntimeClasspath = configurations.resolvable("apiRuntimeClasspath") {
-    extendsFrom(apiRuntime.get())
-    attributes {
-        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
-        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
-        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
-        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
-        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment.STANDARD_JVM))
+// The runtime classpath of each app that ships as a native binary, for NativeImageTest.
+val nativeApps = listOf("api", "worker")
+val nativeRuntimes = nativeApps.associateWith { app ->
+    val scope = configurations.dependencyScope("${app}Runtime")
+    configurations.resolvable("${app}RuntimeClasspath") {
+        extendsFrom(scope.get())
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+            attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+            attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+            attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+            attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment.STANDARD_JVM))
+        }
     }
 }
 
@@ -21,7 +25,7 @@ val projectsChecked = rootProject.subprojects
 
 dependencies {
     projectsChecked.forEach { testImplementation(project(it)) }
-    apiRuntime(project(":apps:api"))
+    nativeApps.forEach { add("${it}Runtime", project(":apps:$it")) }
 
     testImplementation(enforcedPlatform(libs.quarkus.bom))
     testImplementation(platform(libs.awssdk.bom))
@@ -40,11 +44,12 @@ tasks.test {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         showStackTraces = false
     }
-    val apiClasspath = apiRuntimeClasspath
-    val apiProperties = rootProject.file("apps/api/src/main/resources/application.properties")
-    inputs.files(apiClasspath).withNormalizer(ClasspathNormalizer::class)
-    inputs.file(apiProperties).withPathSensitivity(PathSensitivity.NONE)
-    jvmArgumentProviders.add(CommandLineArgumentProvider {
-        listOf("-Dcetus.api.classpath=${apiClasspath.get().asPath}", "-Dcetus.api.properties=${apiProperties.path}")
-    })
+    nativeRuntimes.forEach { (app, classpath) ->
+        val properties = rootProject.file("apps/$app/src/main/resources/application.properties")
+        inputs.files(classpath).withNormalizer(ClasspathNormalizer::class).withPropertyName("${app}Classpath")
+        inputs.file(properties).withPathSensitivity(PathSensitivity.NONE).withPropertyName("${app}Properties")
+        jvmArgumentProviders.add(CommandLineArgumentProvider {
+            listOf("-Dcetus.$app.classpath=${classpath.get().asPath}", "-Dcetus.$app.properties=${properties.path}")
+        })
+    }
 }

@@ -28,7 +28,11 @@ dependencies {
     implementation(libs.quarkus.micrometer.opentelemetry)
     // Graphic representation (PDF) and its QR code.
     implementation(libs.openpdf)
+    // OpenPDF draws with java.awt (colors, fonts); in the native image AWT needs this extension.
+    implementation(libs.quarkus.awt)
     implementation(libs.zxing.core)
+    // GraalVM substitutions for the native image (FopGlyphSubstitutions).
+    compileOnly(libs.graalvm.nativeimage)
     // Webhook deliveries: its pluggable DNS checks the very addresses it connects to (DNS rebinding).
     implementation(libs.okhttp)
     // OkHttp is written in Kotlin; overrides of its interfaces repeat its nullness annotations.
@@ -41,4 +45,17 @@ dependencies {
     testImplementation(libs.flyway.postgresql)
     testImplementation(libs.assertj)
     testImplementation(libs.opentelemetry.sdk.testing)
+
+    nativeTestImplementation(libs.rest.assured)
+    nativeTestImplementation(libs.testcontainers.postgresql)
+    nativeTestImplementation(libs.testcontainers.localstack)
+    // The worker never migrates: NativeStack creates the schema, and starts the DIAN mock in its JVM.
+    nativeTestImplementation(libs.flyway.core)
+    nativeTestImplementation(libs.flyway.postgresql)
+    nativeTestImplementation(project(":apps:dian-mock"))
+}
+
+// The native suite brings its own Postgres (NativeStack); the test profile's Dev Services would replace its URL.
+tasks.named<Test>("testNative") {
+    systemProperty("%test.quarkus.datasource.devservices.enabled", "false")
 }

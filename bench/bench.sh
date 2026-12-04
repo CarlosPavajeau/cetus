@@ -32,6 +32,9 @@ psql_bench() { "${COMPOSE[@]}" exec -T postgres psql -U postgres -d cetus -v ON_
 
 up() {
   info "Building and starting the benchmark stack (the first build takes a few minutes)"
+  # The API and the worker are native images: built together, their native-image runs exceed Docker's memory on a laptop.
+  "${COMPOSE[@]}" build api
+  "${COMPOSE[@]}" build worker
   "${COMPOSE[@]}" up -d --build --wait
   ok "console $CONSOLE_URL · api $API_URL · worker :8181 · dian-mock $MOCK_URL · postgres :5532"
   "${COMPOSE[@]}" ps --format 'table {{.Service}}\t{{.Status}}'
