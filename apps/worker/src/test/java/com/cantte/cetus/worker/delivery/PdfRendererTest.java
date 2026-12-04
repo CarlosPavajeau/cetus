@@ -204,6 +204,7 @@ class PdfRendererTest {
                 null,
                 CUFE,
                 null,
+                null,
                 DianSubmissionEntity.LastSend.NONE,
                 DocumentStatus.ACCEPTED,
                 OffsetDateTime.of(2026, 10, 19, 2, 5, 9, 0, ZoneOffset.UTC));

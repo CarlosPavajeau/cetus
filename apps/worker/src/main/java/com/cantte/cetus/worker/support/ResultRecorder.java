@@ -330,16 +330,10 @@ public class ResultRecorder {
         });
     }
 
-    /**
-     * The DIAN accepted the test set this document was sent with; the API stops taking test invoices for it. The
-     * set is the document's, not the software's active one: the issuer may have replaced it since the upload.
-     */
+    /** The DIAN accepted the issuer's test set; the API stops taking test invoices for it. */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void testSetAccepted(UUID documentId) {
-        DocumentEntity doc = DocumentEntity.findById(documentId);
-        if (doc.dianTestSetId != null) {
-            SoftwareCredentialEntity.markTestSetAccepted(doc.issuerId, doc.dianTestSetId);
-        }
+    public void testSetAccepted(UUID issuerId, String testSetId) {
+        SoftwareCredentialEntity.markTestSetAccepted(issuerId, testSetId);
     }
 
     /**

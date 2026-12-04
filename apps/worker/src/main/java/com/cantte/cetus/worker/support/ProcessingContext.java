@@ -48,6 +48,7 @@ public record ProcessingContext(
         CertificateRef certificate,
         String existingCufe,
         String trackId,
+        String sentTestSetId,
         DianSubmissionEntity.LastSend lastSend,
         DocumentStatus status,
         OffsetDateTime validatedAt)

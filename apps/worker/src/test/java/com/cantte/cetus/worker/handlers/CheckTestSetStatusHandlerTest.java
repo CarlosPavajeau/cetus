@@ -24,6 +24,8 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -163,6 +165,27 @@ class CheckTestSetStatusHandlerTest {
     }
 
     @Test
+    void anAnswerIsRecordedOnTheSetItsPollStartedWith() throws Exception {
+        String sent = "set-" + UUID.randomUUID();
+        String replacement = "set-" + UUID.randomUUID();
+        Reply accepted = testSetAccepted(sent);
+        dian.reply(STATUS_ZIP, new Reply(accepted.status(), accepted.body(), Duration.ofMillis(500), false));
+        UUID id = fixtures.invoice();
+        useTestSet(id, sent);
+        submitted(id, "zip-" + UUID.randomUUID(), sent);
+
+        CompletableFuture<Void> poll = CompletableFuture.runAsync(() -> check(id));
+        awaitPoll();
+        replaceSoftware(id, replacement);
+        submitted(id, "zip-" + UUID.randomUUID(), replacement);
+        poll.get(10, TimeUnit.SECONDS);
+
+        UUID issuerId = document(id).issuerId;
+        assertThat(acceptedAt(issuerId, sent)).isNotNull();
+        assertThat(acceptedAt(issuerId, replacement)).isNull();
+    }
+
+    @Test
     void aClientFaultGivesUp() {
         dian.reply(STATUS_ZIP, Reply.fault("fault-client.xml"));
         UUID id = fixtures.invoice();
@@ -230,6 +253,14 @@ class CheckTestSetStatusHandlerTest {
             doc.dianTrackId = trackId;
             doc.dianTestSetId = testSetId;
         });
+    }
+
+    private void awaitPoll() throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (!dian.operations().contains(STATUS_ZIP)) {
+            assertThat(System.nanoTime()).as("GetStatusZip was called").isLessThan(deadline);
+            Thread.sleep(20);
+        }
     }
 
     private static void replaceSoftware(UUID documentId, String testSetId) {
