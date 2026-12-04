@@ -115,6 +115,21 @@ class ProcessDocumentHandlerTest {
     }
 
     @Test
+    void aTestSetDocumentKeepsTheSetItWasSentWith() {
+        dian.reply("SendTestSetAsync", Reply.fixture("send-test-set-async-accepted.xml"));
+        UUID id = fixtures.invoice();
+        String testSetId = "set-" + UUID.randomUUID();
+        useTestSet(id, testSetId, null);
+
+        process(id);
+
+        DocumentEntity doc = document(id);
+        assertThat(doc.status).isEqualTo(DocumentStatus.SUBMITTED);
+        assertThat(doc.dianTrackId).isEqualTo("c7a1e3f0-3f7e-4d5a-9a52-5b0c1d2e3f40");
+        assertThat(doc.dianTestSetId).isEqualTo(testSetId);
+    }
+
+    @Test
     void onceTheDianAcceptedTheTestSetDocumentsGoThroughSendBillSync() {
         dian.reply(SEND, Reply.fixture("send-bill-sync-accepted.xml"));
         UUID id = fixtures.invoice();

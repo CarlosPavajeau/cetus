@@ -82,8 +82,8 @@ public class CheckTestSetStatusHandler implements JobHandler {
                     "application/xml");
         }
         recorder.completed(ctx.documentId(), response);
-        if (response.testSetAlreadyAccepted() && ctx.testSetId() != null) {
-            recorder.testSetAccepted(ctx.issuerId(), ctx.testSetId());
+        if (response.testSetAlreadyAccepted()) {
+            recorder.testSetAccepted(ctx.documentId());
         }
     }
 

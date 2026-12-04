@@ -164,13 +164,14 @@ public class ResultRecorder {
 
     /** Async test set upload accepted by the DIAN: poll GetStatusZip later. */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void submitted(UUID documentId, String zipKey) {
+    public void submitted(UUID documentId, String zipKey, String testSetId) {
         DocumentEntity doc = DocumentEntity.lock(documentId);
         if (doc.status.isFinal()) {
             return;
         }
         doc.status = DocumentStatus.SUBMITTED;
         doc.dianTrackId = zipKey;
+        doc.dianTestSetId = testSetId;
         jobs.enqueue(JobTypes.CHECK_TEST_SET_STATUS, documentId, Duration.ofSeconds(10));
     }
 
@@ -329,10 +330,16 @@ public class ResultRecorder {
         });
     }
 
-    /** The DIAN accepted the issuer's test set; the API stops taking test invoices for it. */
+    /**
+     * The DIAN accepted the test set this document was sent with; the API stops taking test invoices for it. The
+     * set is the document's, not the software's active one: the issuer may have replaced it since the upload.
+     */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void testSetAccepted(UUID issuerId, String testSetId) {
-        SoftwareCredentialEntity.markTestSetAccepted(issuerId, testSetId);
+    public void testSetAccepted(UUID documentId) {
+        DocumentEntity doc = DocumentEntity.findById(documentId);
+        if (doc.dianTestSetId != null) {
+            SoftwareCredentialEntity.markTestSetAccepted(doc.issuerId, doc.dianTestSetId);
+        }
     }
 
     /**

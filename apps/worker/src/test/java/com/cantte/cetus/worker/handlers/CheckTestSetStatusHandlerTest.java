@@ -21,6 +21,7 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -133,8 +134,8 @@ class CheckTestSetStatusHandlerTest {
         String testSetId = "set-" + UUID.randomUUID();
         dian.reply(STATUS_ZIP, testSetAccepted(testSetId));
         UUID id = fixtures.invoice();
-        submitted(id, "zip-" + UUID.randomUUID());
         useTestSet(id, testSetId);
+        submitted(id, "zip-" + UUID.randomUUID(), testSetId);
 
         check(id);
 
@@ -142,6 +143,23 @@ class CheckTestSetStatusHandlerTest {
         SoftwareCredentialEntity software = QuarkusTransaction.requiringNew()
                 .call(() -> SoftwareCredentialEntity.findActive(issuerId).orElseThrow());
         assertThat(software.testSetAcceptedAt).isNotNull();
+    }
+
+    @Test
+    void anAcceptedTestSetIsRecordedOnTheSetTheDocumentWasSentWith() {
+        String sent = "set-" + UUID.randomUUID();
+        String replacement = "set-" + UUID.randomUUID();
+        dian.reply(STATUS_ZIP, testSetAccepted(sent));
+        UUID id = fixtures.invoice();
+        useTestSet(id, sent);
+        submitted(id, "zip-" + UUID.randomUUID(), sent);
+        replaceSoftware(id, replacement);
+
+        check(id);
+
+        UUID issuerId = document(id).issuerId;
+        assertThat(acceptedAt(issuerId, sent)).isNotNull();
+        assertThat(acceptedAt(issuerId, replacement)).isNull();
     }
 
     @Test
@@ -202,11 +220,37 @@ class CheckTestSetStatusHandlerTest {
     }
 
     private static void submitted(UUID documentId, String trackId) {
+        submitted(documentId, trackId, null);
+    }
+
+    private static void submitted(UUID documentId, String trackId, String testSetId) {
         QuarkusTransaction.requiringNew().run(() -> {
             DocumentEntity doc = DocumentEntity.findById(documentId);
             doc.status = DocumentStatus.SUBMITTED;
             doc.dianTrackId = trackId;
+            doc.dianTestSetId = testSetId;
         });
+    }
+
+    private static void replaceSoftware(UUID documentId, String testSetId) {
+        QuarkusTransaction.requiringNew().run(() -> {
+            DocumentEntity doc = DocumentEntity.findById(documentId);
+            SoftwareCredentialEntity current =
+                    SoftwareCredentialEntity.findActive(doc.issuerId).orElseThrow();
+            SoftwareCredentialEntity.deactivateAll(doc.issuerId);
+            SoftwareCredentialEntity replacement = new SoftwareCredentialEntity();
+            replacement.id = UUID.randomUUID();
+            replacement.issuerId = doc.issuerId;
+            replacement.softwareId = current.softwareId;
+            replacement.pinSealed = current.pinSealed;
+            replacement.testSetId = testSetId;
+            replacement.persist();
+        });
+    }
+
+    private static OffsetDateTime acceptedAt(UUID issuerId, String testSetId) {
+        return QuarkusTransaction.requiringNew()
+                .call(() -> SoftwareCredentialEntity.testSetAcceptedAt(issuerId, testSetId));
     }
 
     private static void useTestSet(UUID documentId, String testSetId) {
