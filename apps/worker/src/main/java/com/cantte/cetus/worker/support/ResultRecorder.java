@@ -164,13 +164,14 @@ public class ResultRecorder {
 
     /** Async test set upload accepted by the DIAN: poll GetStatusZip later. */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void submitted(UUID documentId, String zipKey) {
+    public void submitted(UUID documentId, String zipKey, String testSetId) {
         DocumentEntity doc = DocumentEntity.lock(documentId);
         if (doc.status.isFinal()) {
             return;
         }
         doc.status = DocumentStatus.SUBMITTED;
         doc.dianTrackId = zipKey;
+        doc.dianTestSetId = testSetId;
         jobs.enqueue(JobTypes.CHECK_TEST_SET_STATUS, documentId, Duration.ofSeconds(10));
     }
 

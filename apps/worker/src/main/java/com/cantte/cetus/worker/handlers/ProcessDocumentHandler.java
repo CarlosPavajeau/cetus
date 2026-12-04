@@ -323,7 +323,7 @@ public class ProcessDocumentHandler implements JobHandler {
             recorder.gaveUp(ctx.documentId(), "DIAN did not return a ZipKey: " + String.join("; ", upload.errors()));
             return;
         }
-        recorder.submitted(ctx.documentId(), upload.zipKey());
+        recorder.submitted(ctx.documentId(), upload.zipKey(), ctx.testSetId());
     }
 
     /** Records the DIAN's verdict on the document with this CUFE, if it has an accepted one. */

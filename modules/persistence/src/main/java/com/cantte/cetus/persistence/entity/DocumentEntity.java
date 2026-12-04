@@ -124,6 +124,10 @@ public class DocumentEntity extends PanacheEntityBase {
     @Column(name = "dian_track_id")
     public String dianTrackId;
 
+    /** The TestSetId a test set document was sent with; null for documents sent with SendBillSync. */
+    @Column(name = "dian_test_set_id")
+    public String dianTestSetId;
+
     @Enumerated(EnumType.STRING)
     public DocumentStatus status = DocumentStatus.RECEIVED;
 

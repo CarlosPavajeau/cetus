@@ -204,6 +204,7 @@ public class ContextLoader {
                 certificate,
                 doc.cufe,
                 doc.dianTrackId,
+                doc.dianTestSetId,
                 DianSubmissionEntity.lastSend(doc.id),
                 doc.status,
                 doc.validatedAt);
