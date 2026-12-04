@@ -34,8 +34,8 @@ RUN --mount=type=cache,id=s/de0bbaa5-d169-4ece-abe7-88ba34055bad-/root/.gradle,t
 COPY modules modules
 COPY lint lint
 COPY apps/worker apps/worker
-# native-image's heap. With 4 GB on Railway's builder (4 cores) it spent 83% of the analysis in GC; bench/
-# passes 4g, since Docker on a laptop has less memory than Railway's builder.
+# native-image's heap, as the API's on Railway's builder; bench/ passes 4608m, since Docker on a laptop has less
+# memory (docker-compose.yml says why).
 ARG NATIVE_IMAGE_XMX=8g
 RUN --mount=type=cache,id=s/de0bbaa5-d169-4ece-abe7-88ba34055bad-/root/.gradle,target=/root/.gradle ./gradlew :apps:worker:build -x test --no-daemon \
     -Dorg.gradle.jvmargs=-Xmx1g \

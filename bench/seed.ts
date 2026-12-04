@@ -16,22 +16,23 @@ import {
   createOrganization,
   type TestOrganization,
 } from "../apps/console/tests/support/organization";
+import { captchaHeaders } from "../apps/console/tests/support/captcha";
 import { assertStackIsUp } from "../apps/console/tests/support/stack";
 
 const fetchOriginal = globalThis.fetch;
+const clientIps = process.env.BENCH_CLIENT_IPS === "1";
 let clientIp = "198.18.0.1";
-if (process.env.BENCH_CLIENT_IPS === "1") {
-  globalThis.fetch = (input, init) => {
-    const target = new URL(input instanceof Request ? input.url : input);
-    if (target.origin !== "http://localhost:3100") return fetchOriginal(input, init);
-    const headers = new Headers(
-      init?.headers ?? (input instanceof Request ? input.headers : undefined),
-    );
-    headers.set("CF-Connecting-IP", clientIp);
-    headers.set("x-captcha-response", "XXXX.DUMMY.TOKEN.XXXX");
-    return fetchOriginal(input, { ...init, headers });
-  };
-}
+// Every request to the console carries Turnstile's dummy token, which its test keys accept (docker-compose.yml).
+globalThis.fetch = (input, init) => {
+  const target = new URL(input instanceof Request ? input.url : input);
+  if (target.origin !== "http://localhost:3100") return fetchOriginal(input, init);
+  const headers = new Headers(
+    init?.headers ?? (input instanceof Request ? input.headers : undefined),
+  );
+  for (const [name, value] of Object.entries(captchaHeaders)) headers.set(name, value);
+  if (clientIps) headers.set("CF-Connecting-IP", clientIp);
+  return fetchOriginal(input, { ...init, headers });
+};
 
 const organizations = Number(process.env.BENCH_ORGS ?? 5);
 // Far more numbers than any run consumes; the cloned history (sql/clone-documents.sql) lives above it.
@@ -103,6 +104,6 @@ for (let index = 1; index <= organizations; index++) {
 const path = new URL(".state.json", import.meta.url);
 await writeFile(
   path,
-  `${JSON.stringify({ createdAt: new Date().toISOString(), seed: { webhooks: process.env.BENCH_WEBHOOKS === "1", clientIps: process.env.BENCH_CLIENT_IPS === "1" }, organizations: seeded }, null, 2)}\n`,
+  `${JSON.stringify({ createdAt: new Date().toISOString(), seed: { webhooks: process.env.BENCH_WEBHOOKS === "1", clientIps }, organizations: seeded }, null, 2)}\n`,
 );
 console.log(`Wrote ${path.pathname}`);
