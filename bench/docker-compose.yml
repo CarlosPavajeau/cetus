@@ -197,9 +197,14 @@ services:
     image: ${BENCH_WORKER_IMAGE:-cetus-bench-worker:latest}
     build:
       context: ..
-      dockerfile: apps/worker/Dockerfile
+      dockerfile: ${BENCH_WORKER_DOCKERFILE:-apps/worker/Dockerfile}
+      args:
+        # AWT makes the worker's analysis larger: 4g spent its time in GC and 5g left Docker (8 GB) out of memory.
+        NATIVE_IMAGE_XMX: ${BENCH_WORKER_NATIVE_IMAGE_XMX:-4608m}
     environment:
       <<: [*aws, *java]
+      # The native image's flags, as in its Dockerfile; the JVM image reads JAVA_OPTS instead.
+      NATIVE_OPTS: ${BENCH_WORKER_NATIVE_OPTS:--Xmx512m -Xmn256m -Duser.timezone=America/Bogota}
       CETUS_DB_URL: ${BENCH_WORKER_DB_URL:-jdbc:postgresql://pgbouncer:6432/cetus}
       CETUS_WEBHOOKS_ALLOW_PRIVATE_TARGETS: ${BENCH_WEBHOOK_PRIVATE_TARGETS:-false}
       CETUS_DIAN_TEST_URL: http://dian-mock:8090/WcfDianCustomerServices.svc

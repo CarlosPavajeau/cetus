@@ -29,21 +29,24 @@ import java.util.stream.Collectors;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
-/** The API ships as a native binary; these are the mistakes the JVM test suite cannot see. */
+/** The API and the worker ship as native binaries; these are the mistakes the JVM test suite cannot see. */
 class NativeImageTest {
 
     private static final String RUNTIME_INIT = "--initialize-at-run-time=";
     private static final Pattern ARGS_SEPARATOR = Pattern.compile("(?<!\\\\),");
     private static final String JSON_COLUMN_TYPES = "com.cantte.cetus.persistence.entity.JsonColumnTypes";
 
-    @Test
-    void staticSecureRandomsOfTheApiInitializeAtRunTime() throws IOException {
-        var apiClasspath = apiClasspath();
-        var runtimeInit = runtimeInit();
+    @ParameterizedTest
+    @ValueSource(strings = {"api", "worker"})
+    void staticSecureRandomsInitializeAtRunTime(String app) throws IOException {
+        var classpath = classpath(app);
+        var runtimeInit = runtimeInit(app);
 
         var classesMissing = CetusClasses.MAIN.stream()
-                .filter(type -> onClasspath(type, apiClasspath))
+                .filter(type -> onClasspath(type, classpath))
                 .filter(NativeImageTest::holdsStaticSecureRandom)
                 .map(JavaClass::getName)
                 .filter(name -> runtimeInit.stream().noneMatch(entry -> covers(entry, name)))
@@ -53,7 +56,7 @@ class NativeImageTest {
         assertThat(classesMissing)
                 .as("A SecureRandom in a static field would be seeded at build time and baked into the native"
                         + " binary. Add these classes to --initialize-at-run-time in"
-                        + " quarkus.native.additional-build-args (apps/api application.properties)")
+                        + " quarkus.native.additional-build-args (apps/" + app + " application.properties)")
                 .isEmpty();
     }
 
@@ -86,9 +89,9 @@ class NativeImageTest {
         return className.equals(entry) || className.startsWith(entry + ".");
     }
 
-    private static Set<String> runtimeInit() throws IOException {
+    private static Set<String> runtimeInit(String app) throws IOException {
         var properties = new Properties();
-        try (Reader reader = Files.newBufferedReader(Path.of(System.getProperty("cetus.api.properties")))) {
+        try (Reader reader = Files.newBufferedReader(Path.of(System.getProperty("cetus." + app + ".properties")))) {
             properties.load(reader);
         }
         var args = properties.getProperty("quarkus.native.additional-build-args", "");
@@ -101,8 +104,8 @@ class NativeImageTest {
                 .collect(Collectors.toSet());
     }
 
-    private static Set<Path> apiClasspath() {
-        return Arrays.stream(System.getProperty("cetus.api.classpath").split(java.io.File.pathSeparator))
+    private static Set<Path> classpath(String app) {
+        return Arrays.stream(System.getProperty("cetus." + app + ".classpath").split(java.io.File.pathSeparator))
                 .map(entry -> Path.of(entry).toAbsolutePath().normalize())
                 .collect(Collectors.toSet());
     }

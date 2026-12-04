@@ -28,7 +28,11 @@ dependencies {
     implementation(libs.quarkus.micrometer.opentelemetry)
     // Graphic representation (PDF) and its QR code.
     implementation(libs.openpdf)
+    // OpenPDF draws with java.awt (colors, fonts); in the native image AWT needs this extension.
+    implementation(libs.quarkus.awt)
     implementation(libs.zxing.core)
+    // GraalVM substitutions for the native image (FopGlyphSubstitutions).
+    compileOnly(libs.graalvm.nativeimage)
     // Webhook deliveries: its pluggable DNS checks the very addresses it connects to (DNS rebinding).
     implementation(libs.okhttp)
     // OkHttp is written in Kotlin; overrides of its interfaces repeat its nullness annotations.

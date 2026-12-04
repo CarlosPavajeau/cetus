@@ -1,16 +1,20 @@
 # syntax=docker/dockerfile:1
-# Build from the repository root: docker build -f apps/worker/Dockerfile .
+# The worker as a native binary (Mandrel). Build from the repository root: docker build -f apps/worker/Dockerfile .
+# Rollback: apps/worker/Dockerfile.jvm, the same worker on the JVM.
 #
 # Layers go from what changes least to what changes most, so a build only redoes what changed:
 #   1. Gradle wrapper  2. dependencies (build scripts)  3. sources.
 # A change to the console or to another app's sources does not touch any of them.
 
-# Every Gradle build script and lockfile, with the wrapper and the convention plugins, in the same directory layout.
-# This stage reruns on any change, but its output only changes with the build scripts and lockfiles.
-FROM eclipse-temurin:25.0.5_8-jdk AS java-build-base
+# Mandrel's JDK runs Gradle and native-image. The binary bakes in this JDK's cacerts when it is built, so the
+# CAs update-trust.sh removes are removed here, before the build.
+FROM quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:25.0.5.0-Final-java25-2026-11-08 AS java-build-base
+USER root
 COPY infra/security/update-trust.sh /usr/local/bin/cetus-update-trust
 RUN sh /usr/local/bin/cetus-update-trust
 
+# Every Gradle build script and lockfile, with the wrapper and the convention plugins, in the same directory layout.
+# This stage reruns on any change, but its output only changes with the build scripts and lockfiles.
 FROM java-build-base AS gradle-files
 WORKDIR /src
 COPY . .
@@ -30,33 +34,27 @@ RUN --mount=type=cache,id=s/de0bbaa5-d169-4ece-abe7-88ba34055bad-/root/.gradle,t
 COPY modules modules
 COPY lint lint
 COPY apps/worker apps/worker
-# AOT enabled: packages an aot-jar (every class on the JDK's class loader, which the AOT cache needs) and makes
-# the app stop after static init when quarkus.appcds.generate is set. The cache Quarkus makes here, with the
-# JDK, is dropped: the one that counts is made below with the runtime JVM.
+# native-image's heap. With 4 GB on Railway's builder (4 cores) it spent 83% of the analysis in GC; bench/
+# passes 4g, since Docker on a laptop has less memory than Railway's builder.
+ARG NATIVE_IMAGE_XMX=8g
 RUN --mount=type=cache,id=s/de0bbaa5-d169-4ece-abe7-88ba34055bad-/root/.gradle,target=/root/.gradle ./gradlew :apps:worker:build -x test --no-daemon \
-    -Dquarkus.package.jar.aot.enabled=true -Dquarkus.package.jar.aot.phase=build \
-    && rm -f apps/worker/build/quarkus-app/app.aot
+    -Dorg.gradle.jvmargs=-Xmx1g \
+    -Dquarkus.native.enabled=true -Dquarkus.package.jar.enabled=false -Dquarkus.native.container-build=false \
+    -Dquarkus.native.native-image-xmx=${NATIVE_IMAGE_XMX} \
+    && mkdir /workspace/app && cp apps/worker/build/*-runner /workspace/app/cetus-worker \
+    && cp apps/worker/build/*.so /workspace/app/
 
-FROM eclipse-temurin:25.0.5_8-jre
-# Security fixes Ubuntu published after the base image was built.
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
-COPY infra/security/update-trust.sh /usr/local/bin/cetus-update-trust
-RUN sh /usr/local/bin/cetus-update-trust
+# Not the micro image: the PDF draws with AWT, whose native libraries (the .so files next to the binary) need
+# freetype and fontconfig.
+FROM registry.access.redhat.com/ubi9/ubi-minimal:9.7
+RUN microdnf install -y freetype fontconfig && microdnf update -y && microdnf clean all
 WORKDIR /app
-COPY --from=build /workspace/apps/worker/build/quarkus-app/ ./
-# AOT cache (JEP 483/514): the classes the app loads, already parsed and linked, so it starts and warms up faster.
-# Quarkus stops right after static init when quarkus.appcds.generate is set, before it opens the database or
-# AWS, so this runs without them. It runs in this image because the cache only works with the exact JVM that
-# made it, and with SerialGC, the collector the service runs with.
-RUN java -XX:+UseSerialGC -XX:AOTCacheOutput=app.aot -Dquarkus.appcds.generate=true -jar quarkus-run.jar
-# The heap gets 40% of the container (410 MB of 1 GB): the JVM takes ~500 MB more outside it (metaspace, JIT
-# code, threads, malloc), and on Java 25 SerialGC grows the heap up to its maximum, so 75% filled the container.
-# SerialGC is what the JVM picks with one vCPU; it is explicit because the AOT cache was made with it.
-# Without -XX:AOTCache the service runs as before, only without the cache.
-ENV JAVA_OPTS="-XX:AOTCache=app.aot -XX:+UseSerialGC -XX:MaxRAMPercentage=40 -Duser.timezone=America/Bogota"
-RUN groupadd --gid 10001 cetus && useradd --uid 10001 --gid cetus --no-create-home cetus
+COPY --from=build /workspace/app/ ./
+# A first value for a 1 GB container, to calibrate with bench/ before raising the job concurrency. The native image
+# only has Serial GC: a large young generation keeps it from collecting on every few jobs.
+ENV NATIVE_OPTS="-Xmx512m -Xmn256m -Duser.timezone=America/Bogota"
 USER 10001:10001
 EXPOSE 8081
-# exec: java replaces the shell as PID 1 and gets the SIGTERM of a deploy, so Quarkus shuts down cleanly
+# exec: the binary replaces the shell as PID 1 and gets the SIGTERM of a deploy, so Quarkus shuts down cleanly
 # instead of being killed when the stop timeout runs out.
-CMD ["sh", "-c", "exec java $JAVA_OPTS -jar quarkus-run.jar"]
+CMD ["sh", "-c", "exec ./cetus-worker $NATIVE_OPTS"]

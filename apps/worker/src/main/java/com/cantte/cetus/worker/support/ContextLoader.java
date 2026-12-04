@@ -18,6 +18,7 @@ import com.cantte.cetus.persistence.entity.IssuerEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity;
 import com.cantte.cetus.persistence.entity.SigningCertificateEntity;
 import com.cantte.cetus.persistence.entity.SoftwareCredentialEntity;
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -114,12 +115,14 @@ public class ContextLoader {
                 doc.validatedAt));
     }
 
+    @RegisterForReflection
     public record ProcessingData(
             IssuerEntity issuer,
             NumberingRangeEntity range,
             SoftwareCredentialEntity software,
             SigningCertificateEntity certificate) {}
 
+    @RegisterForReflection
     public record DeliveryData(
             IssuerEntity issuer,
             String resolutionNumber,
