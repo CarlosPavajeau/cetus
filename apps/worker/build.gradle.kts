@@ -45,4 +45,17 @@ dependencies {
     testImplementation(libs.flyway.postgresql)
     testImplementation(libs.assertj)
     testImplementation(libs.opentelemetry.sdk.testing)
+
+    nativeTestImplementation(libs.rest.assured)
+    nativeTestImplementation(libs.testcontainers.postgresql)
+    nativeTestImplementation(libs.testcontainers.localstack)
+    // The worker never migrates: NativeStack creates the schema, and starts the DIAN mock in its JVM.
+    nativeTestImplementation(libs.flyway.core)
+    nativeTestImplementation(libs.flyway.postgresql)
+    nativeTestImplementation(project(":apps:dian-mock"))
+}
+
+// The native suite brings its own Postgres (NativeStack); the test profile's Dev Services would replace its URL.
+tasks.named<Test>("testNative") {
+    systemProperty("%test.quarkus.datasource.devservices.enabled", "false")
 }

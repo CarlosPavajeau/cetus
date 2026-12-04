@@ -24,7 +24,8 @@ jobs:
       pull-requests: read
     outputs:
       java: ${{ github.event_name == 'push' || steps.filter.outputs.java == 'true' }}
-      native: ${{ github.event_name == 'push' || steps.filter.outputs.native == 'true' }}
+      # The native binaries to build and test, as a JSON list for the native job's matrix.
+      native: ${{ steps.native.outputs.apps }}
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
@@ -45,8 +46,7 @@ jobs:
               - "gradle.properties"
               - "mise.toml"
               - ".github/workflows/java.yml"
-            native:
-              - "apps/api/**"
+            native-shared: &native
               - "modules/**"
               - "build-logic/**"
               - "gradle/**"
@@ -58,6 +58,24 @@ jobs:
               - "infra/postgres/**"
               - "infra/localstack/**"
               - ".github/workflows/java.yml"
+            native-api:
+              - *native
+              - "apps/api/**"
+            native-worker:
+              - *native
+              - "apps/worker/**"
+              - "apps/dian-mock/**"
+
+      - id: native
+        env:
+          PUSH: ${{ github.event_name == 'push' }}
+          API: ${{ steps.filter.outputs.native-api }}
+          WORKER: ${{ steps.filter.outputs.native-worker }}
+        run: |
+          apps=()
+          if [[ "$PUSH" == true || "$API" == true ]]; then apps+=('"api"'); fi
+          if [[ "$PUSH" == true || "$WORKER" == true ]]; then apps+=('"worker"'); fi
+          echo "apps=[$(IFS=,; echo "${apps[*]}")]" >> "$GITHUB_OUTPUT"
 
   test:
     needs: changes
@@ -99,10 +117,15 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: scripts/migrations-check.sh "origin/$BASE_REF"
 
-  # The API ships as a native binary: src/native-test runs against it, with Postgres and LocalStack in containers.
+  # The API and the worker ship as native binaries: each app's src/native-test runs against its binary, with
+  # Postgres and LocalStack in containers.
   native:
     needs: changes
-    if: needs.changes.outputs.native == 'true'
+    if: needs.changes.outputs.native != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.native) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -112,13 +135,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
 
-      - name: Build the native API and test it
-        run: mise run api-native-test
+      - name: Build the native binary and test it
+        run: mise run ${{ matrix.app }}-native-test
 
       - name: Upload the test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: native-test-reports
-          path: apps/api/build/reports/tests/
+          name: native-test-reports-${{ matrix.app }}
+          path: apps/${{ matrix.app }}/build/reports/tests/
           retention-days: 7

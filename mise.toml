@@ -80,6 +80,15 @@ run = """
   -Dquarkus.native.builder-image=quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:25.0.5.0-Final-java25-2026-11-08
 """
 
+[tasks.worker-native-test]
+description = "Build the native worker and run src/native-test against it (Postgres, LocalStack, the DIAN mock and a webhook receiver)"
+run = """
+./gradlew :apps:worker:testNative --console=plain \
+  -Dquarkus.native.enabled=true -Dquarkus.package.jar.enabled=false \
+  -Dquarkus.native.container-build=true \
+  -Dquarkus.native.builder-image=quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:25.0.5.0-Final-java25-2026-11-08
+"""
+
 [tasks.infra]
 description = "Start Postgres and LocalStack and wait until they are ready"
 run = "scripts/dev.sh infra"
