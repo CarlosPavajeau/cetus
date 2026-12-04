@@ -28,6 +28,7 @@ if (process.env.BENCH_CLIENT_IPS === "1") {
       init?.headers ?? (input instanceof Request ? input.headers : undefined),
     );
     headers.set("CF-Connecting-IP", clientIp);
+    headers.set("x-captcha-response", "XXXX.DUMMY.TOKEN.XXXX");
     return fetchOriginal(input, { ...init, headers });
   };
 }

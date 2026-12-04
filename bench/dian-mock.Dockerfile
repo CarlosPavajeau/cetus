@@ -16,6 +16,7 @@ COPY --from=gradle-files /out/gradle gradle
 RUN ./gradlew --version --no-daemon
 COPY --from=gradle-files /out ./
 COPY modules modules
+COPY lint lint
 COPY apps/dian-mock apps/dian-mock
 RUN ./gradlew :apps:dian-mock:installDist --no-daemon
 
