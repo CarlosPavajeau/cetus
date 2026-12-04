@@ -14,8 +14,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Postgres and LocalStack as in development (infra/postgres, infra/localstack), the DIAN mock and an integrator's
- * webhook endpoint, for the native binary, which runs with the prod profile: no Dev Services, no test fakes, real
+ * Postgres and LocalStack as in development (infra/postgres, infra/localstack), the DIAN mock, Resend and an
+ * integrator's webhook endpoint, for the native binary, which runs with the prod profile: no Dev Services, no test fakes, real
  * KMS, S3 and SOAP calls. The worker never migrates, so the schema is created here, as the API does at startup.
  */
 public class NativeStack implements QuarkusTestResourceLifecycleManager {
@@ -36,6 +36,7 @@ public class NativeStack implements QuarkusTestResourceLifecycleManager {
                     .withStartupTimeout(Duration.ofMinutes(2)));
 
     static WebhookReceiver webhooks;
+    static ResendReceiver resend;
     private static HttpServer dian;
 
     @Override
@@ -49,6 +50,7 @@ public class NativeStack implements QuarkusTestResourceLifecycleManager {
                 .migrate();
         dian = LocalDianMock.start();
         webhooks = new WebhookReceiver();
+        resend = new ResendReceiver();
         return Map.ofEntries(
                 // Production listens on "::", which the test launcher cannot read back as a URL.
                 Map.entry("%prod.quarkus.http.host", "0.0.0.0"),
@@ -60,6 +62,10 @@ public class NativeStack implements QuarkusTestResourceLifecycleManager {
                         "CETUS_DIAN_TEST_URL",
                         "http://localhost:" + dian.getAddress().getPort() + "/WcfDianCustomerServices.svc"),
                 Map.entry("cetus.webhooks.allow-private-targets", "true"),
+                Map.entry("cetus.email.resend.base-url", resend.url()),
+                Map.entry("cetus.email.resend.api-key", ResendReceiver.API_KEY),
+                Map.entry("cetus.email.from", ResendReceiver.FROM),
+                Map.entry("cetus.email.test-recipient", ResendReceiver.TEST_RECIPIENT),
                 Map.entry("cetus.sandbox.certificate.seed-file", Fixtures.SIGNER.toString()),
                 Map.entry("cetus.sandbox.certificate.seed-password", Fixtures.SIGNER_PASSWORD),
                 // Object Lock would keep every object LocalStack stores for five years.
@@ -72,6 +78,9 @@ public class NativeStack implements QuarkusTestResourceLifecycleManager {
     public void stop() {
         if (webhooks != null) {
             webhooks.close();
+        }
+        if (resend != null) {
+            resend.close();
         }
         if (dian != null) {
             dian.stop(0);

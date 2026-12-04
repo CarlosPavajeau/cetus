@@ -8,6 +8,7 @@ import com.cantte.cetus.aws.LocalStackSecrets;
 import com.cantte.cetus.webhooks.WebhookSignature;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusIntegrationTest;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -15,8 +16,13 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -27,7 +33,7 @@ import org.openpdf.text.pdf.parser.PdfTextExtractor;
 
 /**
  * The native worker against the real stack: what can break only in the binary (reflection, resources, locales,
- * AWT, XML signatures, KMS and S3 clients, OkHttp) is on the path of an invoice from its job to its webhook.
+ * AWT, XML signatures, KMS and S3 clients, OkHttp, the Resend SDK) is on the path of an invoice from its job to its webhook.
  */
 @QuarkusIntegrationTest
 @QuarkusTestResource(NativeStack.class)
@@ -79,6 +85,14 @@ class NativeWorkerIT {
                         Instant.now()))
                 .isTrue();
         assertThat(pdfText(documentId)).contains("119.000,00").contains("Cliente nativo");
+        ResendReceiver.Email email = NativeStack.resend.next(issuer.prefix() + "1", PATIENCE);
+        assertThat(email.authorization()).isEqualTo("Bearer " + ResendReceiver.API_KEY);
+        assertThat(email.body().get("to").get(0).asText()).isEqualTo(ResendReceiver.TEST_RECIPIENT);
+        assertThat(zipEntries(
+                        email.body().get("attachments").get(0).get("content").asText()))
+                .hasSize(2)
+                .contains(issuer.prefix() + "1.pdf")
+                .anyMatch(name -> name.startsWith("ad") && name.endsWith(".xml"));
     }
 
     @Test
@@ -115,6 +129,17 @@ class NativeWorkerIT {
             status = column(documentId, "status");
         }
         return status;
+    }
+
+    private static List<String> zipEntries(String base64) throws IOException {
+        List<String> names = new ArrayList<>();
+        try (ZipInputStream zip =
+                new ZipInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(base64)))) {
+            for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                names.add(entry.getName());
+            }
+        }
+        return names;
     }
 
     private static String pdfText(UUID documentId) throws SQLException, InterruptedException, IOException {
