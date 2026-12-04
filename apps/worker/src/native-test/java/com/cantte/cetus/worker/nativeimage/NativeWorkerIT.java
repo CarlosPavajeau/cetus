@@ -46,7 +46,9 @@ class NativeWorkerIT {
 
     @AfterAll
     static void disconnect() {
-        secrets.close();
+        if (secrets != null) {
+            secrets.close();
+        }
     }
 
     @ParameterizedTest
@@ -63,7 +65,7 @@ class NativeWorkerIT {
 
         UUID documentId = fixtures.invoice(issuer);
 
-        assertThat(awaitVerdict(documentId)).isEqualTo("ACCEPTED");
+        awaitAccepted(documentId);
         assertThat(column(documentId, "dian_status_code")).isEqualTo("00");
         assertThat(column(documentId, "cufe")).hasSize(96);
         WebhookReceiver.Delivery delivery = NativeStack.webhooks.next(documentId.toString(), PATIENCE);
@@ -83,9 +85,23 @@ class NativeWorkerIT {
     void signsASandboxInvoiceWithTheSeededCertificate() throws Exception {
         UUID documentId = fixtures.invoice(fixtures.sandboxIssuer());
 
-        assertThat(awaitVerdict(documentId)).isEqualTo("ACCEPTED");
+        awaitAccepted(documentId);
         String signed = new String(secrets.getObject(artifact(documentId, "SIGNED_XML", PATIENCE)));
         assertThat(signed).contains("ds:SignatureValue").contains("SignedProperties");
+    }
+
+    /** Fails with what the DIAN and the job said: a binary-only failure shows up there, not in the status. */
+    private static void awaitAccepted(UUID documentId) throws SQLException, InterruptedException {
+        String status = awaitVerdict(documentId);
+        if (!"ACCEPTED".equals(status)) {
+            throw new AssertionError("Document " + documentId + " ended " + status
+                    + "; DIAN " + column(documentId, "dian_status_code") + " " + column(documentId, "dian_errors")
+                    + "; job error: "
+                    + query(
+                                    "select last_error from billing.jobs where reference_id = ? and job_type = 'PROCESS_DOCUMENT' order by created_at desc limit 1",
+                                    documentId)
+                            .orElse("none"));
+        }
     }
 
     private static String awaitVerdict(UUID documentId) throws SQLException, InterruptedException {
