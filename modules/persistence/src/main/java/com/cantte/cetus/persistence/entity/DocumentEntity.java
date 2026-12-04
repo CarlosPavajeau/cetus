@@ -13,6 +13,7 @@ import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PaymentInfo;
 import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -305,6 +306,7 @@ public class DocumentEntity extends PanacheEntityBase {
                 .getResultList();
     }
 
+    @RegisterForReflection
     public record StatusCount(DocumentType documentType, DocumentStatus status, long count) {}
 
     /** The number and status of each document, without loading the rest of it. */
@@ -322,6 +324,7 @@ public class DocumentEntity extends PanacheEntityBase {
                 .getResultList();
     }
 
+    @RegisterForReflection
     public record NumberStatus(UUID id, String prefix, long number, DocumentStatus status) {
 
         public String fullNumber() {

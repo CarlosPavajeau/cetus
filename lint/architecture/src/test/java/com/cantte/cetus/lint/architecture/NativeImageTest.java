@@ -35,7 +35,7 @@ class NativeImageTest {
 
     private static final String RUNTIME_INIT = "--initialize-at-run-time=";
     private static final Pattern ARGS_SEPARATOR = Pattern.compile("(?<!\\\\),");
-    private static final String JSON_COLUMN_TYPES = "com.cantte.cetus.api.json.JsonColumnTypes";
+    private static final String JSON_COLUMN_TYPES = "com.cantte.cetus.persistence.entity.JsonColumnTypes";
 
     @Test
     void staticSecureRandomsOfTheApiInitializeAtRunTime() throws IOException {
