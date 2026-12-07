@@ -71,9 +71,15 @@ const statusBadgeVariants = cva("", {
       warning: "bg-warning/10 text-warning-foreground",
       error: "bg-destructive/10 text-destructive-foreground dark:bg-destructive/20",
     },
+    /** Fades and settles the badge in when it mounts, for a status that arrives while the page is open. */
+    entering: {
+      true: "transition-[opacity,scale] duration-200 ease-out-strong starting:opacity-0 motion-safe:starting:scale-97",
+      false: "",
+    },
   },
   defaultVariants: {
     status: "idle",
+    entering: false,
   },
 });
 
@@ -119,19 +125,22 @@ function StatusIcon({ status }: { status: BadgeStatus }) {
  */
 function StatusBadge({
   status = "idle",
+  entering = false,
   icon,
   className,
   children,
   ...props
 }: Omit<React.ComponentProps<typeof Badge>, "variant"> & {
   status?: BadgeStatus;
+  /** Animates the badge in on mount; key it on what it shows so each change mounts a new one. */
+  entering?: boolean;
   icon?: React.ReactNode;
 }) {
   return (
     <Badge
       variant={null}
       data-status={status}
-      className={cn(statusBadgeVariants({ status }), className)}
+      className={cn(statusBadgeVariants({ status, entering }), className)}
       {...props}
     >
       {icon === undefined ? <StatusIcon status={status} /> : icon}

@@ -140,6 +140,7 @@ export function DailyChart({ metrics }: { metrics: Metrics }) {
               stackId="documents"
               fill={`var(--color-${key})`}
               shape={EntryBar}
+              isAnimationActive={false}
             />
           ))}
         </BarChart>

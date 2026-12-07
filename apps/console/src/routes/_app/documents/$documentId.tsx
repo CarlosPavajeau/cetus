@@ -127,7 +127,14 @@ function DocumentDetailPage() {
 
       <PageHeader
         title={`${documentTypeLabel[document.documentType]} ${document.number}`}
-        status={<DocumentStatusBadge status={document.status} environment={document.environment} />}
+        status={
+          <DocumentStatusBadge
+            key={document.id}
+            status={document.status}
+            environment={document.environment}
+            animateChanges
+          />
+        }
         summary={<DocumentSummary document={document} />}
         lead={documentLead(document.status, document.environment)}
         action={
@@ -676,7 +683,11 @@ function InvoiceNotes({ document }: { document: DocumentDetail }) {
                   {conceptLabel[note.concept] ?? note.concept}
                 </TableCell>
                 <TableCell className="text-sm">
-                  <DocumentStatusBadge status={note.status} environment={document.environment} />
+                  <DocumentStatusBadge
+                    status={note.status}
+                    environment={document.environment}
+                    animateChanges
+                  />
                 </TableCell>
                 <TableCell className="pr-5 text-right text-sm tabular-nums">
                   {note.type === "CREDIT_NOTE" ? "−" : "+"}

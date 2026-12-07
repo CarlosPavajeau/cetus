@@ -14,6 +14,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --font-heading: var(--font-sans);
   --font-sans: "Inter Variable", sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
