@@ -105,7 +105,7 @@ export default defineConfig({
       "react/unsupported-syntax": "error",
       "react/jsx-no-constructed-context-values": "error",
       "typescript/consistent-type-imports": "error",
-      "typescript/no-explicit-any": "warn",
+      "typescript/no-explicit-any": "error",
       "typescript/no-non-null-assertion": "error",
       "typescript/no-unsafe-argument": "error",
       "typescript/no-unsafe-assignment": "error",
