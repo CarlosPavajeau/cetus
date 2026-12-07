@@ -34,14 +34,14 @@ export function SetupProgress({
             <>
               <span
                 className={cn(
-                  "block h-1 w-full rounded-full",
+                  "block h-1 w-full rounded-full transition-colors duration-300 ease-out-strong",
                   isCurrent || done ? "bg-primary" : "bg-border",
                 )}
               />
               <span className="flex items-center gap-2">
                 <span
                   className={cn(
-                    "flex size-5 shrink-0 items-center justify-center rounded-full border text-2xs tabular-nums",
+                    "flex size-5 shrink-0 items-center justify-center rounded-full border text-2xs tabular-nums transition-colors duration-300 ease-out-strong",
                     isCurrent && "border-primary bg-primary text-primary-foreground",
                     done && !isCurrent && "border-primary text-primary",
                   )}
