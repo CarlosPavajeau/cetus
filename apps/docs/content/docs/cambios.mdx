@@ -12,6 +12,13 @@ cuáles pueden llegar sin aviso.
   (`REJECTION` o `NOTIFICATION`), el mensaje de la DIAN y, para las más frecuentes, un `fixHint` con la causa
   probable, qué hacer, el campo de la petición afectado y el enlace a la documentación. `dian.errors` no cambia.
   El catálogo de [Reglas de la DIAN](/errores#reglas-de-la-dian) pasa de 10 a 21 reglas explicadas.
+- Las facturas, notas y lotes rechazan con `422` lo que la DIAN rechazaría, antes de tomar un número:
+  `currency` distinta de `COP` (`currency_not_supported`), líneas con `unitPrice` en cero (`line_price_invalid`),
+  `unitCode` fuera de la lista de la DIAN (`line_unit_invalid`), `payment.meansCode` fuera de la lista
+  (`payment_means_invalid`) y direcciones en Colombia con un municipio que no está en DIVIPOLA o que no es del
+  departamento (`customer_address_invalid`). También en `/v1/customers`.
+- `line_tax_invalid` ahora también rechaza las tarifas que la DIAN no admite: el IVA va al 0, 5, 16 o 19 % y el
+  INC al 2, 4, 8 o 16 %. Antes la DIAN aceptaba esos documentos con una notificación (`FAX14`).
 
 ## 2026-12-03
 

@@ -194,9 +194,26 @@ verificación en un NIT.
 **422.** El `checkDigit` no corresponde al NIT. Cópialo del RUT del adquiriente, o no lo envíes y Cetus lo
 calcula.
 
+#### `customer_address_invalid`
+
+**422.** La dirección del adquiriente está en Colombia, pero su `municipalityCode` no es un municipio de la
+lista DIVIPOLA de la DIAN (tabla 13.4.3 del anexo), o su `departmentCode` no son los dos primeros dígitos del
+municipio. Por ejemplo, Bogotá es `11001` en el departamento `11`.
+
+#### `currency_not_supported`
+
+**422.** Por ahora Cetus solo emite en pesos colombianos: envía `currency` como `COP` o no la envíes. Otra
+moneda necesita una tasa de cambio que Cetus todavía no envía, y la DIAN rechazaría el documento.
+
 #### `payment_due_date_required`
 
 **422.** Un pago a crédito (`payment.method: CREDIT`) necesita `payment.dueDate`.
+
+#### `payment_means_invalid`
+
+**422.** `payment.meansCode` no está en la lista de medios de pago de la DIAN (tabla 13.3.4.2 del anexo):
+`10` efectivo, `42` consignación, `47` transferencia, `48` tarjeta crédito, `49` tarjeta débito, `20` cheque,
+`ZZZ` otro, entre otros.
 
 #### `lines_required`
 
@@ -212,11 +229,19 @@ calcula.
 
 #### `line_price_invalid`
 
-**422.** El `unitPrice` de una línea falta o es negativo.
+**422.** El `unitPrice` de una línea falta o no es mayor que cero. La DIAN solo acepta líneas en cero como
+muestras o regalos, con un precio de referencia que Cetus todavía no envía.
+
+#### `line_unit_invalid`
+
+**422.** El `unitCode` de una línea no está en la lista de unidades de la DIAN (tabla 13.3.6 del anexo). Usa
+por ejemplo `94` (unidad), `KGM` (kilogramo) o `HUR` (hora), o no lo envíes: Cetus usa `94`.
 
 #### `line_tax_invalid`
 
-**422.** Un impuesto de una línea no tiene `type`, o su `percent` no está entre 0 y 100.
+**422.** Un impuesto de una línea no tiene `type`, su `percent` no está entre 0 y 100, o no es una tarifa
+que admita la DIAN (tabla 13.3.11 del anexo): el IVA va al 0, 5, 16 o 19 %, y el INC al 2, 4, 8 o 16 %. El ICA
+no tiene lista: cada municipio fija la suya.
 
 #### `amount_too_large`
 

@@ -88,6 +88,7 @@ public class BatchItems {
     }
 
     private Payload payload(InvoiceRequest invoice) {
+        String currency = InvoiceService.currency(invoice.currency());
         Party customer = InvoiceService.toParty(invoice.customer());
         PaymentInfo payment = InvoiceService.toPayment(invoice.payment());
         List<LineInput> lines = InvoiceService.toLines(invoice.lines());
@@ -97,7 +98,7 @@ public class BatchItems {
                     customer,
                     payment,
                     invoice.payment().dueDate(),
-                    invoice.currency() != null ? invoice.currency() : "COP",
+                    currency,
                     lines,
                     invoice.notes() == null ? List.of() : List.copyOf(invoice.notes()),
                     mapper.writeValueAsString(invoice));
