@@ -127,6 +127,17 @@ public record NotificationEmail(String subject, String html, String text) {
                                 + "en el portal de la DIAN y agrégala en la consola.",
                         "Ver el emisor",
                         "/issuers/" + data.get("issuerId"));
+            case RANGE_MISMATCH ->
+                new Body(
+                        "El rango %s de %s ya no coincide con la DIAN"
+                                .formatted(prefix(data.get("prefix")), data.get("issuer")),
+                        "Al consultar hoy a la DIAN, el rango de numeración %s de %s (NIT %s) no coincide con lo que "
+                                        .formatted(prefix(data.get("prefix")), data.get("issuer"), data.get("nit"))
+                                + "tiene registrado: %s.".formatted(data.get("differences")),
+                        "Si la resolución cambió o fue anulada en la DIAN, los documentos con este rango pueden ser "
+                                + "rechazados. Revisa la resolución en el portal de la DIAN y corrige el rango en la consola.",
+                        "Ver el emisor",
+                        "/issuers/" + data.get("issuerId"));
             case REJECTIONS_SPIKE ->
                 new Body(
                         "Aumentaron los rechazos de la DIAN",
