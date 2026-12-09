@@ -13,6 +13,10 @@ export const getSession = createServerFn({ method: "GET" }).handler(async () => 
     return null;
   }
   const organizationId = session.session.activeOrganizationId ?? null;
+  const [roles, pendingConsents] = await Promise.all([
+    organizationId ? memberRoles(session.user.id, organizationId) : [],
+    userPendingConsents(session.user.id),
+  ]);
   return {
     user: {
       id: session.user.id,
@@ -24,10 +28,10 @@ export const getSession = createServerFn({ method: "GET" }).handler(async () => 
     },
     activeOrganizationId: organizationId,
     // Read on every navigation, like the API's token: a role change shows on the next page.
-    memberRoles: organizationId ? await memberRoles(session.user.id, organizationId) : [],
+    memberRoles: roles,
     impersonatedBy: session.session.impersonatedBy ?? null,
     // Documents whose current version the person has not accepted; the console asks before going on.
-    pendingConsents: await userPendingConsents(session.user.id),
+    pendingConsents,
     expiresAt: new Date(session.session.expiresAt).toISOString(),
   };
 });

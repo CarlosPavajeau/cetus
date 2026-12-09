@@ -98,6 +98,13 @@ export const auth = betterAuth({
       ipAddressHeaders: ["cf-connecting-ip"],
     },
   },
+  session: {
+    // Each navigation checks the session and each API call mints a token: the signed cookie answers both for a
+    // minute instead of the database. A session revoked elsewhere (sign-out everywhere, password reset, ban)
+    // stays usable on other devices for at most that minute; changes made in this browser (organization,
+    // 2FA, impersonation) set a new cookie right away.
+    cookieCache: { enabled: true, maxAge: 60 },
+  },
   rateLimit: {
     customRules: {
       "/request-password-reset": { window: 10 * 60, max: 3 },
