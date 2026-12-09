@@ -12,6 +12,7 @@ import com.cantte.cetus.persistence.entity.SigningCertificateEntity;
 import com.cantte.cetus.persistence.entity.SoftwareCredentialEntity;
 import com.cantte.cetus.signing.KeyMaterial;
 import com.cantte.cetus.worker.runner.GiveUp;
+import com.cantte.cetus.worker.runner.JobContext;
 import com.cantte.cetus.worker.runner.JobHandler;
 import com.cantte.cetus.worker.support.DianClients;
 import com.cantte.cetus.worker.support.KeyMaterialCache;
@@ -45,6 +46,9 @@ public class LookupDianRangesHandler implements JobHandler {
     @Inject
     ProviderSettings provider;
 
+    @Inject
+    JobContext jobContext;
+
     @Override
     public String type() {
         return JobTypes.LOOKUP_DIAN_RANGES;
@@ -55,6 +59,7 @@ public class LookupDianRangesHandler implements JobHandler {
         Target target = QuarkusTransaction.requiringNew().call(() -> load(job.referenceId));
         KeyMaterial keys = keyMaterial.get(target.certificate());
         NumberingRangeResponse response;
+        jobContext.ensureOwned();
         try {
             response = dian.forEnvironment(target.environment())
                     .getNumberingRange(target.nit(), provider.providerNit(target.nit()), target.softwareId(), keys);
@@ -68,7 +73,7 @@ public class LookupDianRangesHandler implements JobHandler {
             LOG.warnf(
                     "GetNumberingRange for issuer %s answered %s: %s",
                     job.referenceId, response.operationCode(), response.operationDescription());
-            record(
+            answer(
                     job.referenceId,
                     target.requestedAt(),
                     LookupStatus.ERROR,
@@ -87,7 +92,7 @@ public class LookupDianRangesHandler implements JobHandler {
                         date(r.validDateTo())))
                 .toList();
         LOG.infof("The DIAN has %d ranges for issuer %s", ranges.size(), job.referenceId);
-        record(job.referenceId, target.requestedAt(), LookupStatus.ANSWERED, null, ranges);
+        answer(job.referenceId, target.requestedAt(), LookupStatus.ANSWERED, null, ranges);
     }
 
     @Override
@@ -131,12 +136,13 @@ public class LookupDianRangesHandler implements JobHandler {
     }
 
     /** Answers the request the job read; one replaced since by a newer request is left to that one's job. */
-    private static void record(
+    private void answer(
             UUID issuerId,
             OffsetDateTime requestedAt,
             LookupStatus status,
             String error,
             List<DianRangeLookupEntity.Range> ranges) {
+        jobContext.ensureOwned();
         QuarkusTransaction.requiringNew().run(() -> {
             DianRangeLookupEntity lookup = DianRangeLookupEntity.lockByIssuer(issuerId);
             if (lookup == null || !lookup.requestedAt.isEqual(requestedAt)) {

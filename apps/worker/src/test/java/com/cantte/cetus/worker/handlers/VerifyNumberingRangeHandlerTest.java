@@ -243,9 +243,12 @@ class VerifyNumberingRangeHandlerTest {
                     .containsKey("issuerId");
         });
 
-        // Another difference is another change.
+        // The next day's recheck finds another difference: another change.
         QuarkusTransaction.requiringNew()
-                .run(() -> NumberingRangeEntity.update("rangeTo = 990000200 where id = ?1", rangeId));
+                .run(() -> NumberingRangeEntity.update(
+                        "rangeTo = 990000200, verificationRequestedAt = ?1 where id = ?2",
+                        OffsetDateTime.now().plusSeconds(1),
+                        rangeId));
         handler.handle(job(rangeId));
         assertThat(notices(rangeId)).hasSize(2);
     }
@@ -259,6 +262,43 @@ class VerifyNumberingRangeHandlerTest {
 
         assertThat(load(rangeId).verificationStatus).isEqualTo(VerificationStatus.MISMATCH);
         assertThat(notices(rangeId)).isEmpty();
+    }
+
+    @Test
+    void aFirstAnswerAfterAnErrorThatDiffersSendsNoEmail() {
+        // The first job died without an answer; the daily recheck brings the first one.
+        UUID rangeId = range(r -> {
+            r.verificationStatus = VerificationStatus.ERROR;
+            r.rangeTo = 990000100;
+        });
+        dian.reply(OPERATION, Reply.fixture("get-numbering-range.xml"));
+
+        handler.handle(job(rangeId));
+
+        assertThat(load(rangeId).verificationStatus).isEqualTo(VerificationStatus.MISMATCH);
+        assertThat(notices(rangeId)).isEmpty();
+    }
+
+    @Test
+    void aSlowerRunDoesNotReplaceTheAnswerAlreadyGivenToTheSameRequest() {
+        UUID rangeId = range(r -> {});
+        dian.reply(OPERATION, Reply.fixture("get-numbering-range.xml"));
+        // While this run waits for the DIAN, another run of the same request answers it with a difference.
+        dian.onCall(
+                OPERATION,
+                () -> QuarkusTransaction.requiringNew()
+                        .run(() -> NumberingRangeEntity.update(
+                                "verificationStatus = ?1, verificationError = ?2, verifiedAt = ?3 where id = ?4",
+                                VerificationStatus.MISMATCH,
+                                "hasta: Cetus 1, DIAN 2",
+                                OffsetDateTime.now().plusSeconds(1),
+                                rangeId)));
+
+        handler.handle(job(rangeId));
+
+        NumberingRangeEntity range = load(rangeId);
+        assertThat(range.verificationStatus).isEqualTo(VerificationStatus.MISMATCH);
+        assertThat(range.verificationError).isEqualTo("hasta: Cetus 1, DIAN 2");
     }
 
     @Test

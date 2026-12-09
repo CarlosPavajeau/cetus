@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, RefreshCwIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
@@ -14,6 +14,8 @@ import { getDianRanges, lookupDianRanges } from "./server";
 
 /** How long the step keeps asking for the DIAN's answer before showing it never came. */
 const answerWaitMs = 2 * 60_000;
+/** The API's IssuerOnboardingService.VERIFICATION_STALE: before it, asking again returns the same request. */
+const askAgainAfterMs = 10 * 60_000;
 const pollMs = 2_000;
 
 /** A range the DIAN has, as the form's values. The technical key stays empty: saving brings the DIAN's. */
@@ -30,12 +32,38 @@ export function dianRangeValues(range: DianRange): NumberingValues {
   };
 }
 
+/** How long a PENDING lookup has waited; null for any other status. */
+function waited(lookup: DianRangeLookup | undefined, now = Date.now()) {
+  if (lookup?.status !== "PENDING" || lookup.requestedAt == null) {
+    return null;
+  }
+  return now - new Date(lookup.requestedAt).getTime();
+}
+
 function waiting(lookup: DianRangeLookup | undefined, now = Date.now()) {
-  return (
-    lookup?.status === "PENDING" &&
-    lookup.requestedAt != null &&
-    now - new Date(lookup.requestedAt).getTime() < answerWaitMs
-  );
+  const elapsed = waited(lookup, now);
+  return elapsed !== null && elapsed < answerWaitMs;
+}
+
+/**
+ * Renders again when the PENDING lookup crosses the next deadline (stop waiting, then ask again): once polling
+ * stops, an unchanged answer would not render the component again by itself.
+ */
+function useDeadlines(lookup: DianRangeLookup | undefined) {
+  const [, setTick] = useState(0);
+  const elapsed = waited(lookup);
+  const next =
+    elapsed === null
+      ? undefined
+      : [answerWaitMs, askAgainAfterMs].find((deadline) => deadline > elapsed);
+  const delay = elapsed === null || next === undefined ? null : next - elapsed;
+  useEffect(() => {
+    if (delay === null) {
+      return () => {};
+    }
+    const timer = setTimeout(() => setTick((tick) => tick + 1), delay);
+    return () => clearTimeout(timer);
+  }, [delay]);
 }
 
 /** Today in Bogotá, as YYYY-MM-DD, to tell the resolutions already over. */
@@ -69,8 +97,12 @@ export function DianRangePicker({
   const [picked, setPicked] = useState<number | null>(null);
 
   const answer = lookup.data;
+  useDeadlines(answer);
+  const elapsed = waited(answer);
   const asking = ask.isPending || waiting(answer);
-  const unanswered = answer?.status === "PENDING" && !asking;
+  const unanswered = elapsed !== null && !asking;
+  // The API returns the same request until it is old enough to be asked again.
+  const canAsk = !asking && (elapsed === null || elapsed >= askAgainAfterMs);
   const error = ask.error?.message ?? (answer?.status === "ERROR" ? answer.error : null);
   const day = today();
 
@@ -87,7 +119,7 @@ export function DianRangePicker({
         <Button
           type="button"
           variant="outline"
-          disabled={asking}
+          disabled={!canAsk}
           onClick={() => {
             setPicked(null);
             ask.mutate({ data: { id: issuerId } });
@@ -104,8 +136,9 @@ export function DianRangePicker({
       )}
       {unanswered && (
         <p className="text-sm text-muted-foreground">
-          La DIAN no ha respondido. Puedes consultarla de nuevo en unos minutos o escribir la
-          resolución.
+          {canAsk
+            ? "La DIAN no respondió. Puedes consultarla de nuevo o escribir la resolución."
+            : "La DIAN no ha respondido. Podrás consultarla de nuevo en unos minutos; mientras tanto, puedes escribir la resolución."}
         </p>
       )}
       {answer?.status === "ANSWERED" && answer.ranges.length === 0 && (

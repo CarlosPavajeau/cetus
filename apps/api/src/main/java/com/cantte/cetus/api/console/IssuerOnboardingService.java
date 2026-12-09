@@ -256,6 +256,8 @@ public class IssuerOnboardingService {
             IssuerEntity issuer, IssuerViews.SoftwareRequest request, Actor actor, RequestOrigin origin) {
         requireOwnSetup(issuer);
         lock(issuer);
+        // The DIAN's ranges belong to the software: those asked for the previous one no longer apply.
+        DianRangeLookupEntity.deleteByIssuer(issuer.id);
         SoftwareCredentialEntity.deactivateAll(issuer.id);
         SoftwareCredentialEntity credential = new SoftwareCredentialEntity();
         credential.id = Ids.newId();
@@ -428,6 +430,8 @@ public class IssuerOnboardingService {
         if (!canSign(issuer)) {
             throw new DomainException("issuer_not_ready", "The issuer needs its DIAN software and certificate first");
         }
+        // Serializes the requests of the issuer, including the first one, before its lookup row exists.
+        lock(issuer);
         DianRangeLookupEntity lookup = DianRangeLookupEntity.lockByIssuer(issuer.id);
         if (lookup != null
                 && lookup.status == DianRangeLookupEntity.LookupStatus.PENDING

@@ -278,6 +278,14 @@ class IssuerResourceTest {
         // Once answered, asking again queues a new lookup.
         askDianRanges(user, issuerId).statusCode(200).body("status", equalTo("PENDING"));
         assertThat(lookupJobs(issuerId)).isEqualTo(2);
+
+        // Another DIAN software has other ranges: the lookup of the previous one is dropped.
+        user.request()
+                .body(Map.of("softwareId", SOFTWARE_ID, "pin", PIN))
+                .put("/console/issuers/" + issuerId + "/software")
+                .then()
+                .statusCode(200);
+        dianRanges(user, issuerId).statusCode(200).body("status", equalTo(null));
     }
 
     @Test

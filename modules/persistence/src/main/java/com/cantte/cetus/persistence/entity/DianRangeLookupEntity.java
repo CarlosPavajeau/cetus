@@ -66,6 +66,11 @@ public class DianRangeLookupEntity extends PanacheEntityBase {
         return find("issuerId", issuerId).firstResult();
     }
 
+    /** Forgets the issuer's lookup, e.g. when its DIAN software changes and the ranges with it. */
+    public static void deleteByIssuer(UUID issuerId) {
+        delete("issuerId", issuerId);
+    }
+
     /** Same, locked until the transaction ends, to answer or replace the request. */
     public static DianRangeLookupEntity lockByIssuer(UUID issuerId) {
         return find("issuerId", issuerId)

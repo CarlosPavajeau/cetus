@@ -50,6 +50,15 @@ class RangeResyncTest {
     }
 
     @Test
+    void aRangeAskedTodayIsNotAskedAgainByASecondRun() {
+        UUID rangeId = liveRange("VERIFIED");
+
+        assertThat(resync.run(today)).contains(rangeId);
+        assertThat(resync.run(today)).doesNotContain(rangeId);
+        assertThat(jobs(rangeId)).isEqualTo(1);
+    }
+
+    @Test
     void aRangeStillWaitingOrNeverAskedIsLeftAlone() {
         UUID pending = liveRange("PENDING");
         UUID neverAsked = liveRange(null);

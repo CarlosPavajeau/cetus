@@ -18,8 +18,8 @@ import org.jboss.logging.Logger;
  * Once a day, asks the DIAN again about every production invoice range in force that it already answered, so a
  * resolution changed or annulled there shows in the console and reaches the FISCAL contact
  * (VerifyNumberingRangeHandler). The range keeps its status while it waits; a range still waiting, or never asked,
- * is left alone. Safe on many replicas: a run holds a Postgres advisory lock, and a replica that does not get it
- * skips the run.
+ * is left alone, and so is one already asked today. Safe on many replicas: a run holds a Postgres advisory lock, a
+ * replica that does not get it skips the run, and one that runs after it finds every range asked today.
  */
 @ApplicationScoped
 public class RangeResync {
@@ -55,10 +55,12 @@ public class RangeResync {
                         UPDATE billing.numbering_ranges r SET verification_requested_at = now()
                         FROM billing.issuers i
                         WHERE i.id = r.issuer_id AND i.environment = 'LIVE' AND r.document_type = 'INVOICE'
-                          AND r.verification_status IN ('VERIFIED', 'MISMATCH', 'ERROR') AND %s
+                          AND r.verification_status IN ('VERIFIED', 'MISMATCH', 'ERROR')
+                          AND (r.verification_requested_at IS NULL OR r.verification_requested_at < :since) AND %s
                         RETURNING r.id
                         """.formatted(NumberingRangeEntity.sqlUsable("r", ":today")))
                 .setParameter("today", today)
+                .setParameter("since", today.atStartOfDay(Dates.BOGOTA).toOffsetDateTime())
                 .getResultList();
         ranges.forEach(range -> jobs.enqueue(JobTypes.VERIFY_NUMBERING_RANGE, range));
         if (!ranges.isEmpty()) {
