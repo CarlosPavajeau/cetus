@@ -117,7 +117,7 @@ final class SchemaDescriptions {
             Map.entry(
                     "FixIn",
                     new EnumDescription(
-                            "Dónde está el dato que hay que corregir. Nulo si no hay nada que corregir en Cetus.",
+                            "Dónde está el dato que hay que corregir. Nulo si está solo en la petición o no hay nada que corregir.",
                             ordered(
                                     "ISSUER", "En los datos del emisor.",
                                     "NUMBERING", "En el rango de numeración del emisor.",

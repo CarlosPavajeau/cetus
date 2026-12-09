@@ -164,7 +164,9 @@ public record InvoiceResponse(
 
             @Schema(
                     nullable = true,
-                    description = "Dónde está el dato que hay que corregir. Nulo si no hay nada que corregir en Cetus.")
+                    description =
+                            "Dónde está el dato que hay que corregir. Nulo si está solo en la petición o no hay nada "
+                                    + "que corregir.")
             FixHint.FixIn fixIn,
 
             @Schema(

@@ -8,7 +8,7 @@ import java.util.Objects;
  * @param cause what the rule checks, as the likely cause of the rejection or notification
  * @param action what to do about it
  * @param field the request field involved, such as {@code customer.email}; null when the data is not in the request
- * @param fixIn where the data to correct lives; null when there is nothing to correct in Cetus
+ * @param fixIn where the data to correct lives; null when the data is only in the request or there is nothing to correct
  * @param docsUrl the rule's entry in the documentation's error catalog
  */
 public record FixHint(String cause, String action, String field, FixIn fixIn, String docsUrl) {

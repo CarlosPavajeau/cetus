@@ -3727,7 +3727,7 @@ export interface components {
              * @example customer.taxLevelCodes
              */
             field: string | null;
-            /** @description Dónde está el dato que hay que corregir. Nulo si no hay nada que corregir en Cetus. */
+            /** @description Dónde está el dato que hay que corregir. Nulo si está solo en la petición o no hay nada que corregir. */
             fixIn: ((string | components["schemas"]["FixIn"] | null) | null) | components["schemas"]["FixIn"] | null;
             /**
              * @description La regla en el catálogo de errores de la documentación.
@@ -3736,7 +3736,7 @@ export interface components {
             docsUrl: string;
         };
         /**
-         * @description Dónde está el dato que hay que corregir. Nulo si no hay nada que corregir en Cetus.
+         * @description Dónde está el dato que hay que corregir. Nulo si está solo en la petición o no hay nada que corregir.
          *
          *     - `ISSUER`: En los datos del emisor.
          *     - `NUMBERING`: En el rango de numeración del emisor.

@@ -7,9 +7,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Fix hints for the DIAN rules that show up most often, from the production ranking, the habilitación and the
- * annex 1.9. Any other rule has none: the DIAN's message is all there is. Each rule has an entry with the same
- * texts in the documentation's error catalog (apps/docs errores.mdx).
+ * Fix hints for the DIAN rules that show up most often, from the production ranking, the habilitación (including
+ * the error cases sent on 2026-12-09) and the annex 1.9. Any other rule has none: the DIAN's message is all there
+ * is. Each rule has an entry with the same texts in the documentation's error catalog (apps/docs errores.mdx).
  */
 public final class DianFixHints {
 
@@ -85,7 +85,78 @@ public final class DianFixHints {
                     "Suele deberse a una clave técnica mal registrada en el rango de numeración. Compárala con la que"
                             + " muestra el portal de la DIAN para la resolución.",
                     null,
-                    FixIn.NUMBERING));
+                    FixIn.NUMBERING),
+            hint(
+                    "FAV05",
+                    "La unidad de medida de una línea no está en la lista de la DIAN.",
+                    "Usa un código de unidad de la DIAN, como `94` (unidad), o no envíes `unitCode`: Cetus usa `94`.",
+                    "lines[].unitCode",
+                    null),
+            hint(
+                    "FBB05",
+                    "La unidad de medida de una línea no está en la lista de la DIAN.",
+                    "Usa un código de unidad de la DIAN, como `94` (unidad), o no envíes `unitCode`: Cetus usa `94`.",
+                    "lines[].unitCode",
+                    null),
+            hint(
+                    "FAN03",
+                    "El medio de pago no está en la lista de la DIAN.",
+                    "Usa un código de medio de pago de la DIAN, como `10` (efectivo), `42` (consignación) o `47`"
+                            + " (transferencia).",
+                    "payment.meansCode",
+                    null),
+            hint(
+                    "FAX14",
+                    "La tarifa de un impuesto no es una de las que admite la DIAN.",
+                    "Revisa el porcentaje de los impuestos de las líneas contra las tarifas vigentes, como el IVA del 19"
+                            + " % o del 5 % y el INC del 8 %. La DIAN acepta el documento, pero conviene corregirlo.",
+                    "lines[].taxes[].percent",
+                    null),
+            hint(
+                    "FAS14",
+                    "La tarifa de un impuesto no es una de las que admite la DIAN.",
+                    "Revisa el porcentaje de los impuestos de las líneas contra las tarifas vigentes, como el IVA del 19"
+                            + " % o del 5 % y el INC del 8 %. La DIAN acepta el documento, pero conviene corregirlo.",
+                    "lines[].taxes[].percent",
+                    null),
+            hint(
+                    "CDG01",
+                    "El departamento de la dirección no corresponde al municipio.",
+                    "El código del departamento son los dos primeros dígitos del código DIVIPOLA del municipio, por"
+                            + " ejemplo `11` para `11001` (Bogotá). Revisa la dirección del cliente.",
+                    "customer.address.departmentCode",
+                    FixIn.CUSTOMER),
+            hint(
+                    "FAK09",
+                    "El municipio del cliente no está en la lista DIVIPOLA.",
+                    "Usa el código DIVIPOLA de cinco dígitos del municipio, por ejemplo `11001` para Bogotá.",
+                    "customer.address.municipalityCode",
+                    FixIn.CUSTOMER),
+            hint(
+                    "FAK29",
+                    "El municipio del cliente no está en la lista DIVIPOLA.",
+                    "Usa el código DIVIPOLA de cinco dígitos del municipio, por ejemplo `11001` para Bogotá.",
+                    "customer.address.municipalityCode",
+                    FixIn.CUSTOMER),
+            hint(
+                    "FAD15a",
+                    "La DIAN no aceptó la moneda del documento.",
+                    "Por ahora Cetus solo emite en pesos colombianos: envía `currency` como `COP` o no la envíes.",
+                    "currency",
+                    null),
+            hint(
+                    "FAW01",
+                    "Una línea tiene valor cero.",
+                    "La DIAN solo acepta líneas en cero como muestras o regalos con su precio de referencia, que Cetus"
+                            + " todavía no envía. Informa un precio mayor que cero.",
+                    "lines[].unitPrice",
+                    null),
+            hint(
+                    "FAX05",
+                    "Un impuesto no tiene base gravable.",
+                    "Suele acompañar a una línea en cero. Informa un precio mayor que cero en la línea.",
+                    "lines[].unitPrice",
+                    null));
 
     private DianFixHints() {}
 

@@ -24,6 +24,16 @@ class DianFixHintsTest {
     }
 
     @Test
+    void coversTheRulesSeenInHabilitacion() {
+        assertThat(DianFixHints.rules())
+                .contains(
+                        "FAV05", "FBB05", "FAN03", "FAX14", "FAS14", "CDG01", "FAK09", "FAK29", "FAD15a", "FAW01",
+                        "FAX05");
+        assertThat(DianFixHints.of("FAV05").orElseThrow().field()).isEqualTo("lines[].unitCode");
+        assertThat(DianFixHints.of("FAK09").orElseThrow().fixIn()).isEqualTo(FixIn.CUSTOMER);
+    }
+
+    @Test
     void namesTheRequestFieldAndWhereToFixIt() {
         FixHint hint = DianFixHints.of("CAK55").orElseThrow();
 

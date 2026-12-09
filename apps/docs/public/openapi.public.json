@@ -3611,7 +3611,7 @@
             ]
           },
           "fixIn": {
-            "description": "Dónde está el dato que hay que corregir. Nulo si no hay nada que corregir en Cetus.",
+            "description": "Dónde está el dato que hay que corregir. Nulo si está solo en la petición o no hay nada que corregir.",
             "type": [
               "string",
               "null"
@@ -3648,7 +3648,7 @@
           "NUMBERING",
           "CUSTOMER"
         ],
-        "description": "Dónde está el dato que hay que corregir. Nulo si no hay nada que corregir en Cetus.\n\n- `ISSUER`: En los datos del emisor.\n- `NUMBERING`: En el rango de numeración del emisor.\n- `CUSTOMER`: En los datos del cliente: `customer` en la petición."
+        "description": "Dónde está el dato que hay que corregir. Nulo si está solo en la petición o no hay nada que corregir.\n\n- `ISSUER`: En los datos del emisor.\n- `NUMBERING`: En el rango de numeración del emisor.\n- `CUSTOMER`: En los datos del cliente: `customer` en la petición."
       },
       "IdentificationType": {
         "type": "string",
