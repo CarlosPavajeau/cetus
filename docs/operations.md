@@ -66,6 +66,10 @@ espera. Si la DIAN no responde, el rango conserva el último resultado. Una dife
 avisa al contacto fiscal (`RANGE_MISMATCH`), una vez por rango y conjunto de diferencias. La primera verificación
 no envía correo: el resultado se ve en la consola.
 
+En el asistente, **Consultar a la DIAN** (`POST /console/issuers/{id}/dian-ranges`) encola `LOOKUP_DIAN_RANGES`:
+el worker guarda en `dian_range_lookups` los rangos que la DIAN tiene para el software del emisor, sin sus claves
+técnicas, y la consola llena el formulario con el que se elija. Una consulta nueva reemplaza la anterior.
+
 En habilitación no aplica: el rango de prueba (`SETP`) es compartido, la DIAN no lo registra por NIT y siempre
 responde `301`.
 

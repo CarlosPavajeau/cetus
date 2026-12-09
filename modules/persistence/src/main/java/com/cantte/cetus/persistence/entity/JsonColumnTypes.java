@@ -22,7 +22,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
             DocumentBatchItemEntity.Payload.class,
             InvoicingObligation.Answers.class,
             LeadEntity.PartnerDetails.class,
-            LeadEntity.IntegrationDetails.class
+            LeadEntity.IntegrationDetails.class,
+            DianRangeLookupEntity.Range.class
         })
 final class JsonColumnTypes {
 

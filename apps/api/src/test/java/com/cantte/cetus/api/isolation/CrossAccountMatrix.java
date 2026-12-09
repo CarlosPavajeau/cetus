@@ -196,6 +196,14 @@ final class CrossAccountMatrix {
                     NOT_FOUND);
         }
         console.add(
+                "GET /console/issuers/{id}/dian-ranges",
+                (self, target) -> Call.to("/console/issuers/" + target.issuerId() + "/dian-ranges"),
+                NOT_FOUND);
+        console.add(
+                "POST /console/issuers/{id}/dian-ranges",
+                (self, target) -> Call.to("/console/issuers/" + target.issuerId() + "/dian-ranges"),
+                NOT_FOUND);
+        console.add(
                 "POST /console/issuers/{id}/promote",
                 (self, target) -> Call.to("/console/issuers/" + target.issuerId() + "/promote"),
                 NOT_FOUND);

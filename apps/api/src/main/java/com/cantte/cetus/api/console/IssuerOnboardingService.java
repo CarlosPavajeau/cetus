@@ -22,6 +22,7 @@ import com.cantte.cetus.persistence.audit.AuditAction;
 import com.cantte.cetus.persistence.audit.AuditLog;
 import com.cantte.cetus.persistence.audit.RequestOrigin;
 import com.cantte.cetus.persistence.entity.CreditGrantEntity;
+import com.cantte.cetus.persistence.entity.DianRangeLookupEntity;
 import com.cantte.cetus.persistence.entity.IssuerEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity.VerificationStatus;
@@ -409,6 +410,45 @@ public class IssuerOnboardingService {
             requestVerification(range);
         }
         return range;
+    }
+
+    /**
+     * Asks the worker which invoice ranges the DIAN authorized for a production issuer's software, so the setup
+     * offers them instead of having them typed. A request still waiting is asked again only once it is
+     * {@link #VERIFICATION_STALE} old, in case its job was lost.
+     */
+    @Transactional
+    public DianRangeLookupEntity lookupDianRanges(IssuerEntity issuer) {
+        requireOwnSetup(issuer);
+        if (issuer.environment != Environment.LIVE) {
+            throw new DomainException(
+                    "dian_ranges_not_available",
+                    "Habilitación uses the DIAN's shared test range, which is not registered per NIT");
+        }
+        if (!canSign(issuer)) {
+            throw new DomainException("issuer_not_ready", "The issuer needs its DIAN software and certificate first");
+        }
+        DianRangeLookupEntity lookup = DianRangeLookupEntity.lockByIssuer(issuer.id);
+        if (lookup != null
+                && lookup.status == DianRangeLookupEntity.LookupStatus.PENDING
+                && lookup.requestedAt.plus(VERIFICATION_STALE).isAfter(OffsetDateTime.now())) {
+            return lookup;
+        }
+        boolean first = lookup == null;
+        if (first) {
+            lookup = new DianRangeLookupEntity();
+            lookup.issuerId = issuer.id;
+        }
+        lookup.status = DianRangeLookupEntity.LookupStatus.PENDING;
+        lookup.requestedAt = OffsetDateTime.now();
+        lookup.answeredAt = null;
+        lookup.error = null;
+        lookup.ranges = List.of();
+        if (first) {
+            lookup.persist();
+        }
+        jobs.enqueue(JobTypes.LOOKUP_DIAN_RANGES, issuer.id);
+        return lookup;
     }
 
     private static NumberingRangeEntity verifiableRange(IssuerEntity issuer, UUID rangeId) {

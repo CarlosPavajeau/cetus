@@ -18,12 +18,14 @@ import static org.hamcrest.Matchers.notNullValue;
 import com.cantte.cetus.api.support.ConsoleFixtures.Onboarding;
 import com.cantte.cetus.api.support.ConsoleUser;
 import com.cantte.cetus.jobs.JobTypes;
+import com.cantte.cetus.persistence.entity.DianRangeLookupEntity;
 import com.cantte.cetus.persistence.entity.JobEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.ValidatableResponse;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -223,6 +225,72 @@ class IssuerResourceTest {
     }
 
     @Test
+    void theDiansRangesAreAskedOnceAtATimeAndShownWithoutTechnicalKeys() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        bootstrap(user, "Rangos DIAN SAS");
+        String issuerId = createIssuer(user, "900123456", "LIVE");
+        dianRanges(user, issuerId).statusCode(200).body("status", equalTo(null)).body("ranges", equalTo(List.of()));
+        // Without software and certificate the worker cannot ask the DIAN yet.
+        askDianRanges(user, issuerId).statusCode(422).body("code", equalTo("issuer_not_ready"));
+
+        completeSetup(user, issuerId);
+        askDianRanges(user, issuerId)
+                .statusCode(200)
+                .body("status", equalTo("PENDING"))
+                .body("requestedAt", notNullValue());
+        assertThat(lookupJobs(issuerId)).isEqualTo(1);
+        // Asking again while it waits does not queue a second job.
+        askDianRanges(user, issuerId).statusCode(200).body("status", equalTo("PENDING"));
+        assertThat(lookupJobs(issuerId)).isEqualTo(1);
+
+        // The worker answers: the issuer's own SETP range and another one.
+        QuarkusTransaction.requiringNew().run(() -> {
+            DianRangeLookupEntity lookup = DianRangeLookupEntity.findByIssuer(UUID.fromString(issuerId));
+            lookup.status = DianRangeLookupEntity.LookupStatus.ANSWERED;
+            lookup.answeredAt = OffsetDateTime.now();
+            lookup.ranges = List.of(
+                    new DianRangeLookupEntity.Range(
+                            "18760000001",
+                            LocalDate.of(2026, 1, 1),
+                            "SETP",
+                            990000000L,
+                            995000000L,
+                            LocalDate.of(2026, 1, 1),
+                            LocalDate.of(2027, 1, 1)),
+                    new DianRangeLookupEntity.Range(
+                            "18764000002",
+                            LocalDate.of(2026, 6, 1),
+                            "FE",
+                            1L,
+                            5000L,
+                            LocalDate.of(2026, 6, 1),
+                            LocalDate.of(2028, 6, 1)));
+        });
+        JsonPath answer = dianRanges(user, issuerId).statusCode(200).extract().jsonPath();
+        assertThat(answer.getString("status")).isEqualTo("ANSWERED");
+        assertThat(answer.getList("ranges.prefix")).containsExactly("SETP", "FE");
+        assertThat(answer.getList("ranges.registered")).containsExactly(true, false);
+        assertThat(answer.getString("ranges[1].resolutionNumber")).isEqualTo("18764000002");
+        assertThat(answer.getString("ranges[1].validTo")).isEqualTo("2028-06-01");
+        assertThat(answer.getLong("ranges[1].to")).isEqualTo(5000L);
+        assertThat(answer.prettify()).doesNotContainIgnoringCase("technicalKey");
+
+        // Once answered, asking again queues a new lookup.
+        askDianRanges(user, issuerId).statusCode(200).body("status", equalTo("PENDING"));
+        assertThat(lookupJobs(issuerId)).isEqualTo(2);
+    }
+
+    @Test
+    void habilitacionIssuersHaveNoDianRangesToAsk() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        bootstrap(user, "Pruebas DIAN SAS");
+        Onboarding onboarding = onboard(user);
+
+        askDianRanges(user, onboarding.issuerId()).statusCode(422).body("code", equalTo("dian_ranges_not_available"));
+        assertThat(lookupJobs(onboarding.issuerId())).isZero();
+    }
+
+    @Test
     void aProductionRangeWithoutTechnicalKeyWaitsForTheDians() {
         ConsoleUser user = ConsoleUser.newOrganization();
         bootstrap(user, "Sin clave SAS");
@@ -384,6 +452,24 @@ class IssuerResourceTest {
         return QuarkusTransaction.requiringNew()
                 .call(() -> NumberingRangeEntity.<NumberingRangeEntity>findById(UUID.fromString(rangeId))
                         .technicalKeySealed);
+    }
+
+    private static ValidatableResponse dianRanges(ConsoleUser user, String issuerId) {
+        return user.request()
+                .get("/console/issuers/%s/dian-ranges".formatted(issuerId))
+                .then();
+    }
+
+    private static ValidatableResponse askDianRanges(ConsoleUser user, String issuerId) {
+        return user.request()
+                .post("/console/issuers/%s/dian-ranges".formatted(issuerId))
+                .then();
+    }
+
+    private static long lookupJobs(String issuerId) {
+        return QuarkusTransaction.requiringNew()
+                .call(() -> JobEntity.count(
+                        "jobType = ?1 and referenceId = ?2", JobTypes.LOOKUP_DIAN_RANGES, UUID.fromString(issuerId)));
     }
 
     private static long verificationJobs(String rangeId) {

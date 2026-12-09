@@ -1242,6 +1242,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/console/issuers/{id}/dian-ranges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dian Ranges */
+        get: operations["IssuerResource_dianRanges"];
+        put?: never;
+        /** Lookup Dian Ranges */
+        post: operations["IssuerResource_lookupDianRanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/console/issuers/{id}/numbering-ranges": {
         parameters: {
             query?: never;
@@ -3456,6 +3474,31 @@ export interface components {
             /** @description Cuándo la DIAN lo validó. */
             validatedAt: ((string | components["schemas"]["OffsetDateTime"] | null) | null) | components["schemas"]["OffsetDateTime"] | null;
         };
+        DianRangeLookupView: {
+            /** @description Null when they were never asked */
+            status: ((string | components["schemas"]["LookupStatus"] | null) | null) | components["schemas"]["LookupStatus"] | null;
+            requestedAt: ((string | components["schemas"]["OffsetDateTime"] | null) | null) | components["schemas"]["OffsetDateTime"] | null;
+            answeredAt: ((string | components["schemas"]["OffsetDateTime"] | null) | null) | components["schemas"]["OffsetDateTime"] | null;
+            /** @description Why the DIAN could not be asked */
+            error: string | null;
+            ranges: components["schemas"]["DianRangeView"][];
+        };
+        DianRangeView: {
+            resolutionNumber: string | null;
+            /** @example 2022-03-10 */
+            resolutionDate: ((string | components["schemas"]["LocalDate"] | null) | null) | components["schemas"]["LocalDate"] | null;
+            prefix: string;
+            /** Format: int64 */
+            from: number | null;
+            /** Format: int64 */
+            to: number | null;
+            /** @example 2022-03-10 */
+            validFrom: ((string | components["schemas"]["LocalDate"] | null) | null) | components["schemas"]["LocalDate"] | null;
+            /** @example 2022-03-10 */
+            validTo: ((string | components["schemas"]["LocalDate"] | null) | null) | components["schemas"]["LocalDate"] | null;
+            /** @description Whether the issuer already has an invoice range with this prefix and numbers */
+            registered: boolean;
+        };
         /** @description Una regla de la DIAN que el documento no cumplió. */
         DianRule: {
             /**
@@ -4132,6 +4175,8 @@ export interface components {
         };
         /** Format: date */
         LocalDate: string;
+        /** @enum {string} */
+        LookupStatus: "PENDING" | "ANSWERED" | "ERROR";
         /** @description An environment's documents issued in a period, by issue date in Colombia */
         MetricsView: {
             environment: components["schemas"]["Environment"];
@@ -9819,6 +9864,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssuerView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    IssuerResource_dianRanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DianRangeLookupView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    IssuerResource_lookupDianRanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DianRangeLookupView"];
                 };
             };
             /** @description Bad Request */

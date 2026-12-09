@@ -7,6 +7,7 @@ import com.cantte.cetus.domain.model.Address;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.PersonType;
+import com.cantte.cetus.persistence.entity.DianRangeLookupEntity;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.IssuerEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity;
@@ -25,6 +26,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
@@ -300,6 +302,64 @@ public final class IssuerViews {
                 return EXHAUSTED;
             }
             return range.expired(today) ? EXPIRED : ACTIVE;
+        }
+    }
+
+    /** The invoice ranges the DIAN authorized for the issuer's software, to fill the range at setup. */
+    public record DianRangeLookupView(
+            @Schema(nullable = true, description = "Null when they were never asked")
+            DianRangeLookupEntity.LookupStatus status,
+
+            @Schema(nullable = true) OffsetDateTime requestedAt,
+            @Schema(nullable = true) OffsetDateTime answeredAt,
+
+            @Schema(nullable = true, description = "Why the DIAN could not be asked")
+            String error,
+
+            List<DianRangeView> ranges) {
+        public static DianRangeLookupView from(IssuerEntity issuer, DianRangeLookupEntity lookup) {
+            if (lookup == null) {
+                return new DianRangeLookupView(null, null, null, null, List.of());
+            }
+            List<NumberingRangeEntity> registered = NumberingRangeEntity.listByIssuer(issuer.id);
+            return new DianRangeLookupView(
+                    lookup.status,
+                    lookup.requestedAt,
+                    lookup.answeredAt,
+                    lookup.error,
+                    lookup.ranges.stream()
+                            .map(range -> DianRangeView.from(range, registered))
+                            .toList());
+        }
+    }
+
+    /** A range as the DIAN has it, without its technical key: saving the range brings it. */
+    public record DianRangeView(
+            @Schema(nullable = true) String resolutionNumber,
+            @Schema(nullable = true) LocalDate resolutionDate,
+            String prefix,
+            @Schema(nullable = true) Long from,
+            @Schema(nullable = true) Long to,
+            @Schema(nullable = true) LocalDate validFrom,
+            @Schema(nullable = true) LocalDate validTo,
+
+            @Schema(description = "Whether the issuer already has an invoice range with this prefix and numbers")
+            boolean registered) {
+        static DianRangeView from(DianRangeLookupEntity.Range range, List<NumberingRangeEntity> registered) {
+            boolean known = registered.stream()
+                    .anyMatch(r -> r.documentType == DocumentType.INVOICE
+                            && Objects.equals(r.prefix, range.prefix())
+                            && Objects.equals(r.rangeFrom, range.from())
+                            && Objects.equals(r.rangeTo, range.to()));
+            return new DianRangeView(
+                    range.resolutionNumber(),
+                    range.resolutionDate(),
+                    range.prefix(),
+                    range.from(),
+                    range.to(),
+                    range.validFrom(),
+                    range.validTo(),
+                    known);
         }
     }
 

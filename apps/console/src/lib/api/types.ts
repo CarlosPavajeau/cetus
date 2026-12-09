@@ -27,6 +27,8 @@ export type IssuerDetail = Schemas["IssuerDetailView"];
 export type IssuerGap = Schemas["IssuerGap"];
 
 export type NumberingRange = Schemas["NumberingRangeView"];
+export type DianRangeLookup = Schemas["DianRangeLookupView"];
+export type DianRange = Schemas["DianRangeView"];
 
 export type TestSetProgress = Schemas["TestSetProgressView"];
 
