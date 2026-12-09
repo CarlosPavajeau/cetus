@@ -84,6 +84,20 @@ class InvoiceCalculatorTest {
                 .hasSize(3);
     }
 
+    @Test
+    void linesCopiedFromAnAcceptedDocumentSkipTheDianLists() {
+        // An invoice the DIAN accepted with a notification (FAX14) can still be cancelled with its own lines.
+        LineInput accepted = line("94", "1000", tax(TaxType.IVA, "7"));
+
+        assertThat(calculator.recalculate(List.of(accepted)).taxAmount(TaxType.IVA))
+                .isEqualByComparingTo("70.00");
+        assertThatThrownBy(() -> calculator.recalculate(List.of(line("94", "0", tax(TaxType.IVA, "19")))))
+                .as("the other checks still apply")
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).code())
+                .isEqualTo("line_price_invalid");
+    }
+
     /** The code the calculator refuses the line with; null when it takes it. */
     private String code(LineInput line) {
         try {

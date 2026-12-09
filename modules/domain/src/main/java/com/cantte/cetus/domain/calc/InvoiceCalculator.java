@@ -26,6 +26,18 @@ public final class InvoiceCalculator {
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999999999999.99");
 
     public CalculationResult calculate(List<LineInput> inputs) {
+        return calculate(inputs, true);
+    }
+
+    /**
+     * Lines copied from a document the DIAN already accepted, such as a cancellation's: the DIAN's unit and rate
+     * lists are not checked, since a rate it only notified about (FAX14) must not block the reversal.
+     */
+    public CalculationResult recalculate(List<LineInput> inputs) {
+        return calculate(inputs, false);
+    }
+
+    private CalculationResult calculate(List<LineInput> inputs, boolean dianLists) {
         if (inputs == null || inputs.isEmpty()) {
             throw new DomainException("lines_required", "The document must have at least one line");
         }
@@ -38,7 +50,7 @@ public final class InvoiceCalculator {
         for (int i = 0; i < inputs.size(); i++) {
             LineInput input = inputs.get(i);
             int lineNumber = i + 1;
-            validate(input, lineNumber);
+            validate(input, lineNumber, dianLists);
 
             BigDecimal lineExtension = Amounts.round(input.quantity().multiply(input.unitPrice()));
             List<TaxAmount> lineTaxes = new ArrayList<>();
@@ -96,7 +108,7 @@ public final class InvoiceCalculator {
         return new CalculationResult(List.copyOf(lines), taxTotals, totals);
     }
 
-    private static void validate(LineInput input, int lineNumber) {
+    private static void validate(LineInput input, int lineNumber, boolean dianLists) {
         if (input.description() == null || input.description().isBlank()) {
             throw new DomainException("line_description_required", "Line " + lineNumber + " needs a description");
         }
@@ -109,7 +121,7 @@ public final class InvoiceCalculator {
             throw new DomainException(
                     "line_price_invalid", "Line " + lineNumber + " unit price must be greater than zero");
         }
-        if (!DianCodeLists.isUnit(input.unitCode())) {
+        if (dianLists && !DianCodeLists.isUnit(input.unitCode())) {
             throw new DomainException(
                     "line_unit_invalid",
                     "Line " + lineNumber + " unit " + input.unitCode() + " is not in the DIAN's list (table 13.3.6)");
@@ -119,7 +131,7 @@ public final class InvoiceCalculator {
                     || tax.percent() == null
                     || tax.percent().signum() < 0
                     || tax.percent().compareTo(HUNDRED) > 0
-                    || !DianCodeLists.isRate(tax.type(), tax.percent())) {
+                    || (dianLists && !DianCodeLists.isRate(tax.type(), tax.percent()))) {
                 throw new DomainException(
                         "line_tax_invalid",
                         "Line " + lineNumber + " has an invalid tax: IVA takes 0, 5, 16 or 19 %; INC 2, 4, 8 or 16 %");
