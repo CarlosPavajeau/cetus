@@ -48,9 +48,11 @@ public class PlanCatalog {
     @Transactional(Transactional.TxType.MANDATORY)
     public List<PlanOfferView> offers(UUID accountId) {
         OffsetDateTime now = OffsetDateTime.now();
+        Map<UUID, PlanVersionEntity> own = PlanVersionEntity.currentByPlan(accountId, now);
+        Map<UUID, PlanVersionEntity> published = PlanVersionEntity.currentByPlan(null, now);
         return PlanEntity.<PlanEntity>list("active = true").stream()
-                .flatMap(plan -> PlanVersionEntity.findCurrent(plan.id, accountId, now)
-                        .or(() -> plan.listed ? PlanVersionEntity.findCurrent(plan.id, null, now) : Optional.empty())
+                .flatMap(plan -> Optional.ofNullable(own.get(plan.id))
+                        .or(() -> plan.listed ? Optional.ofNullable(published.get(plan.id)) : Optional.empty())
                         .map(version -> PlanOfferView.from(plan, PlanVersionView.from(version)))
                         .stream())
                 .sorted(CATALOG_ORDER)
@@ -60,9 +62,9 @@ public class PlanCatalog {
     /** What anyone can see before signing in: the listed plans with their public version now. */
     @Transactional(Transactional.TxType.MANDATORY)
     public List<PlanOfferView> publicOffers() {
-        OffsetDateTime now = OffsetDateTime.now();
+        Map<UUID, PlanVersionEntity> published = PlanVersionEntity.currentByPlan(null, OffsetDateTime.now());
         return PlanEntity.<PlanEntity>list("active = true and listed = true").stream()
-                .flatMap(plan -> PlanVersionEntity.findCurrent(plan.id, null, now)
+                .flatMap(plan -> Optional.ofNullable(published.get(plan.id))
                         .map(version -> PlanOfferView.from(plan, PlanVersionView.from(version)))
                         .stream())
                 .sorted(CATALOG_ORDER)
@@ -72,11 +74,11 @@ public class PlanCatalog {
     /** Every plan, sold or retired, with its public version now. */
     @Transactional(Transactional.TxType.MANDATORY)
     public List<PlanOfferView> all() {
-        OffsetDateTime now = OffsetDateTime.now();
+        Map<UUID, PlanVersionEntity> published = PlanVersionEntity.currentByPlan(null, OffsetDateTime.now());
         return PlanEntity.<PlanEntity>listAll().stream()
                 .map(plan -> PlanOfferView.from(
                         plan,
-                        PlanVersionEntity.findCurrent(plan.id, null, now)
+                        Optional.ofNullable(published.get(plan.id))
                                 .map(PlanVersionView::from)
                                 .orElse(null)))
                 .sorted(CATALOG_ORDER)

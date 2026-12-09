@@ -8,8 +8,11 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * The terms of a plan for a while; see V32. The database refuses any change but closing it with {@link #validTo}.
@@ -69,6 +72,19 @@ public class PlanVersionEntity extends PanacheEntityBase {
                         .firstResultOptional()
                 : find("planId = ?1 and accountId = ?3 and " + during, planId, at, accountId)
                         .firstResultOptional();
+    }
+
+    /**
+     * {@link #findCurrent} for every plan in one query, keyed by plan: the public versions, or the account's own when
+     * given, that apply at the instant.
+     */
+    public static Map<UUID, PlanVersionEntity> currentByPlan(UUID accountId, OffsetDateTime at) {
+        String during = "validFrom <= ?1 and (validTo is null or validTo > ?1)";
+        List<PlanVersionEntity> versions = accountId == null
+                ? list("accountId is null and " + during, at)
+                : list("accountId = ?2 and " + during, at, accountId);
+        return versions.stream()
+                .collect(Collectors.toMap(version -> version.planId, Function.identity(), (first, second) -> first));
     }
 
     /** The version without an end for the plan and owner, the one a new version closes. */
