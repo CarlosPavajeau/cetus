@@ -213,7 +213,7 @@ function IssuerRow({ issuer }: { issuer: Issuer }) {
             Continuar configuración
           </Link>
         ) : (
-          <IssuerStatusBadge status={issuer.status} />
+          <IssuerStatusBadge issuer={issuer} />
         )}
       </TableCell>
       <TableCell className="pr-5">

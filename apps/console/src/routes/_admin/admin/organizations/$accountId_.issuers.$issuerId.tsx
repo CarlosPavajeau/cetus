@@ -64,7 +64,7 @@ function AdminIssuer() {
         status={
           <>
             <EnvironmentBadge environment={issuer.environment} />
-            <IssuerStatusBadge status={issuer.status} />
+            <IssuerStatusBadge issuer={issuer} />
           </>
         }
         lead={`NIT ${issuer.nit}-${issuer.checkDigit} · ${issuer.email}`}

@@ -121,7 +121,10 @@ public final class IssuerViews {
             IssuerEntity.Status status,
 
             @Schema(description = "Whether its status lets it issue in its environment")
-            boolean canIssue) {
+            boolean canIssue,
+
+            @Schema(description = "Whether the DIAN accepted the test set of this test issuer: habilitación is done")
+            boolean habilitationComplete) {
         public static IssuerView from(IssuerEntity issuer) {
             return new IssuerView(
                     issuer.id,
@@ -131,7 +134,8 @@ public final class IssuerViews {
                     issuer.legalName,
                     issuer.tradeName,
                     issuer.status,
-                    DocumentDrafts.canIssue(issuer, issuer.environment));
+                    DocumentDrafts.canIssue(issuer, issuer.environment),
+                    TestSetProgressView.accepted(issuer));
         }
     }
 
@@ -151,6 +155,9 @@ public final class IssuerViews {
             @Schema(description = "Whether its status lets it issue in its environment")
             boolean canIssue,
 
+            @Schema(description = "Whether the DIAN accepted the test set of this test issuer: habilitación is done")
+            boolean habilitationComplete,
+
             IssuerReadiness readiness,
             PersonType personType,
             List<String> taxLevelCodes,
@@ -168,6 +175,7 @@ public final class IssuerViews {
                     : List.of(issuer.taxLevelCodes.split(";"));
             SoftwareCredentialEntity software =
                     SoftwareCredentialEntity.findActive(issuer.id).orElse(null);
+            TestSetProgressView testSet = TestSetProgressView.of(issuer, software);
             return new IssuerDetailView(
                     issuer.id,
                     issuer.environment,
@@ -177,6 +185,7 @@ public final class IssuerViews {
                     issuer.tradeName,
                     issuer.status,
                     DocumentDrafts.canIssue(issuer, issuer.environment),
+                    testSet != null && testSet.acceptedAt() != null,
                     IssuerReadiness.of(issuer),
                     issuer.personType,
                     taxLevelCodes,
@@ -191,7 +200,7 @@ public final class IssuerViews {
                     NumberingRangeEntity.listByIssuer(issuer.id).stream()
                             .map(NumberingRangeView::from)
                             .toList(),
-                    TestSetProgressView.of(issuer, software));
+                    testSet);
         }
     }
 
@@ -210,10 +219,7 @@ public final class IssuerViews {
             List<TestSetCountView> documents) {
         /** Null unless the issuer sends to a test set: a test issuer whose software has a TestSetId. */
         static TestSetProgressView of(IssuerEntity issuer, SoftwareCredentialEntity software) {
-            if (issuer.environment != Environment.TEST
-                    || software == null
-                    || software.testSetId == null
-                    || software.testSetId.isBlank()) {
+            if (!sendsToTestSet(issuer, software)) {
                 return null;
             }
             OffsetDateTime since = SoftwareCredentialEntity.testSetStart(issuer.id, software.testSetId);
@@ -226,6 +232,21 @@ public final class IssuerViews {
                     since,
                     SoftwareCredentialEntity.testSetAcceptedAt(issuer.id, software.testSetId),
                     documents);
+        }
+
+        /** Whether the DIAN accepted the test set the issuer sends to now, without counting its documents. */
+        static boolean accepted(IssuerEntity issuer) {
+            SoftwareCredentialEntity software =
+                    SoftwareCredentialEntity.findActive(issuer.id).orElse(null);
+            return sendsToTestSet(issuer, software)
+                    && SoftwareCredentialEntity.testSetAcceptedAt(issuer.id, software.testSetId) != null;
+        }
+
+        private static boolean sendsToTestSet(IssuerEntity issuer, SoftwareCredentialEntity software) {
+            return issuer.environment == Environment.TEST
+                    && software != null
+                    && software.testSetId != null
+                    && !software.testSetId.isBlank();
         }
     }
 
