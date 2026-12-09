@@ -60,6 +60,7 @@ public class JobListener {
                 runner::wake,
                 payload -> runner.wake()));
         listener.start();
+        runner.listening(true);
     }
 
     void stop(@Observes ShutdownEvent event) throws InterruptedException {

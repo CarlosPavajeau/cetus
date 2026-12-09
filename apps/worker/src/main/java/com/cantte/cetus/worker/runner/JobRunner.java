@@ -105,6 +105,14 @@ public class JobRunner {
     @ConfigProperty(name = "cetus.jobs.lease")
     Duration lease;
 
+    @ConfigProperty(name = "cetus.jobs.idle-poll-max")
+    Duration idlePollMax;
+
+    /** Whether new jobs wake the runner (JobListener), so polls only look for delayed jobs and expired leases. */
+    private volatile boolean listening;
+    /** {@link System#nanoTime()} until which polls skip: the last empty claim found nothing due before it. */
+    private volatile long idleUntil = System.nanoTime();
+
     private Semaphore slots;
     /** Free slots of each job type; only types with a handler are claimed. */
     private final Map<String, Semaphore> typeSlots = new HashMap<>();
@@ -148,7 +156,16 @@ public class JobRunner {
 
     @Scheduled(every = "${cetus.jobs.poll-interval}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     void poll() {
+        if (listening && System.nanoTime() - idleUntil < 0) {
+            return;
+        }
         wake();
+    }
+
+    /** Set by {@link JobListener} once new jobs wake the runner, so idle polls can wait for the next due job. */
+    void listening(boolean listening) {
+        this.listening = listening;
+        idleUntil = System.nanoTime();
     }
 
     /**
@@ -182,6 +199,7 @@ public class JobRunner {
             LOG.warnf(e, "Could not claim jobs");
             return;
         }
+        idleUntil = System.nanoTime() + (jobs.isEmpty() ? idleFor().toNanos() : 0);
         for (JobEntity job : jobs) {
             Semaphore typeSlot = typeSlots.get(job.jobType);
             // Only the claiming thread takes permits and running jobs only give them back, so the ones counted
@@ -203,6 +221,25 @@ public class JobRunner {
                 typeSlot.release();
                 slots.release();
             }
+        }
+    }
+
+    /**
+     * After a claim that found nothing: while listening, a new job wakes the runner at once, so polls can wait for
+     * the next delayed job or expired lease, up to {@code cetus.jobs.idle-poll-max} in case a notification is lost.
+     */
+    private Duration idleFor() {
+        if (!listening) {
+            return Duration.ZERO;
+        }
+        try {
+            return claimer.untilNextDue(handlers.keySet())
+                    .map(due -> due.isNegative() ? Duration.ZERO : due)
+                    .filter(due -> due.compareTo(idlePollMax) < 0)
+                    .orElse(idlePollMax);
+        } catch (RuntimeException e) {
+            LOG.warnf(e, "Could not tell when the next job is due; polling as usual");
+            return Duration.ZERO;
         }
     }
 

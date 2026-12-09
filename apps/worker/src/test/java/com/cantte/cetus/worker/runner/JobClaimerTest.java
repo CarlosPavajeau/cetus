@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -77,6 +78,28 @@ class JobClaimerTest {
 
         assertThat(claimer.fail(job, "boom")).isEqualTo(JobClaimer.Failure.DEAD);
         assertThat(stored(job.id).status).isEqualTo("DEAD");
+    }
+
+    @Test
+    void tellsHowLongUntilTheNextJobOfTheTypesIsDue() {
+        String type = "TEST_F_" + Ids.newId();
+        String other = "TEST_G_" + Ids.newId();
+        assertThat(claimer.untilNextDue(Set.of(type))).isEmpty();
+
+        pending(type, -120);
+        pending(type, -60);
+        pending(other, -10);
+        assertThat(claimer.untilNextDue(Set.of(type)))
+                .hasValueSatisfying(due -> assertThat(due).isBetween(Duration.ofSeconds(50), Duration.ofSeconds(60)));
+
+        pending(type, 1);
+        assertThat(claimer.untilNextDue(Set.of(type)))
+                .hasValueSatisfying(due -> assertThat(due).isNegative());
+
+        // A running job is due again when its lease ends.
+        claimer.claim("worker-test", Map.of(type, 1), 1, Duration.ofSeconds(30));
+        assertThat(claimer.untilNextDue(Set.of(type)))
+                .hasValueSatisfying(due -> assertThat(due).isBetween(Duration.ofSeconds(20), Duration.ofSeconds(30)));
     }
 
     private static JobEntity stored(UUID id) {
