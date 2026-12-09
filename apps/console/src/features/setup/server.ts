@@ -95,3 +95,19 @@ export const addNumberingRange = createServerFn({ method: "POST" })
       }),
     ),
   );
+
+/** The invoice ranges the DIAN authorized for the issuer's software, as last asked. */
+export const getDianRanges = createServerFn({ method: "GET" })
+  .validator(type({ id: "string.uuid" }))
+  .handler(({ data }) =>
+    call(() => api.get("/console/issuers/{id}/dian-ranges", { params: { path: { id: data.id } } })),
+  );
+
+/** Asks the worker which invoice ranges the DIAN authorized; the answer comes from getDianRanges. */
+export const lookupDianRanges = createServerFn({ method: "POST" })
+  .validator(type({ id: "string.uuid" }))
+  .handler(({ data }) =>
+    call(() =>
+      api.post("/console/issuers/{id}/dian-ranges", { params: { path: { id: data.id } } }),
+    ),
+  );

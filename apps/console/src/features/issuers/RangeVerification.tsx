@@ -32,6 +32,13 @@ const label: Record<Status, string> = {
   ERROR: "Sin respuesta",
 };
 
+/** When the DIAN last answered; the worker asks it again every day. Bogotá's time, like the rest of the console. */
+const checkedFormat = new Intl.DateTimeFormat("es-CO", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "America/Bogota",
+});
+
 const badgeStatus: Record<Status, BadgeStatus> = {
   PENDING: "pending",
   VERIFIED: "success",
@@ -80,13 +87,14 @@ export function RangeVerification({
       {status ? label[status] : "Sin consultar"}
     </StatusBadge>
   );
+  const checked = range.verifiedAt
+    ? `Consultada a la DIAN el ${checkedFormat.format(new Date(range.verifiedAt))}.`
+    : null;
   const hint = unanswered
     ? pending === "askAgain"
       ? "La DIAN no respondió. Puedes consultarla de nuevo."
       : "La DIAN no ha respondido. Si no responde, podrás consultarla de nuevo en unos minutos."
-    : failed
-      ? range.verificationError
-      : null;
+    : [failed ? range.verificationError : null, checked].filter(Boolean).join(" ") || null;
   const canAskAgain = status !== "PENDING" ? status !== "VERIFIED" : pending === "askAgain";
 
   return (

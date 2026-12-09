@@ -9,6 +9,7 @@ import { dayFormat } from "~/features/audit-log/labels";
 import type { IssuerDetail } from "~/lib/api/types";
 
 import { portalCaptures } from "./dianPortal";
+import { DianRangePicker } from "./DianRangePicker";
 import { DateField, SecretField, TextField } from "./fields";
 import { habilitacionNumberingSchema, type NumberingValues, numberingSchema } from "./schema";
 import { addNumberingRange } from "./server";
@@ -175,7 +176,7 @@ export function NumberingStep({
               tips={[
                 {
                   title: "Revisa el rango completo",
-                  text: "Confirma el prefijo, los números inicial y final y las fechas de vigencia.",
+                  text: "Confirma el prefijo, los números inicial y final y las fechas de vigencia. Si la trajiste de la DIAN, ya coinciden con su registro.",
                 },
               ]}
               note="Guardar conserva la configuración en Cetus. No confirma la autorización ni la validación de la DIAN."
@@ -216,6 +217,10 @@ export function NumberingStep({
       ) : (
         <>
           <FieldSection title="Resolución de facturación" lead="Para facturas electrónicas.">
+            <DianRangePicker
+              issuerId={issuer.id}
+              onPick={(values) => form.reset(values, { keepDefaultValues: true })}
+            />
             {rangeFields}
           </FieldSection>
           <Separator />

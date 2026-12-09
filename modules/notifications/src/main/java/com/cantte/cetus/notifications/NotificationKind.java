@@ -12,6 +12,8 @@ public enum NotificationKind {
     CERTIFICATE_EXPIRING(Set.of(Category.FISCAL)),
     RANGE_RUNNING_OUT(Set.of(Category.FISCAL)),
     RESOLUTION_EXPIRING(Set.of(Category.FISCAL)),
+    /** The daily recheck found the DIAN's record of a production invoice range differs from Cetus'. */
+    RANGE_MISMATCH(Set.of(Category.FISCAL)),
     REJECTIONS_SPIKE(Set.of(Category.FISCAL, Category.TECHNICAL)),
     ACCOUNT_SUSPENDED(Set.of(Category.BILLING)),
     /**

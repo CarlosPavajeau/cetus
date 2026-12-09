@@ -2,6 +2,7 @@ package com.cantte.cetus.api.console;
 
 import com.cantte.cetus.api.audit.RequestOriginResolver;
 import com.cantte.cetus.api.error.ProblemDetail;
+import com.cantte.cetus.persistence.entity.DianRangeLookupEntity;
 import com.cantte.cetus.persistence.entity.IssuerEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity;
 import jakarta.inject.Inject;
@@ -154,6 +155,26 @@ public class IssuerResource {
             @PathParam("id") UUID id, @PathParam("rangeId") UUID rangeId) {
         return IssuerViews.NumberingRangeView.from(
                 onboarding.useDianTechnicalKey(issuer(id), rangeId, context.actor(), origin.resolve()));
+    }
+
+    /** The invoice ranges the DIAN authorized for the issuer's software, as last asked. */
+    @GET
+    @Path("/{id}/dian-ranges")
+    @Transactional
+    @APIResponse(responseCode = "200", description = "OK")
+    public IssuerViews.DianRangeLookupView dianRanges(@PathParam("id") UUID id) {
+        IssuerEntity issuer = issuer(id);
+        return IssuerViews.DianRangeLookupView.from(issuer, DianRangeLookupEntity.findByIssuer(issuer.id));
+    }
+
+    /** Asks the worker which invoice ranges the DIAN authorized for a production issuer's software. */
+    @POST
+    @Path("/{id}/dian-ranges")
+    @Transactional
+    @APIResponse(responseCode = "200", description = "OK")
+    public IssuerViews.DianRangeLookupView lookupDianRanges(@PathParam("id") UUID id) {
+        IssuerEntity issuer = issuer(id);
+        return IssuerViews.DianRangeLookupView.from(issuer, onboarding.lookupDianRanges(issuer));
     }
 
     private IssuerEntity issuer(UUID id) {

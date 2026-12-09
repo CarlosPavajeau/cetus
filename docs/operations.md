@@ -60,6 +60,16 @@ cada rango de factura y lo compara con lo registrado: prefijo, números, vigenci
 técnica mal digitada haría inválidos todos los CUFE. La consola muestra el resultado en la columna "DIAN" y
 permite consultar de nuevo, y una diferencia genera una alerta.
 
+Cada día a las 6:00 (`cetus.range-sync.cron`) `RangeResync` vuelve a preguntar por los rangos de factura de
+producción vigentes que la DIAN ya respondió (`VERIFIED`, `MISMATCH` o `ERROR`), sin cambiar su estado mientras
+espera. Si la DIAN no responde, el rango conserva el último resultado. Una diferencia nueva queda en `MISMATCH` y
+avisa al contacto fiscal (`RANGE_MISMATCH`), una vez por rango y conjunto de diferencias. La primera verificación
+no envía correo: el resultado se ve en la consola.
+
+En el asistente, **Consultar a la DIAN** (`POST /console/issuers/{id}/dian-ranges`) encola `LOOKUP_DIAN_RANGES`:
+el worker guarda en `dian_range_lookups` los rangos que la DIAN tiene para el software del emisor, sin sus claves
+técnicas, y la consola llena el formulario con el que se elija. Una consulta nueva reemplaza la anterior.
+
 En habilitación no aplica: el rango de prueba (`SETP`) es compartido, la DIAN no lo registra por NIT y siempre
 responde `301`.
 

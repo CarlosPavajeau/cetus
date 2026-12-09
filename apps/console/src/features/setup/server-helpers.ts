@@ -22,6 +22,10 @@ const messages: Record<string, string> = {
   no_active_product:
     "Para tener emisores en producción necesitas una suscripción o un paquete vigente.",
   invalid_request: "Revisa los datos del formulario: alguno no tiene el formato esperado.",
+  issuer_not_ready:
+    "Para consultar a la DIAN, el emisor necesita primero su software y su certificado.",
+  dian_ranges_not_available:
+    "En habilitación todos usan el mismo rango de prueba de la DIAN: no hay resoluciones propias que traer.",
 };
 
 /** An API error as a message the person can act on; other errors pass through. */

@@ -12,6 +12,8 @@ import java.util.Map;
  */
 public record NotificationEmail(String subject, String html, String text) {
 
+    private static final String ISSUER_ACTION = "Ver el emisor";
+
     /** What happened, what to do about it, and the console page (path) where it is done. */
     private record Body(String subject, String what, String todo, String action, String path) {}
 
@@ -108,7 +110,7 @@ public record NotificationEmail(String subject, String html, String text) {
                                         data.get("total")),
                         "Cuando se agote no se podrán emitir más documentos con él. Solicita una nueva resolución de "
                                 + "numeración en el portal de la DIAN y agrégala en la consola.",
-                        "Ver el emisor",
+                        ISSUER_ACTION,
                         "/issuers/" + data.get("issuerId"));
             case RESOLUTION_EXPIRING ->
                 new Body(
@@ -125,7 +127,21 @@ public record NotificationEmail(String subject, String html, String text) {
                                         data.get("validTo")),
                         "Después de esa fecha no se podrán emitir documentos con ese rango. Solicita una nueva resolución "
                                 + "en el portal de la DIAN y agrégala en la consola.",
-                        "Ver el emisor",
+                        ISSUER_ACTION,
+                        "/issuers/" + data.get("issuerId"));
+            case RANGE_MISMATCH ->
+                new Body(
+                        "El rango %s de %s ya no coincide con la DIAN"
+                                .formatted(prefix(data.get("prefix")), data.get("issuer")),
+                        "Al consultar hoy a la DIAN, el rango de numeración %s de %s (NIT %s) no coincide con lo que "
+                                        .formatted(prefix(data.get("prefix")), data.get("issuer"), data.get("nit"))
+                                + "tiene registrado: %s.".formatted(data.get("differences")),
+                        "Si la resolución cambió o fue anulada en la DIAN, los documentos con este rango pueden ser "
+                                + "rechazados. Revisa la resolución en el portal de la DIAN. Si solo difiere la clave "
+                                + "técnica, usa la de la DIAN desde la página del emisor; si la DIAN autorizó una "
+                                + "resolución nueva, regístrala como un rango nuevo. Para otros cambios, escríbenos "
+                                + "desde Ayuda en la consola.",
+                        ISSUER_ACTION,
                         "/issuers/" + data.get("issuerId"));
             case REJECTIONS_SPIKE ->
                 new Body(

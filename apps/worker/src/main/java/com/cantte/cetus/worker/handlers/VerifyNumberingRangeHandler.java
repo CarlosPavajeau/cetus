@@ -5,6 +5,8 @@ import com.cantte.cetus.dian.DianFaultException;
 import com.cantte.cetus.dian.NumberingRangeResponse;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.jobs.JobTypes;
+import com.cantte.cetus.notifications.NotificationKind;
+import com.cantte.cetus.notifications.Notifications;
 import com.cantte.cetus.persistence.entity.IssuerEntity;
 import com.cantte.cetus.persistence.entity.JobEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity;
@@ -13,6 +15,7 @@ import com.cantte.cetus.persistence.entity.SigningCertificateEntity;
 import com.cantte.cetus.persistence.entity.SoftwareCredentialEntity;
 import com.cantte.cetus.signing.KeyMaterial;
 import com.cantte.cetus.worker.runner.GiveUp;
+import com.cantte.cetus.worker.runner.JobContext;
 import com.cantte.cetus.worker.runner.JobHandler;
 import com.cantte.cetus.worker.support.DianClients;
 import com.cantte.cetus.worker.support.KeyMaterialCache;
@@ -22,10 +25,15 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.LockModeType;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jboss.logging.Logger;
@@ -35,6 +43,10 @@ import org.jboss.logging.Logger;
  * technical key. A typo in the technical key makes every CUFE invalid, so this runs before the issuer
  * invoices; a difference is shown in the console and raised as an operational alert. The DIAN portal does not
  * show the technical key, so a range saved without one takes the DIAN's.
+ *
+ * <p>A range already answered (not PENDING) is a daily recheck from {@code RangeResync}: when the DIAN cannot answer
+ * it keeps its last status, and a difference it did not have before is emailed to the FISCAL contact, once per
+ * change. A first verification only shows in the console.
  */
 @ApplicationScoped
 public class VerifyNumberingRangeHandler implements JobHandler {
@@ -53,6 +65,12 @@ public class VerifyNumberingRangeHandler implements JobHandler {
     @Inject
     ProviderSettings provider;
 
+    @Inject
+    Notifications notifications;
+
+    @Inject
+    JobContext jobContext;
+
     @Override
     public String type() {
         return JobTypes.VERIFY_NUMBERING_RANGE;
@@ -63,6 +81,7 @@ public class VerifyNumberingRangeHandler implements JobHandler {
         Target target = QuarkusTransaction.requiringNew().call(() -> load(job.referenceId));
         KeyMaterial keys = keyMaterial.get(target.certificate());
         NumberingRangeResponse response;
+        jobContext.ensureOwned();
         try {
             response = dian.forEnvironment(target.environment())
                     .getNumberingRange(target.nit(), provider.providerNit(target.nit()), target.softwareId(), keys);
@@ -72,11 +91,17 @@ public class VerifyNumberingRangeHandler implements JobHandler {
             }
             throw e;
         }
+        if (!response.succeeded() && target.recheck()) {
+            LOG.warnf(
+                    "GetNumberingRange recheck of range %s answered %s: %s; its last status stays",
+                    job.referenceId, response.operationCode(), response.operationDescription());
+            return;
+        }
         if (!response.succeeded()) {
             LOG.warnf(
                     "GetNumberingRange for range %s answered %s: %s",
                     job.referenceId, response.operationCode(), response.operationDescription());
-            record(
+            answer(
                     job.referenceId,
                     target.requestedAt(),
                     VerificationStatus.ERROR,
@@ -94,10 +119,10 @@ public class VerifyNumberingRangeHandler implements JobHandler {
         List<String> differences = differences(target, response);
         if (differences.isEmpty()) {
             LOG.infof("Numbering range %s matches the DIAN", job.referenceId);
-            record(job.referenceId, target.requestedAt(), VerificationStatus.VERIFIED, null, technicalKeySealed);
+            answer(job.referenceId, target.requestedAt(), VerificationStatus.VERIFIED, null, technicalKeySealed);
         } else {
             LOG.warnf("Numbering range %s differs from the DIAN: %s", job.referenceId, differences);
-            record(
+            answer(
                     job.referenceId,
                     target.requestedAt(),
                     VerificationStatus.MISMATCH,
@@ -153,7 +178,8 @@ public class VerifyNumberingRangeHandler implements JobHandler {
                 range.validFrom,
                 range.validTo,
                 range.technicalKeySealed == null ? null : cipher.openText(range.technicalKeySealed),
-                range.verificationRequestedAt);
+                range.verificationRequestedAt,
+                range.verificationStatus != null && range.verificationStatus != VerificationStatus.PENDING);
     }
 
     private static List<String> differences(Target target, NumberingRangeResponse response) {
@@ -211,16 +237,27 @@ public class VerifyNumberingRangeHandler implements JobHandler {
      * already answered, is left alone. An ERROR is no answer: a dead job leaves it when no newer one is on the way,
      * and an older job that read the same request may still bring the DIAN's.
      */
-    private static void record(
+    private void answer(
             UUID rangeId,
             OffsetDateTime requestedAt,
             VerificationStatus status,
             String error,
             byte[] technicalKeySealed) {
+        jobContext.ensureOwned();
         QuarkusTransaction.requiringNew().run(() -> {
             NumberingRangeEntity range = NumberingRangeEntity.findById(rangeId, LockModeType.PESSIMISTIC_WRITE);
+            // A recheck asks again about a range already answered; only an ERROR waits for a PENDING or ERROR one.
+            // An answer to this same request (given after it was asked) is final: a slower run does not replace it.
+            boolean answered = (range != null)
+                    && (range.verificationStatus == VerificationStatus.VERIFIED
+                            || range.verificationStatus == VerificationStatus.MISMATCH)
+                    && range.verifiedAt != null
+                    && requestedAt != null
+                    && range.verifiedAt.isAfter(requestedAt);
             if (range == null
-                    || (range.verificationStatus != VerificationStatus.PENDING
+                    || answered
+                    || (status == VerificationStatus.ERROR
+                            && range.verificationStatus != VerificationStatus.PENDING
                             && range.verificationStatus != VerificationStatus.ERROR)
                     || !sameInstant(range.verificationRequestedAt, requestedAt)) {
                 LOG.warnf("Numbering range %s no longer waits for this verification; %s not recorded", rangeId, status);
@@ -229,12 +266,49 @@ public class VerifyNumberingRangeHandler implements JobHandler {
             if (technicalKeySealed != null && range.technicalKeySealed == null) {
                 range.technicalKeySealed = technicalKeySealed;
             }
+            // Only a range the DIAN answered before (verifiedAt) changed there; a first answer stays in the console.
+            if (status == VerificationStatus.MISMATCH
+                    && range.verificationStatus != VerificationStatus.PENDING
+                    && range.verifiedAt != null
+                    && !(range.verificationStatus == VerificationStatus.MISMATCH
+                            && Objects.equals(range.verificationError, error))) {
+                notifyMismatch(range, error);
+            }
             range.verificationStatus = status;
             range.verificationError = error;
             if (status == VerificationStatus.VERIFIED || status == VerificationStatus.MISMATCH) {
                 range.verifiedAt = OffsetDateTime.now();
             }
         });
+    }
+
+    /** Once per range and set of differences: the dedup key carries a digest of them. */
+    private void notifyMismatch(NumberingRangeEntity range, String differences) {
+        IssuerEntity issuer = IssuerEntity.findById(range.issuerId);
+        notifications.request(
+                issuer.accountId,
+                NotificationKind.RANGE_MISMATCH,
+                "range_mismatch:%s:%s".formatted(range.id, digest(differences)),
+                Map.of(
+                        "issuerId",
+                        issuer.id.toString(),
+                        "issuer",
+                        issuer.legalName,
+                        "nit",
+                        issuer.nit,
+                        "prefix",
+                        range.prefix == null ? "" : range.prefix,
+                        "differences",
+                        differences));
+    }
+
+    private static String digest(String text) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash, 0, 8);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static boolean sameInstant(OffsetDateTime a, OffsetDateTime b) {
@@ -253,5 +327,7 @@ public class VerifyNumberingRangeHandler implements JobHandler {
             LocalDate validFrom,
             LocalDate validTo,
             String technicalKey,
-            OffsetDateTime requestedAt) {}
+            OffsetDateTime requestedAt,
+            /** The range was answered already: the daily recheck asks again. */
+            boolean recheck) {}
 }

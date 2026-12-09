@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.cantte.cetus.aws.SecretCipher;
 import com.cantte.cetus.domain.Ids;
 import com.cantte.cetus.jobs.JobTypes;
+import com.cantte.cetus.notifications.NotificationKind;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.JobEntity;
+import com.cantte.cetus.persistence.entity.NotificationEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity.VerificationStatus;
 import com.cantte.cetus.worker.runner.GiveUp;
@@ -21,6 +23,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
@@ -211,6 +214,131 @@ class VerifyNumberingRangeHandlerTest {
         NumberingRangeEntity range = load(rangeId);
         assertThat(range.verificationStatus).isEqualTo(VerificationStatus.ERROR);
         assertThat(range.verifiedAt).isAtSameInstantAs(verified);
+    }
+
+    @Test
+    void aDailyRecheckThatFindsAChangeAtTheDianNotifiesTheFiscalContactOncePerChange() {
+        UUID rangeId = range(r -> {
+            r.verificationStatus = VerificationStatus.VERIFIED;
+            r.verifiedAt = OffsetDateTime.now().minusDays(1);
+            r.rangeTo = 990000100;
+        });
+        dian.reply(
+                OPERATION,
+                Reply.fixture("get-numbering-range.xml"),
+                Reply.fixture("get-numbering-range.xml"),
+                Reply.fixture("get-numbering-range.xml"));
+
+        handler.handle(job(rangeId));
+        handler.handle(job(rangeId));
+
+        NumberingRangeEntity range = load(rangeId);
+        assertThat(range.verificationStatus).isEqualTo(VerificationStatus.MISMATCH);
+        assertThat(range.verificationError).isEqualTo("hasta: Cetus 990000100, DIAN 995000000");
+        assertThat(notices(rangeId)).singleElement().satisfies(notice -> {
+            assertThat(notice.kind).isEqualTo(NotificationKind.RANGE_MISMATCH.name());
+            assertThat(notice.data)
+                    .containsEntry("prefix", "SETP")
+                    .containsEntry("differences", "hasta: Cetus 990000100, DIAN 995000000")
+                    .containsKey("issuerId");
+        });
+
+        // The next day's recheck finds another difference: another change.
+        QuarkusTransaction.requiringNew()
+                .run(() -> NumberingRangeEntity.update(
+                        "rangeTo = 990000200, verificationRequestedAt = ?1 where id = ?2",
+                        OffsetDateTime.now().plusSeconds(1),
+                        rangeId));
+        handler.handle(job(rangeId));
+        assertThat(notices(rangeId)).hasSize(2);
+    }
+
+    @Test
+    void aFirstVerificationThatDiffersIsShownInTheConsoleWithoutAnEmail() {
+        UUID rangeId = range(r -> r.rangeTo = 990000100);
+        dian.reply(OPERATION, Reply.fixture("get-numbering-range.xml"));
+
+        handler.handle(job(rangeId));
+
+        assertThat(load(rangeId).verificationStatus).isEqualTo(VerificationStatus.MISMATCH);
+        assertThat(notices(rangeId)).isEmpty();
+    }
+
+    @Test
+    void aFirstAnswerAfterAnErrorThatDiffersSendsNoEmail() {
+        // The first job died without an answer; the daily recheck brings the first one.
+        UUID rangeId = range(r -> {
+            r.verificationStatus = VerificationStatus.ERROR;
+            r.rangeTo = 990000100;
+        });
+        dian.reply(OPERATION, Reply.fixture("get-numbering-range.xml"));
+
+        handler.handle(job(rangeId));
+
+        assertThat(load(rangeId).verificationStatus).isEqualTo(VerificationStatus.MISMATCH);
+        assertThat(notices(rangeId)).isEmpty();
+    }
+
+    @Test
+    void aSlowerRunDoesNotReplaceTheAnswerAlreadyGivenToTheSameRequest() {
+        UUID rangeId = range(r -> {});
+        dian.reply(OPERATION, Reply.fixture("get-numbering-range.xml"));
+        // While this run waits for the DIAN, another run of the same request answers it with a difference.
+        dian.onCall(
+                OPERATION,
+                () -> QuarkusTransaction.requiringNew()
+                        .run(() -> NumberingRangeEntity.update(
+                                "verificationStatus = ?1, verificationError = ?2, verifiedAt = ?3 where id = ?4",
+                                VerificationStatus.MISMATCH,
+                                "hasta: Cetus 1, DIAN 2",
+                                OffsetDateTime.now().plusSeconds(1),
+                                rangeId)));
+
+        handler.handle(job(rangeId));
+
+        NumberingRangeEntity range = load(rangeId);
+        assertThat(range.verificationStatus).isEqualTo(VerificationStatus.MISMATCH);
+        assertThat(range.verificationError).isEqualTo("hasta: Cetus 1, DIAN 2");
+    }
+
+    @Test
+    void aDailyRecheckOfAVerifiedRangeTheDianDoesNotAnswerKeepsItVerified() {
+        OffsetDateTime verified = OffsetDateTime.now().minusDays(1).truncatedTo(ChronoUnit.MICROS);
+        UUID rangeId = range(r -> {
+            r.verificationStatus = VerificationStatus.VERIFIED;
+            r.verifiedAt = verified;
+        });
+        dian.reply(OPERATION, Reply.fault("fault-client.xml"));
+        JobEntity job = job(rangeId);
+
+        assertThatThrownBy(() -> handler.handle(job)).isInstanceOf(GiveUp.class);
+        handler.onDead(job, "La DIAN rechazó la consulta");
+
+        NumberingRangeEntity range = load(rangeId);
+        assertThat(range.verificationStatus).isEqualTo(VerificationStatus.VERIFIED);
+        assertThat(range.verifiedAt).isAtSameInstantAs(verified);
+    }
+
+    @Test
+    void aDailyRecheckThatStillMatchesMovesTheVerificationDate() {
+        OffsetDateTime verified = OffsetDateTime.now().minusDays(1);
+        UUID rangeId = range(r -> {
+            r.verificationStatus = VerificationStatus.VERIFIED;
+            r.verifiedAt = verified;
+        });
+        dian.reply(OPERATION, Reply.fixture("get-numbering-range.xml"));
+
+        handler.handle(job(rangeId));
+
+        NumberingRangeEntity range = load(rangeId);
+        assertThat(range.verificationStatus).isEqualTo(VerificationStatus.VERIFIED);
+        assertThat(range.verifiedAt).isAfter(verified);
+        assertThat(notices(rangeId)).isEmpty();
+    }
+
+    private static List<NotificationEntity> notices(UUID rangeId) {
+        return QuarkusTransaction.requiringNew()
+                .call(() -> NotificationEntity.list("dedupKey like ?1", "range_mismatch:" + rangeId + ":%"));
     }
 
     /** A copy of the seeded invoice range, changed by {@code change}, so tests do not share a range. */
