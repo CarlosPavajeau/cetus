@@ -82,6 +82,21 @@ describe("dianErrors", () => {
   });
 });
 
+describe("dianErrors without dian.rules", () => {
+  it("shows every text as is when the API does not send rules yet", () => {
+    const { rules: _, ...older } = dian(["Regla: FAK26, Rechazo: Responsabilidad no valida."], []);
+
+    expect(dianErrors(older)).toEqual([
+      {
+        rule: null,
+        kind: null,
+        message: "Regla: FAK26, Rechazo: Responsabilidad no valida.",
+        hint: null,
+      },
+    ]);
+  });
+});
+
 describe("dianRuleDocsUrl", () => {
   it("links to the hint's entry", () => {
     expect(dianRuleDocsUrl(hint)).toBe("https://cetus-docs.cantte.com/errores#cak55");

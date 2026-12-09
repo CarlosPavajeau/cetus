@@ -18,8 +18,21 @@ export type DianError = {
 
 const pattern = /^Regla:\s*[^,]+?\s*,\s*(Rechazo|Notificaci[oó]n)\s*:/i;
 
-/** The DIAN's rules, then the texts outside the rule format, which only `dian.errors` carries. */
-export function dianErrors(dian: DocumentDetail["dian"]): DianError[] {
+/**
+ * The DIAN's rules, then the texts outside the rule format, which only `dian.errors` carries. A response from an
+ * API older than `dian.rules` (while a deploy rolls out) shows every text as is, without hints.
+ */
+export function dianErrors(
+  dian: Omit<DocumentDetail["dian"], "rules"> & { rules?: DocumentDetail["dian"]["rules"] },
+): DianError[] {
+  if (!dian.rules) {
+    return dian.errors.map((text) => ({
+      rule: null,
+      kind: null,
+      message: text.trim(),
+      hint: null,
+    }));
+  }
   return [
     ...dian.rules.map((rule) => ({
       rule: rule.code,
