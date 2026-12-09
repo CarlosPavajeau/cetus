@@ -106,7 +106,7 @@ class JobRunnerTest {
 
     @Test
     void whileListeningAPollAfterAnEmptyClaimWaitsForTheNextDueJob() {
-        runner.listening(true);
+        runner.listening(() -> true);
         try {
             runner.wake();
             await(runner::idle);
@@ -124,7 +124,7 @@ class JobRunnerTest {
             runner.wake();
             await(() -> handler.runs(reference) == 1);
         } finally {
-            runner.listening(false);
+            runner.listening(() -> false);
         }
     }
 

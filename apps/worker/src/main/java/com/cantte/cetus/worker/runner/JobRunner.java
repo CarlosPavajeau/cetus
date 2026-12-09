@@ -37,6 +37,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.eclipse.microprofile.config.Config;
@@ -108,8 +109,11 @@ public class JobRunner {
     @ConfigProperty(name = "cetus.jobs.idle-poll-max")
     Duration idlePollMax;
 
-    /** Whether new jobs wake the runner (JobListener), so polls only look for delayed jobs and expired leases. */
-    private volatile boolean listening;
+    /**
+     * Whether new jobs wake the runner now (JobListener connected), so polls only look for delayed jobs and expired
+     * leases. While the listener reconnects, every poll claims as usual.
+     */
+    private volatile BooleanSupplier listening = () -> false;
     /** {@link System#nanoTime()} until which polls skip: the last empty claim found nothing due before it. */
     private volatile long idleUntil = System.nanoTime();
 
@@ -156,14 +160,14 @@ public class JobRunner {
 
     @Scheduled(every = "${cetus.jobs.poll-interval}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     void poll() {
-        if (listening && System.nanoTime() - idleUntil < 0) {
+        if (listening.getAsBoolean() && System.nanoTime() - idleUntil < 0) {
             return;
         }
         wake();
     }
 
-    /** Set by {@link JobListener} once new jobs wake the runner, so idle polls can wait for the next due job. */
-    void listening(boolean listening) {
+    /** Set by {@link JobListener}: while it listens, idle polls can wait for the next due job. */
+    void listening(BooleanSupplier listening) {
         this.listening = listening;
         idleUntil = System.nanoTime();
     }
@@ -229,7 +233,7 @@ public class JobRunner {
      * the next delayed job or expired lease, up to {@code cetus.jobs.idle-poll-max} in case a notification is lost.
      */
     private Duration idleFor() {
-        if (!listening) {
+        if (!listening.getAsBoolean()) {
             return Duration.ZERO;
         }
         try {
