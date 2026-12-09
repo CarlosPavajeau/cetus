@@ -60,6 +60,12 @@ public class JobListener {
                 runner::wake,
                 payload -> runner.wake()));
         listener.start();
+        runner.listening(listener::listening);
+    }
+
+    /** Whether new jobs wake the runner now; false while the connection is lost and being opened again. */
+    boolean listening() {
+        return listener != null && listener.listening();
     }
 
     void stop(@Observes ShutdownEvent event) throws InterruptedException {

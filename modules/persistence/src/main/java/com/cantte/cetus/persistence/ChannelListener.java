@@ -44,6 +44,7 @@ public final class ChannelListener {
 
     private final Settings settings;
     private volatile boolean running;
+    private volatile boolean listening;
     private volatile Connection connection;
     private Thread thread;
 
@@ -59,6 +60,11 @@ public final class ChannelListener {
                 .start(this::listen);
     }
 
+    /** Whether notifications reach it now: false before the first LISTEN and while it reconnects. */
+    public boolean listening() {
+        return listening;
+    }
+
     public void stop() throws InterruptedException {
         if (!running) {
             return;
@@ -71,15 +77,20 @@ public final class ChannelListener {
     private void listen() {
         Duration backoff = Duration.ofSeconds(1);
         while (running) {
-            try (Connection listening = connect()) {
-                connection = listening;
-                try (Statement statement = listening.createStatement()) {
-                    statement.execute("LISTEN " + settings.channel());
+            try (Connection opened = connect()) {
+                connection = opened;
+                try {
+                    try (Statement statement = opened.createStatement()) {
+                        statement.execute("LISTEN " + settings.channel());
+                    }
+                    listening = true;
+                    LOG.infof("Listening on %s", settings.channel());
+                    backoff = Duration.ofSeconds(1);
+                    settings.onConnect().run();
+                    waitForNotifications(opened);
+                } finally {
+                    listening = false;
                 }
-                LOG.infof("Listening on %s", settings.channel());
-                backoff = Duration.ofSeconds(1);
-                settings.onConnect().run();
-                waitForNotifications(listening);
             } catch (SQLException e) {
                 if (!running) {
                     return;

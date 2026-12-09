@@ -37,6 +37,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.eclipse.microprofile.config.Config;
@@ -105,6 +106,17 @@ public class JobRunner {
     @ConfigProperty(name = "cetus.jobs.lease")
     Duration lease;
 
+    @ConfigProperty(name = "cetus.jobs.idle-poll-max")
+    Duration idlePollMax;
+
+    /**
+     * Whether new jobs wake the runner now (JobListener connected), so polls only look for delayed jobs and expired
+     * leases. While the listener reconnects, every poll claims as usual.
+     */
+    private volatile BooleanSupplier listening = () -> false;
+    /** {@link System#nanoTime()} until which polls skip: the last empty claim found nothing due before it. */
+    private volatile long idleUntil = System.nanoTime();
+
     private Semaphore slots;
     /** Free slots of each job type; only types with a handler are claimed. */
     private final Map<String, Semaphore> typeSlots = new HashMap<>();
@@ -148,7 +160,16 @@ public class JobRunner {
 
     @Scheduled(every = "${cetus.jobs.poll-interval}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     void poll() {
+        if (listening.getAsBoolean() && System.nanoTime() - idleUntil < 0) {
+            return;
+        }
         wake();
+    }
+
+    /** Set by {@link JobListener}: while it listens, idle polls can wait for the next due job. */
+    void listening(BooleanSupplier listening) {
+        this.listening = listening;
+        idleUntil = System.nanoTime();
     }
 
     /**
@@ -180,8 +201,11 @@ public class JobRunner {
             jobs = claimer.claim(workerId, wanted, free, lease);
         } catch (RuntimeException e) {
             LOG.warnf(e, "Could not claim jobs");
+            // Whatever woke this claim is still waiting: the next poll tries again instead of the old idle window.
+            idleUntil = System.nanoTime();
             return;
         }
+        idleUntil = System.nanoTime() + (jobs.isEmpty() ? idleFor().toNanos() : 0);
         for (JobEntity job : jobs) {
             Semaphore typeSlot = typeSlots.get(job.jobType);
             // Only the claiming thread takes permits and running jobs only give them back, so the ones counted
@@ -203,6 +227,25 @@ public class JobRunner {
                 typeSlot.release();
                 slots.release();
             }
+        }
+    }
+
+    /**
+     * After a claim that found nothing: while listening, a new job wakes the runner at once, so polls can wait for
+     * the next delayed job or expired lease, up to {@code cetus.jobs.idle-poll-max} in case a notification is lost.
+     */
+    private Duration idleFor() {
+        if (!listening.getAsBoolean()) {
+            return Duration.ZERO;
+        }
+        try {
+            return claimer.untilNextDue(handlers.keySet())
+                    .map(due -> due.isNegative() ? Duration.ZERO : due)
+                    .filter(due -> due.compareTo(idlePollMax) < 0)
+                    .orElse(idlePollMax);
+        } catch (RuntimeException e) {
+            LOG.warnf(e, "Could not tell when the next job is due; polling as usual");
+            return Duration.ZERO;
         }
     }
 

@@ -45,6 +45,9 @@ class JobListenerTest {
     @Inject
     JobRunner runner;
 
+    @Inject
+    JobListener listener;
+
     @Test
     void aJobStartsAsSoonAsItIsEnqueued() {
         dian.reset();
@@ -55,5 +58,11 @@ class JobListenerTest {
 
         await(() -> document(id).status == DocumentStatus.ACCEPTED);
         await(runner::idle);
+    }
+
+    @Test
+    void itListensOnceItsConnectionIsOpen() {
+        // Idle polls wait for the next due job only while this holds (JobRunner).
+        await(listener::listening);
     }
 }

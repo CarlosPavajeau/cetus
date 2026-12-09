@@ -1,5 +1,5 @@
 import "@tanstack/react-start/server-only";
-import { getRequestHeaders, getRequestIP } from "@tanstack/react-start/server";
+import { getRequest, getRequestHeaders, getRequestIP } from "@tanstack/react-start/server";
 import createClient from "openapi-fetch";
 
 import { auth } from "../auth/server";
@@ -102,10 +102,30 @@ export const publicApi = {
   post: unwrapped(publicClient.POST),
 };
 
+/**
+ * One token per incoming request: a server render or a server function that calls the API several times signs
+ * once. It lives 5 minutes, far longer than any request.
+ */
+const requestTokens = new WeakMap<Request, Promise<string>>();
+
 async function authHeaders(): Promise<Record<string, string>> {
   const headers = new Headers(getRequestHeaders());
-  const { token } = await auth.api.getToken({ headers });
-  return { Authorization: `Bearer ${token}`, ...clientOriginHeaders(headers) };
+  return {
+    Authorization: `Bearer ${await requestToken(headers)}`,
+    ...clientOriginHeaders(headers),
+  };
+}
+
+function requestToken(headers: Headers): Promise<string> {
+  const request = getRequest();
+  let token = requestTokens.get(request);
+  if (!token) {
+    token = auth.api.getToken({ headers }).then((result) => result.token);
+    // A failed mint is not kept: the next call of the request tries again.
+    token.catch(() => requestTokens.delete(request));
+    requestTokens.set(request, token);
+  }
+  return token;
 }
 
 /**

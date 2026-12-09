@@ -7,8 +7,10 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import jakarta.transaction.Transactional;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -69,6 +71,24 @@ public class JobClaimer {
             query.setParameter("limit" + i, wanted.get(i).getValue());
         }
         return query.getResultList();
+    }
+
+    /**
+     * How long until the next job of the types is due: a pending one at its {@code run_at}, a running one when its
+     * lease ends. Negative when one already is; empty when the types have none.
+     */
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Optional<Duration> untilNextDue(Collection<String> types) {
+        if (types.isEmpty()) {
+            return Optional.empty();
+        }
+        Object millis = em.createNativeQuery("""
+                        SELECT EXTRACT(EPOCH FROM min(CASE WHEN status = 'PENDING' THEN run_at ELSE locked_until END)
+                            - now()) * 1000
+                        FROM billing.jobs
+                        WHERE status IN ('PENDING', 'RUNNING') AND job_type IN (:types)
+                        """).setParameter("types", types).getSingleResult();
+        return Optional.ofNullable((Number) millis).map(value -> Duration.ofMillis(value.longValue()));
     }
 
     /** What became of a failed run. */

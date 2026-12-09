@@ -2,6 +2,7 @@ package com.cantte.cetus.worker.runner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cantte.cetus.domain.Ids;
 import com.cantte.cetus.domain.model.DocumentStatus;
 import com.cantte.cetus.jobs.JobTypes;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
@@ -15,6 +16,7 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -34,6 +36,9 @@ class JobRunnerTest {
 
     @Inject
     WorkerFixtures fixtures;
+
+    @Inject
+    ScriptedJobHandler handler;
 
     @BeforeEach
     void reset() {
@@ -97,6 +102,63 @@ class JobRunnerTest {
         assertThat(documents).anyMatch(id -> document(id).status != DocumentStatus.ACCEPTED);
         await(() -> documents.stream().allMatch(id -> document(id).status == DocumentStatus.ACCEPTED));
         await(runner::idle);
+    }
+
+    @Test
+    void whileListeningAPollAfterAnEmptyClaimWaitsForTheNextDueJob() {
+        runner.listening(() -> true);
+        try {
+            runner.wake();
+            await(runner::idle);
+            UUID reference = Ids.newId();
+            UUID job = scripted(reference, Duration.ofSeconds(60));
+            // Nothing due: polls wait for this job, 60 s away, up to cetus.jobs.idle-poll-max.
+            runner.wake();
+            // Due now, as a job that did not NOTIFY (a retry) becomes due.
+            dueNow(job);
+
+            runner.poll();
+
+            assertThat(handler.runs(reference)).isZero();
+            assertThat(job(job).status).isEqualTo("PENDING");
+            runner.wake();
+            await(() -> handler.runs(reference) == 1);
+        } finally {
+            runner.listening(() -> false);
+        }
+    }
+
+    @Test
+    void withoutListeningEveryPollClaims() {
+        runner.wake();
+        await(runner::idle);
+        UUID reference = Ids.newId();
+        UUID job = scripted(reference, Duration.ofSeconds(60));
+        runner.wake();
+        dueNow(job);
+
+        runner.poll();
+
+        await(() -> handler.runs(reference) == 1);
+    }
+
+    /** A pending scripted job due in {@code in}. */
+    private static UUID scripted(UUID reference, Duration in) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            JobEntity job = new JobEntity();
+            job.id = Ids.newId();
+            job.jobType = ScriptedJobHandler.TYPE;
+            job.referenceId = reference;
+            job.runAt = OffsetDateTime.now().plus(in);
+            job.updatedAt = OffsetDateTime.now();
+            job.persist();
+            return job.id;
+        });
+    }
+
+    private static void dueNow(UUID job) {
+        QuarkusTransaction.requiringNew()
+                .run(() -> JobEntity.update("runAt = ?1 where id = ?2", OffsetDateTime.now(), job));
     }
 
     /** Invoices with a pending job each, whose SendBillSync answers after 700 ms. */
