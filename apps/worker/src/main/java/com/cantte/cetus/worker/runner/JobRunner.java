@@ -201,6 +201,8 @@ public class JobRunner {
             jobs = claimer.claim(workerId, wanted, free, lease);
         } catch (RuntimeException e) {
             LOG.warnf(e, "Could not claim jobs");
+            // Whatever woke this claim is still waiting: the next poll tries again instead of the old idle window.
+            idleUntil = System.nanoTime();
             return;
         }
         idleUntil = System.nanoTime() + (jobs.isEmpty() ? idleFor().toNanos() : 0);
