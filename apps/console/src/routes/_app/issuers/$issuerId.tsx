@@ -137,7 +137,7 @@ function IssuerDetailPage() {
 
       <PageHeader
         title={issuerName(issuer)}
-        status={<IssuerStatusBadge status={issuer.status} />}
+        status={<IssuerStatusBadge issuer={issuer} />}
         lead={sandbox ? sandboxLead : statusLead[issuer.status]}
         action={
           !manage ? undefined : issuer.status === "ONBOARDING" ? (

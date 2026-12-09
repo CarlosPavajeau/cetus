@@ -73,6 +73,7 @@ class TestSetProgressTest {
         String issuerId = onboard(user).issuerId();
         String apiKey = testKey(user);
         assertThat(detail(user, issuerId).getString("testSet.acceptedAt")).isNull();
+        assertThat(habilitationComplete(user, issuerId)).containsExactly(false, false);
         String testSetId = detail(user, issuerId).getString("software.testSetId");
 
         // What the worker records when GetStatusZip says the set "se encuentra Aceptado".
@@ -81,6 +82,7 @@ class TestSetProgressTest {
 
         // The worker sends these with SendBillSync instead of to the set (ProcessDocumentHandlerTest).
         assertThat(detail(user, issuerId).getString("testSet.acceptedAt")).isNotBlank();
+        assertThat(habilitationComplete(user, issuerId)).containsExactly(true, true);
         invoiceRequest(apiKey, issuerId).post("/v1/invoices").then().statusCode(202);
 
         // Saving the same set again keeps it accepted; a new set starts over.
@@ -88,6 +90,7 @@ class TestSetProgressTest {
         assertThat(detail(user, issuerId).getString("testSet.acceptedAt")).isNotBlank();
         setSoftware(user, issuerId, UUID.randomUUID().toString());
         assertThat(detail(user, issuerId).getString("testSet.acceptedAt")).isNull();
+        assertThat(habilitationComplete(user, issuerId)).containsExactly(false, false);
     }
 
     @Test
@@ -107,6 +110,18 @@ class TestSetProgressTest {
                 .statusCode(200)
                 .extract()
                 .jsonPath();
+    }
+
+    /** Whether the issuer's list entry and its detail say habilitación is complete, in that order. */
+    private static List<Boolean> habilitationComplete(ConsoleUser user, String issuerId) {
+        boolean listed = user.request()
+                .get("/console/issuers")
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath()
+                .getBoolean("find { it.id == '" + issuerId + "' }.habilitationComplete");
+        return List.of(listed, detail(user, issuerId).getBoolean("habilitationComplete"));
     }
 
     private static void setSoftware(ConsoleUser user, String issuerId, String testSetId) {

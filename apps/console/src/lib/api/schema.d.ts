@@ -4022,6 +4022,8 @@ export interface components {
             status: components["schemas"]["IssuerStatus"];
             /** @description Whether its status lets it issue in its environment */
             canIssue: boolean;
+            /** @description Whether the DIAN accepted the test set of this test issuer: habilitación is done */
+            habilitationComplete: boolean;
             readiness: components["schemas"]["IssuerReadiness"];
             personType: components["schemas"]["PersonType"];
             taxLevelCodes: string[];
@@ -4069,6 +4071,8 @@ export interface components {
             status: components["schemas"]["IssuerStatus"];
             /** @description Whether its status lets it issue in its environment */
             canIssue: boolean;
+            /** @description Whether the DIAN accepted the test set of this test issuer: habilitación is done */
+            habilitationComplete: boolean;
         };
         /** @enum {string} */
         Kind: "PURCHASE" | "RENEWAL" | "MANUAL" | "DEBT";

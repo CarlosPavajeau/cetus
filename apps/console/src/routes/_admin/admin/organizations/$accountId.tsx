@@ -21,7 +21,7 @@ import { adminAccountQuery, adminOrdersQuery } from "~/features/admin/queries";
 import { dayFormat, timeFormat } from "~/features/audit-log/labels";
 import { productLabel } from "~/features/billing/labels";
 import { documentStatusLabel, documentTypeLabel } from "~/features/documents/labels";
-import { issuerName, statusLabel } from "~/features/issuers/labels";
+import { issuerName, issuerStatus } from "~/features/issuers/labels";
 import { PeriodUsageSummary } from "~/features/usage/PeriodUsageSummary";
 
 export const Route = createFileRoute("/_admin/admin/organizations/$accountId")({
@@ -174,7 +174,7 @@ function AccountDetail() {
                     <TableCell>
                       <EnvironmentBadge environment={issuer.environment} />
                     </TableCell>
-                    <TableCell className="text-xs">{statusLabel[issuer.status]}</TableCell>
+                    <TableCell className="text-xs">{issuerStatus(issuer).label}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
