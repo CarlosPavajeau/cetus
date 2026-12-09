@@ -63,7 +63,7 @@ const rejected: DocumentDetail = {
   ],
   taxes: [],
   totals: { lineExtension: 101000, taxExclusive: 101000, taxInclusive: 120010, payable: 120010 },
-  dian: { statusCode: "99", statusMessage: null, errors: [], validatedAt: null },
+  dian: { statusCode: "99", statusMessage: null, errors: [], rules: [], validatedAt: null },
   externalReference: null,
   createdAt: new Date().toISOString(),
   creditNotes: [],

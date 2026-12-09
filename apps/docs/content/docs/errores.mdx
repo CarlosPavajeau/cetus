@@ -310,6 +310,29 @@ Cuando la DIAN rechaza un documento, `dian.errors` trae cada regla que no se cum
 "errors": ["Regla: FAK26, Rechazo: Responsabilidad informada para receptor no valida según lista."]
 ```
 
+`dian.rules` trae las mismas reglas separadas y, para las de esta lista, un `fixHint` con la causa probable,
+qué hacer, el campo de la petición afectado (`field`, nulo si el dato no viaja en la petición), dónde se corrige
+(`fixIn`: `ISSUER`, `NUMBERING` o `CUSTOMER`; nulo si el dato está solo en la petición) y el enlace a su entrada aquí (`docsUrl`):
+
+```json
+"rules": [
+  {
+    "code": "FAK26",
+    "kind": "REJECTION",
+    "message": "Responsabilidad informada para receptor no valida según lista.",
+    "fixHint": {
+      "cause": "Una responsabilidad tributaria del cliente no está en la lista de la DIAN.",
+      "action": "Revisa las responsabilidades del cliente contra su RUT. Si no las conoces, deja solo R-99-PN (no responsable).",
+      "field": "customer.taxLevelCodes",
+      "fixIn": "CUSTOMER",
+      "docsUrl": "https://cetus-docs.cantte.com/errores#fak26"
+    }
+  }
+]
+```
+
+Las reglas sin entrada en esta lista llegan con `fixHint` nulo.
+
 - **Rechazo**: el documento queda `REJECTED` y no tiene validez. Corrige y emite uno **nuevo**, con otra
   `Idempotency-Key`: el rechazado conserva su número, pero no se reenvía.
 - **Notificación**: la DIAN avisa de algo, pero acepta el documento. Conviene corregirlo para las próximas.
@@ -378,6 +401,70 @@ escríbenos con el número de la nota.
 ### DBF04
 
 **Rechazo.** Igual que `CBF04`, para una nota débito (tabla 13.2.5).
+
+### FAV05
+
+**Rechazo.** La unidad de medida de una línea no está en la lista de la DIAN.
+
+Usa un código de unidad de la DIAN en `lines[].unitCode`, como `94` (unidad), o no lo envíes: Cetus usa `94`.
+
+### FBB05
+
+**Notificación.** Igual que `FAV05`; la DIAN la reporta junto con ella.
+
+### FAN03
+
+**Rechazo.** El medio de pago no está en la lista de la DIAN.
+
+Usa en `payment.meansCode` un código de la tabla 13.3.4.2 del anexo: `10` efectivo, `42` consignación, `47`
+transferencia, `48` tarjeta crédito, `49` tarjeta débito, `20` cheque o `ZZZ` otro.
+
+### FAX14
+
+**Notificación.** La tarifa de un impuesto no es una de las que admite la DIAN.
+
+Revisa el porcentaje de los impuestos de las líneas (`lines[].taxes[].percent`) contra las tarifas vigentes,
+como el IVA del 19 % o del 5 % y el INC del 8 %. La DIAN acepta el documento, pero conviene corregirlo.
+
+### FAS14
+
+**Notificación.** Igual que `FAX14`, para el total de impuestos del documento; la DIAN la reporta junto con ella.
+
+### CDG01
+
+**Rechazo.** El departamento de la dirección no corresponde al municipio.
+
+El código del departamento son los dos primeros dígitos del código DIVIPOLA del municipio, por ejemplo `11` para
+`11001` (Bogotá). Revisa `customer.address` o la dirección del cliente en la consola.
+
+### FAK09
+
+**Rechazo.** El municipio del cliente no está en la lista DIVIPOLA.
+
+Envía en `customer.address.municipalityCode` el código DIVIPOLA de cinco dígitos del municipio, por ejemplo
+`11001` para Bogotá.
+
+### FAK29
+
+**Rechazo.** Igual que `FAK09`, para la dirección fiscal del cliente; la DIAN la reporta junto con ella.
+
+### FAD15a
+
+**Rechazo.** La DIAN no aceptó la moneda del documento.
+
+Por ahora Cetus solo emite en pesos colombianos: envía `currency` como `COP` o no la envíes.
+
+### FAW01
+
+**Rechazo.** Una línea tiene valor cero.
+
+La DIAN solo acepta líneas en cero como muestras o regalos, con su precio de referencia, que Cetus todavía no
+envía. Informa en `lines[].unitPrice` un precio mayor que cero.
+
+### FAX05
+
+**Notificación.** Un impuesto no tiene base gravable. Suele acompañar a `FAW01`: informa un precio mayor que cero
+en la línea.
 
 ### 90
 

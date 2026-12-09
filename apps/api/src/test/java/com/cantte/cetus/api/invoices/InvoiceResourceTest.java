@@ -7,6 +7,8 @@ import static org.hamcrest.Matchers.equalTo;
 
 import com.cantte.cetus.api.support.ConsoleFixtures;
 import com.cantte.cetus.api.support.ConsoleUser;
+import com.cantte.cetus.domain.model.DocumentStatus;
+import com.cantte.cetus.persistence.entity.DocumentEntity;
 import io.quarkus.hibernate.orm.panache.Panache;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -66,6 +68,59 @@ class InvoiceResourceTest {
                 .extract()
                 .jsonPath();
         assertThat(replayed.getString("createdAt")).isEqualTo(createdAt);
+    }
+
+    @Test
+    void eachDianRuleComesWithItsFixHintWhenThereIsOne() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        ConsoleFixtures.bootstrap(user, "Hints SAS");
+        String issuerId = ConsoleFixtures.onboard(user).issuerId();
+        String apiKey = user.request()
+                .body(Map.of("name", "ERP", "environment", "TEST"))
+                .post("/console/api-keys")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("secret");
+        String id = api(apiKey)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .body(invoice(issuerId))
+                .post("/v1/invoices")
+                .then()
+                .statusCode(202)
+                .extract()
+                .path("id");
+        List<String> errors = List.of(
+                "Regla: CAK55, Notificación: Correo electrónico no informado",
+                "Regla: ZZZ99, Rechazo: Una regla sin pista",
+                "Error interno del servicio.");
+        QuarkusTransaction.requiringNew().run(() -> {
+            DocumentEntity doc = DocumentEntity.findById(UUID.fromString(id));
+            doc.status = DocumentStatus.REJECTED;
+            doc.dianErrors = errors;
+        });
+
+        JsonPath dian = api(apiKey)
+                .get("/v1/invoices/" + id)
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath()
+                .setRootPath("dian");
+
+        assertThat(dian.getList("errors")).as("unchanged").isEqualTo(errors);
+        assertThat(dian.getList("rules.code"))
+                .as("texts outside the format are left out")
+                .containsExactly("CAK55", "ZZZ99");
+        assertThat(dian.getString("rules[0].kind")).isEqualTo("NOTIFICATION");
+        assertThat(dian.getString("rules[0].message")).isEqualTo("Correo electrónico no informado");
+        assertThat(dian.getString("rules[0].fixHint.cause")).isEqualTo("El cliente no tiene correo electrónico.");
+        assertThat(dian.getString("rules[0].fixHint.action")).isNotBlank();
+        assertThat(dian.getString("rules[0].fixHint.field")).isEqualTo("customer.email");
+        assertThat(dian.getString("rules[0].fixHint.fixIn")).isEqualTo("CUSTOMER");
+        assertThat(dian.getString("rules[0].fixHint.docsUrl")).isEqualTo("https://cetus-docs.cantte.com/errores#cak55");
+        assertThat(dian.getString("rules[1].kind")).isEqualTo("REJECTION");
+        assertThat(dian.getMap("rules[1]")).containsEntry("fixHint", null);
     }
 
     @Test

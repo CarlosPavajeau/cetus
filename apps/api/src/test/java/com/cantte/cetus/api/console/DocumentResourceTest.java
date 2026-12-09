@@ -147,6 +147,8 @@ class DocumentResourceTest {
         assertThat(invoice.getString("taxes[0].type")).isEqualTo("IVA");
         assertThat(invoice.getDouble("totals.payable")).isEqualTo(119000.0);
         assertThat(invoice.getList("dian.errors")).hasSize(1);
+        assertThat(invoice.getString("dian.rules[0].code")).isEqualTo("FAJ43b");
+        assertThat(invoice.getString("dian.rules[0].fixHint.fixIn")).isEqualTo("ISSUER");
         assertThat(invoice.getList("creditNotes.id")).containsExactly(noteId);
         assertThat(invoice.getString("creditNotes[0].concept")).isEqualTo("CANCELLATION");
         assertThat(invoice.getDouble("balance")).isZero();

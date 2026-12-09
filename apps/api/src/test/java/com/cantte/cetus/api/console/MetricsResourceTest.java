@@ -95,6 +95,7 @@ class MetricsResourceTest {
         assertThat(metrics.rules())
                 .extracting(r -> r.rule() + ":" + r.kind() + ":" + r.documents())
                 .containsExactly("FAJ43b:NOTIFICATION:2", "FAK26:REJECTION:1");
+        assertThat(metrics.rules().getLast().fixHint().field()).isEqualTo("customer.taxLevelCodes");
     }
 
     @Test

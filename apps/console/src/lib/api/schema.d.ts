@@ -3451,9 +3451,36 @@ export interface components {
             statusMessage: string | null;
             /** @description Rechazos y notificaciones de la DIAN, cada uno con su regla, por ejemplo `FAK26`. Una notificación no impide la aceptación. */
             errors: string[];
+            /** @description Las reglas de `errors`, separadas en código, tipo y mensaje, con una pista para corregirlas. Los textos que no siguen el formato de regla de la DIAN solo están en `errors`. */
+            rules: components["schemas"]["DianRule"][];
             /** @description Cuándo la DIAN lo validó. */
             validatedAt: ((string | components["schemas"]["OffsetDateTime"] | null) | null) | components["schemas"]["OffsetDateTime"] | null;
         };
+        /** @description Una regla de la DIAN que el documento no cumplió. */
+        DianRule: {
+            /**
+             * @description Código de la regla.
+             * @example FAK26
+             */
+            code: string;
+            /** @description `REJECTION` impide la aceptación; `NOTIFICATION` no. */
+            kind: components["schemas"]["DianRuleKind"];
+            /**
+             * @description Mensaje de la DIAN.
+             * @example Responsabilidad informada para receptor no valida según lista.
+             */
+            message: string;
+            /** @description Cómo corregirla. Nulo para las reglas que Cetus no explica. */
+            fixHint: components["schemas"]["FixHint"] | null;
+        };
+        /**
+         * @description Tipo de regla de la DIAN.
+         *
+         *     - `REJECTION`: Rechazo: el documento no tiene validez.
+         *     - `NOTIFICATION`: Notificación: no impide la aceptación.
+         * @enum {string}
+         */
+        DianRuleKind: "REJECTION" | "NOTIFICATION";
         /** @enum {string} */
         DisabledReason: "MANUAL" | "AUTOMATIC";
         DocumentCountView: {
@@ -3686,6 +3713,37 @@ export interface components {
              */
             message: string;
         };
+        /** @description Pista para corregir una regla de la DIAN. */
+        FixHint: {
+            /**
+             * @description Causa probable: qué revisa la regla.
+             * @example Una responsabilidad tributaria del cliente no está en la lista de la DIAN.
+             */
+            cause: string;
+            /** @description Qué hacer para corregirla. */
+            action: string;
+            /**
+             * @description Campo de la petición afectado. Nulo si el dato no viaja en la petición.
+             * @example customer.taxLevelCodes
+             */
+            field: string | null;
+            /** @description Dónde está el dato que hay que corregir. Nulo si está solo en la petición o no hay nada que corregir. */
+            fixIn: ((string | components["schemas"]["FixIn"] | null) | null) | components["schemas"]["FixIn"] | null;
+            /**
+             * @description La regla en el catálogo de errores de la documentación.
+             * @example https://cetus-docs.cantte.com/errores#fak26
+             */
+            docsUrl: string;
+        };
+        /**
+         * @description Dónde está el dato que hay que corregir. Nulo si está solo en la petición o no hay nada que corregir.
+         *
+         *     - `ISSUER`: En los datos del emisor.
+         *     - `NUMBERING`: En el rango de numeración del emisor.
+         *     - `CUSTOMER`: En los datos del cliente: `customer` en la petición.
+         * @enum {string}
+         */
+        FixIn: "ISSUER" | "NUMBERING" | "CUSTOMER";
         GrantRequest: {
             planVersionId: components["schemas"]["UUID"];
             /** Format: int32 */
@@ -4710,6 +4768,8 @@ export interface components {
             message: string;
             /** @description The latest verdict that reported it */
             seenAt: components["schemas"]["OffsetDateTime"];
+            /** @description How to fix it; null for the rules Cetus does not explain */
+            fixHint: ((components["schemas"]["FixHint"] | null) | null) | components["schemas"]["FixHint"] | null;
         };
         SameFile: {
             id: components["schemas"]["UUID"];
