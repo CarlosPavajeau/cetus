@@ -3439,6 +3439,13 @@
             },
             "description": "Rechazos y notificaciones de la DIAN, cada uno con su regla, por ejemplo `FAK26`. Una notificación no impide la aceptación."
           },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DianRule"
+            },
+            "description": "Las reglas de `errors`, separadas en código, tipo y mensaje, con una pista para corregirlas. Los textos que no siguen el formato de regla de la DIAN solo están en `errors`."
+          },
           "validatedAt": {
             "description": "Cuándo la DIAN lo validó.",
             "type": [
@@ -3459,8 +3466,58 @@
           "statusCode",
           "statusMessage",
           "errors",
+          "rules",
           "validatedAt"
         ]
+      },
+      "DianRule": {
+        "type": "object",
+        "description": "Una regla de la DIAN que el documento no cumplió.",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Código de la regla.",
+            "examples": [
+              "FAK26"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DianRuleKind"
+          },
+          "message": {
+            "type": "string",
+            "description": "Mensaje de la DIAN.",
+            "examples": [
+              "Responsabilidad informada para receptor no valida según lista."
+            ]
+          },
+          "fixHint": {
+            "description": "Cómo corregirla. Nulo para las reglas que Cetus no explica.",
+            "type": "object",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixHint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "message",
+          "fixHint"
+        ]
+      },
+      "DianRuleKind": {
+        "type": "string",
+        "enum": [
+          "REJECTION",
+          "NOTIFICATION"
+        ],
+        "description": "Tipo de regla de la DIAN.\n\n- `REJECTION`: Rechazo: el documento no tiene validez.\n- `NOTIFICATION`: Notificación: no impide la aceptación."
       },
       "DocumentFileResponse": {
         "description": "Una URL temporal para descargar un archivo del documento.",
@@ -3525,6 +3582,66 @@
           "field",
           "message"
         ]
+      },
+      "FixHint": {
+        "type": "object",
+        "description": "Pista para corregir una regla de la DIAN.",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "description": "Causa probable: qué revisa la regla.",
+            "examples": [
+              "Una responsabilidad tributaria del cliente no está en la lista de la DIAN."
+            ]
+          },
+          "action": {
+            "type": "string",
+            "description": "Qué hacer para corregirla."
+          },
+          "field": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Campo de la petición afectado. Nulo si el dato no viaja en la petición.",
+            "examples": [
+              "customer.taxLevelCodes"
+            ]
+          },
+          "fixIn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "docsUrl": {
+            "type": "string",
+            "description": "La regla en el catálogo de errores de la documentación.",
+            "examples": [
+              "https://cetus-docs.cantte.com/errores#fak26"
+            ]
+          }
+        },
+        "required": [
+          "cause",
+          "action",
+          "field",
+          "fixIn",
+          "docsUrl"
+        ]
+      },
+      "FixIn": {
+        "type": "string",
+        "enum": [
+          "ISSUER",
+          "NUMBERING",
+          "CUSTOMER"
+        ],
+        "description": "Dónde está el dato que hay que corregir. Nulo si no hay nada que corregir en Cetus.\n\n- `ISSUER`: En los datos del emisor.\n- `NUMBERING`: En el rango de numeración del emisor.\n- `CUSTOMER`: En los datos del cliente: `customer` en la petición."
       },
       "IdentificationType": {
         "type": "string",

@@ -310,6 +310,29 @@ Cuando la DIAN rechaza un documento, `dian.errors` trae cada regla que no se cum
 "errors": ["Regla: FAK26, Rechazo: Responsabilidad informada para receptor no valida según lista."]
 ```
 
+`dian.rules` trae las mismas reglas separadas y, para las de esta lista, un `fixHint` con la causa probable,
+qué hacer, el campo de la petición afectado (`field`, nulo si el dato no viaja en la petición), dónde se corrige
+(`fixIn`: `ISSUER`, `NUMBERING` o `CUSTOMER`) y el enlace a su entrada aquí (`docsUrl`):
+
+```json
+"rules": [
+  {
+    "code": "FAK26",
+    "kind": "REJECTION",
+    "message": "Responsabilidad informada para receptor no valida según lista.",
+    "fixHint": {
+      "cause": "Una responsabilidad tributaria del cliente no está en la lista de la DIAN.",
+      "action": "Revisa las responsabilidades del cliente contra su RUT. Si no las conoces, deja solo R-99-PN (no responsable).",
+      "field": "customer.taxLevelCodes",
+      "fixIn": "CUSTOMER",
+      "docsUrl": "https://cetus-docs.cantte.com/errores#fak26"
+    }
+  }
+]
+```
+
+Las reglas sin entrada en esta lista llegan con `fixHint` nulo.
+
 - **Rechazo**: el documento queda `REJECTED` y no tiene validez. Corrige y emite uno **nuevo**, con otra
   `Idempotency-Key`: el rechazado conserva su número, pero no se reenvía.
 - **Notificación**: la DIAN avisa de algo, pero acepta el documento. Conviene corregirlo para las próximas.

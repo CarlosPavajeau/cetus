@@ -3,6 +3,7 @@ package com.cantte.cetus.api.metrics;
 import static com.cantte.cetus.persistence.NativeColumns.toLocalDate;
 import static com.cantte.cetus.persistence.NativeColumns.toOffsetDateTime;
 
+import com.cantte.cetus.api.invoices.InvoiceResponse;
 import com.cantte.cetus.api.metrics.MetricsViews.AlertsView;
 import com.cantte.cetus.api.metrics.MetricsViews.AmountView;
 import com.cantte.cetus.api.metrics.MetricsViews.CertificateAlertView;
@@ -14,6 +15,7 @@ import com.cantte.cetus.api.metrics.MetricsViews.RangeAlertView;
 import com.cantte.cetus.api.metrics.MetricsViews.RuleView;
 import com.cantte.cetus.api.metrics.MetricsViews.StatusCountsView;
 import com.cantte.cetus.api.metrics.MetricsViews.ValidationTimeView;
+import com.cantte.cetus.domain.dian.DianFixHints;
 import com.cantte.cetus.domain.dian.DianRule;
 import com.cantte.cetus.domain.dian.DianTime;
 import com.cantte.cetus.domain.model.DocumentStatus;
@@ -167,7 +169,10 @@ public class ConsoleMetrics {
                         DianRule.Kind.valueOf((String) row[1]),
                         count(row[2]),
                         (String) row[3],
-                        toOffsetDateTime(row[4])))
+                        toOffsetDateTime(row[4]),
+                        DianFixHints.of((String) row[0])
+                                .map(InvoiceResponse.FixHintView::of)
+                                .orElse(null)))
                 .toList();
     }
 

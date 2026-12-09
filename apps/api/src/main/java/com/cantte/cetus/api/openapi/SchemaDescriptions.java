@@ -106,7 +106,22 @@ final class SchemaDescriptions {
                                     "COMPLAINED", "El destinatario la marcó como correo no deseado.",
                                     "SKIPPED", "No se envió: no había a quién enviarla.",
                                     "FAILED", "El proveedor de correo la rechazó."))),
-            Map.entry("Channel", new EnumDescription("Canal de entrega.", ordered("EMAIL", "Correo electrónico."))));
+            Map.entry("Channel", new EnumDescription("Canal de entrega.", ordered("EMAIL", "Correo electrónico."))),
+            Map.entry(
+                    "DianRuleKind",
+                    new EnumDescription(
+                            "Tipo de regla de la DIAN.",
+                            ordered(
+                                    "REJECTION", "Rechazo: el documento no tiene validez.",
+                                    "NOTIFICATION", "Notificación: no impide la aceptación."))),
+            Map.entry(
+                    "FixIn",
+                    new EnumDescription(
+                            "Dónde está el dato que hay que corregir. Nulo si no hay nada que corregir en Cetus.",
+                            ordered(
+                                    "ISSUER", "En los datos del emisor.",
+                                    "NUMBERING", "En el rango de numeración del emisor.",
+                                    "CUSTOMER", "En los datos del cliente: `customer` en la petición."))));
 
     /** Members of the domain's Address, which responses return as is. */
     private static final Map<String, Map<String, String>> PROPERTIES = Map.of(

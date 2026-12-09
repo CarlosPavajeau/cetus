@@ -1,5 +1,6 @@
 package com.cantte.cetus.api.metrics;
 
+import com.cantte.cetus.api.invoices.InvoiceResponse;
 import com.cantte.cetus.domain.dian.DianRule;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
@@ -49,7 +50,10 @@ public final class MetricsViews {
             String message,
 
             @Schema(description = "The latest verdict that reported it")
-            OffsetDateTime seenAt) {}
+            OffsetDateTime seenAt,
+
+            @Schema(nullable = true, description = "How to fix it; null for the rules Cetus does not explain")
+            InvoiceResponse.FixHintView fixHint) {}
 
     @Schema(description = "An environment's documents issued in a period, by issue date in Colombia")
     public record MetricsView(

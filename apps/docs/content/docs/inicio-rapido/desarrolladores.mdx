@@ -169,7 +169,13 @@ Cetus: 100 000 más el 19 % de IVA.
         "taxInclusive": 119000.0,
         "payable": 119000.0
     },
-    "dian": { "statusCode": null, "statusMessage": null, "errors": [], "validatedAt": null }
+    "dian": {
+        "statusCode": null,
+        "statusMessage": null,
+        "errors": [],
+        "rules": [],
+        "validatedAt": null
+    }
 }
 ```
 
@@ -198,6 +204,7 @@ curl https://cetus-api.cantte.com/v1/invoices/01a173bd-8875-7f02-8af1-d763beec85
         "statusCode": "00",
         "statusMessage": "Procesado Correctamente.",
         "errors": [],
+        "rules": [],
         "validatedAt": "2026-10-25T15:46:07.126756Z"
     }
 }

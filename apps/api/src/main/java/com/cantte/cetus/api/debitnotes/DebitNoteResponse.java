@@ -77,8 +77,7 @@ public record DebitNoteResponse(
                 note.correctionDescription,
                 new InvoiceResponse.Totals(
                         note.lineExtensionAmount, note.taxExclusiveAmount, note.taxInclusiveAmount, note.payableAmount),
-                new InvoiceResponse.Dian(
-                        note.dianStatusCode, note.dianStatusMessage, List.copyOf(note.dianErrors), note.validatedAt),
+                InvoiceResponse.Dian.of(note.dianStatusCode, note.dianStatusMessage, note.dianErrors, note.validatedAt),
                 note.externalReference,
                 note.createdAt,
                 DeliveryView.of(note.id));

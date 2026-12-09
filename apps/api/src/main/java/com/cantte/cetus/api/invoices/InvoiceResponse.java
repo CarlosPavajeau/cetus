@@ -1,6 +1,9 @@
 package com.cantte.cetus.api.invoices;
 
 import com.cantte.cetus.api.documents.DeliveryView;
+import com.cantte.cetus.domain.dian.DianFixHints;
+import com.cantte.cetus.domain.dian.DianRule;
+import com.cantte.cetus.domain.dian.FixHint;
 import com.cantte.cetus.domain.model.CreditNoteConcept;
 import com.cantte.cetus.domain.model.DebitNoteConcept;
 import com.cantte.cetus.domain.model.DocumentStatus;
@@ -92,8 +95,87 @@ public record InvoiceResponse(
                             + "Una notificación no impide la aceptación.")
             List<String> errors,
 
+            @Schema(
+                    description = "Las reglas de `errors`, separadas en código, tipo y mensaje, con una pista para "
+                            + "corregirlas. Los textos que no siguen el formato de regla de la DIAN solo están en "
+                            + "`errors`.")
+            List<Rule> rules,
+
             @Schema(nullable = true, description = "Cuándo la DIAN lo validó.")
-            OffsetDateTime validatedAt) {}
+            OffsetDateTime validatedAt) {
+
+        public static Dian of(
+                String statusCode, String statusMessage, List<String> errors, OffsetDateTime validatedAt) {
+            List<String> all = errors == null ? List.of() : List.copyOf(errors);
+            List<Rule> rules = all.stream()
+                    .flatMap(error -> DianRule.parse(error).stream())
+                    .map(Rule::of)
+                    .toList();
+            return new Dian(statusCode, statusMessage, all, rules, validatedAt);
+        }
+    }
+
+    @Schema(name = "DianRule", description = "Una regla de la DIAN que el documento no cumplió.")
+    public record Rule(
+            @Schema(description = "Código de la regla.", example = "FAK26")
+            String code,
+
+            @Schema(description = "`REJECTION` impide la aceptación; `NOTIFICATION` no.")
+            DianRuleKind kind,
+
+            @Schema(
+                    description = "Mensaje de la DIAN.",
+                    example = "Responsabilidad informada para receptor no valida según lista.")
+            String message,
+
+            @Schema(nullable = true, description = "Cómo corregirla. Nulo para las reglas que Cetus no explica.")
+            FixHintView fixHint) {
+
+        static Rule of(DianRule rule) {
+            return new Rule(
+                    rule.code(),
+                    DianRuleKind.valueOf(rule.kind().name()),
+                    rule.message(),
+                    DianFixHints.of(rule.code()).map(FixHintView::of).orElse(null));
+        }
+    }
+
+    /** The domain's {@link DianRule.Kind}, under a name of its own in the spec. */
+    public enum DianRuleKind {
+        REJECTION,
+        NOTIFICATION
+    }
+
+    @Schema(name = "FixHint", description = "Pista para corregir una regla de la DIAN.")
+    public record FixHintView(
+            @Schema(
+                    description = "Causa probable: qué revisa la regla.",
+                    example = "Una responsabilidad tributaria del cliente no está en la lista de la DIAN.")
+            String cause,
+
+            @Schema(description = "Qué hacer para corregirla.")
+            String action,
+
+            @Schema(
+                    nullable = true,
+                    description = "Campo de la petición afectado. Nulo si el dato no viaja en la petición.",
+                    example = "customer.taxLevelCodes")
+            String field,
+
+            @Schema(
+                    nullable = true,
+                    description = "Dónde está el dato que hay que corregir. Nulo si no hay nada que corregir en Cetus.")
+            FixHint.FixIn fixIn,
+
+            @Schema(
+                    description = "La regla en el catálogo de errores de la documentación.",
+                    example = "https://cetus-docs.cantte.com/errores#fak26")
+            String docsUrl) {
+
+        public static FixHintView of(FixHint hint) {
+            return new FixHintView(hint.cause(), hint.action(), hint.field(), hint.fixIn(), hint.docsUrl());
+        }
+    }
 
     @Schema(description = "Una nota crédito de la factura.")
     public record CreditNoteSummary(
@@ -176,7 +258,7 @@ public record InvoiceResponse(
                 doc.issueDate,
                 doc.currency,
                 new Totals(doc.lineExtensionAmount, doc.taxExclusiveAmount, doc.taxInclusiveAmount, doc.payableAmount),
-                new Dian(doc.dianStatusCode, doc.dianStatusMessage, List.copyOf(doc.dianErrors), doc.validatedAt),
+                Dian.of(doc.dianStatusCode, doc.dianStatusMessage, doc.dianErrors, doc.validatedAt),
                 doc.externalReference,
                 doc.createdAt,
                 creditNotes,

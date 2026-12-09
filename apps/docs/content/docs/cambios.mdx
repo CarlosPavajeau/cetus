@@ -6,6 +6,13 @@ description: Los cambios de la API, del más reciente al más antiguo.
 Los cambios de la API `/v1`, del más reciente al más antiguo. Ver [Versionado](/versionado) para saber
 cuáles pueden llegar sin aviso.
 
+## 2026-12-09
+
+- `dian.rules` en facturas, notas crédito y notas débito: cada regla de `dian.errors` con su `code`, su `kind`
+  (`REJECTION` o `NOTIFICATION`), el mensaje de la DIAN y, para las más frecuentes, un `fixHint` con la causa
+  probable, qué hacer, el campo de la petición afectado y el enlace a la documentación. `dian.errors` no cambia.
+  Ver [Reglas de la DIAN](/errores#reglas-de-la-dian).
+
 ## 2026-12-03
 
 - Lotes de facturas por API: `POST /v1/invoice-batches` recibe hasta 1000 facturas con validación completa,

@@ -153,8 +153,7 @@ public final class DocumentViews {
                             .toList(),
                     new InvoiceResponse.Totals(
                             doc.lineExtensionAmount, doc.taxExclusiveAmount, doc.taxInclusiveAmount, doc.payableAmount),
-                    new InvoiceResponse.Dian(
-                            doc.dianStatusCode, doc.dianStatusMessage, List.copyOf(doc.dianErrors), doc.validatedAt),
+                    InvoiceResponse.Dian.of(doc.dianStatusCode, doc.dianStatusMessage, doc.dianErrors, doc.validatedAt),
                     doc.externalReference,
                     doc.createdAt,
                     invoice ? DocumentNote.of(doc.id, DocumentType.CREDIT_NOTE) : List.of(),
