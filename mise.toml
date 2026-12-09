@@ -134,6 +134,11 @@ description = "Write the batch invoicing template (apps/console/public/plantilla
 tools = { uv = "0.13.7" }
 run = "uv run --no-project --python 3.13 --with openpyxl==3.1.5 scripts/batch-template.py"
 
+[tasks.dian-code-lists]
+description = "Write the DIAN annex code lists (modules/domain DianCodeTables) from the toolbox spreadsheets with scripts/dian-code-lists.py"
+tools = { uv = "0.13.7" }
+run = "uv run --no-project --python 3.13 --with openpyxl==3.1.5 scripts/dian-code-lists.py"
+
 [tasks.security-scan]
 description = "Scan dependencies, secrets and Dockerfiles with Trivy, as the Security check does on every PR"
 run = "scripts/security-scan.sh repo"

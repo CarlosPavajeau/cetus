@@ -10,9 +10,19 @@ class DianCodeListsTest {
     @Test
     void unitsKeepTheLeadingZerosTheSpreadsheetDrops() {
         assertThat(DianCodeLists.isUnit("94")).isTrue();
-        assertThat(DianCodeLists.isUnit("04")).isTrue();
-        assertThat(DianCodeLists.isUnit("4")).isFalse();
+        assertThat(DianCodeLists.isUnit("05")).isTrue();
+        assertThat(DianCodeLists.isUnit("5")).isFalse();
         assertThat(DianCodeLists.isUnit("ZZZ")).isFalse();
+    }
+
+    @Test
+    void unitsTheSpreadsheetTranslatedAreBackToTheirRec20Codes() {
+        assertThat(DianCodeLists.isUnit("AS")).isTrue();
+        assertThat(DianCodeLists.isUnit("MON")).isTrue();
+        assertThat(DianCodeLists.isUnit("NMI")).isTrue();
+        assertThat(DianCodeLists.isUnit("4O")).isTrue();
+        assertThat(DianCodeLists.isUnit("COMO")).isFalse();
+        assertThat(DianCodeLists.isUnit("LUN")).isFalse();
     }
 
     @Test
