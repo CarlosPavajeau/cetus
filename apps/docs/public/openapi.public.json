@@ -3482,6 +3482,8 @@
             ]
           },
           "kind": {
+            "description": "`REJECTION` impide la aceptación; `NOTIFICATION` no.",
+            "type": "string",
             "$ref": "#/components/schemas/DianRuleKind"
           },
           "message": {
@@ -3609,6 +3611,11 @@
             ]
           },
           "fixIn": {
+            "description": "Dónde está el dato que hay que corregir. Nulo si no hay nada que corregir en Cetus.",
+            "type": [
+              "string",
+              "null"
+            ],
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FixIn"

@@ -3463,6 +3463,7 @@ export interface components {
              * @example FAK26
              */
             code: string;
+            /** @description `REJECTION` impide la aceptación; `NOTIFICATION` no. */
             kind: components["schemas"]["DianRuleKind"];
             /**
              * @description Mensaje de la DIAN.
@@ -3726,7 +3727,8 @@ export interface components {
              * @example customer.taxLevelCodes
              */
             field: string | null;
-            fixIn: components["schemas"]["FixIn"] | null;
+            /** @description Dónde está el dato que hay que corregir. Nulo si no hay nada que corregir en Cetus. */
+            fixIn: ((string | components["schemas"]["FixIn"] | null) | null) | components["schemas"]["FixIn"] | null;
             /**
              * @description La regla en el catálogo de errores de la documentación.
              * @example https://cetus-docs.cantte.com/errores#fak26
