@@ -1,6 +1,7 @@
 package com.cantte.cetus.domain.calc;
 
 import com.cantte.cetus.domain.DomainException;
+import com.cantte.cetus.domain.dian.DianCodeLists;
 import com.cantte.cetus.domain.model.LineInput;
 import com.cantte.cetus.domain.model.TaxType;
 import java.math.BigDecimal;
@@ -103,15 +104,25 @@ public final class InvoiceCalculator {
             throw new DomainException(
                     "line_quantity_invalid", "Line " + lineNumber + " quantity must be greater than zero");
         }
-        if (input.unitPrice() == null || input.unitPrice().signum() < 0) {
-            throw new DomainException("line_price_invalid", "Line " + lineNumber + " unit price cannot be negative");
+        // The DIAN rejects a line worth zero without a reference price (FAW01), which Cetus does not send.
+        if (input.unitPrice() == null || input.unitPrice().signum() <= 0) {
+            throw new DomainException(
+                    "line_price_invalid", "Line " + lineNumber + " unit price must be greater than zero");
+        }
+        if (!DianCodeLists.isUnit(input.unitCode())) {
+            throw new DomainException(
+                    "line_unit_invalid",
+                    "Line " + lineNumber + " unit " + input.unitCode() + " is not in the DIAN's list (table 13.3.6)");
         }
         for (LineInput.LineTax tax : input.taxes()) {
             if (tax.type() == null
                     || tax.percent() == null
                     || tax.percent().signum() < 0
-                    || tax.percent().compareTo(HUNDRED) > 0) {
-                throw new DomainException("line_tax_invalid", "Line " + lineNumber + " has an invalid tax");
+                    || tax.percent().compareTo(HUNDRED) > 0
+                    || !DianCodeLists.isRate(tax.type(), tax.percent())) {
+                throw new DomainException(
+                        "line_tax_invalid",
+                        "Line " + lineNumber + " has an invalid tax: IVA takes 0, 5, 16 or 19 %; INC 2, 4, 8 or 16 %");
             }
         }
     }
