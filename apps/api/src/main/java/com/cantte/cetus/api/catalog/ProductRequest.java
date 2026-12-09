@@ -22,7 +22,10 @@ public record ProductRequest(
         @Schema(description = "Descripción.", example = "Caja de guantes de nitrilo") @NotBlank @Size(max = 300)
         String description,
 
-        @Schema(description = "Código de unidad de medida de la DIAN. Por defecto, `94` (unidad).", example = "94")
+        @Schema(
+                description =
+                        "Código de unidad de medida de la DIAN (tabla 13.3.6 del anexo). Por defecto, `94` (unidad).",
+                example = "94")
         @Pattern(regexp = InvoiceRequest.DIAN_CODE)
         String unitCode,
 

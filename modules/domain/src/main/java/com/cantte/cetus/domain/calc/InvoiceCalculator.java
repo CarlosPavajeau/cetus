@@ -1,6 +1,7 @@
 package com.cantte.cetus.domain.calc;
 
 import com.cantte.cetus.domain.DomainException;
+import com.cantte.cetus.domain.dian.DianCodeLists;
 import com.cantte.cetus.domain.model.LineInput;
 import com.cantte.cetus.domain.model.TaxType;
 import java.math.BigDecimal;
@@ -25,6 +26,18 @@ public final class InvoiceCalculator {
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999999999999.99");
 
     public CalculationResult calculate(List<LineInput> inputs) {
+        return calculate(inputs, true);
+    }
+
+    /**
+     * Lines copied from a document the DIAN already accepted, such as a cancellation's: the DIAN's unit and rate
+     * lists are not checked, since a rate it only notified about (FAX14) must not block the reversal.
+     */
+    public CalculationResult recalculate(List<LineInput> inputs) {
+        return calculate(inputs, false);
+    }
+
+    private CalculationResult calculate(List<LineInput> inputs, boolean dianLists) {
         if (inputs == null || inputs.isEmpty()) {
             throw new DomainException("lines_required", "The document must have at least one line");
         }
@@ -37,7 +50,7 @@ public final class InvoiceCalculator {
         for (int i = 0; i < inputs.size(); i++) {
             LineInput input = inputs.get(i);
             int lineNumber = i + 1;
-            validate(input, lineNumber);
+            validate(input, lineNumber, dianLists);
 
             BigDecimal lineExtension = Amounts.round(input.quantity().multiply(input.unitPrice()));
             List<TaxAmount> lineTaxes = new ArrayList<>();
@@ -95,7 +108,7 @@ public final class InvoiceCalculator {
         return new CalculationResult(List.copyOf(lines), taxTotals, totals);
     }
 
-    private static void validate(LineInput input, int lineNumber) {
+    private static void validate(LineInput input, int lineNumber, boolean dianLists) {
         if (input.description() == null || input.description().isBlank()) {
             throw new DomainException("line_description_required", "Line " + lineNumber + " needs a description");
         }
@@ -103,15 +116,25 @@ public final class InvoiceCalculator {
             throw new DomainException(
                     "line_quantity_invalid", "Line " + lineNumber + " quantity must be greater than zero");
         }
-        if (input.unitPrice() == null || input.unitPrice().signum() < 0) {
-            throw new DomainException("line_price_invalid", "Line " + lineNumber + " unit price cannot be negative");
+        // The DIAN rejects a line worth zero without a reference price (FAW01), which Cetus does not send.
+        if (input.unitPrice() == null || input.unitPrice().signum() <= 0) {
+            throw new DomainException(
+                    "line_price_invalid", "Line " + lineNumber + " unit price must be greater than zero");
+        }
+        if (dianLists && !DianCodeLists.isUnit(input.unitCode())) {
+            throw new DomainException(
+                    "line_unit_invalid",
+                    "Line " + lineNumber + " unit " + input.unitCode() + " is not in the DIAN's list (table 13.3.6)");
         }
         for (LineInput.LineTax tax : input.taxes()) {
             if (tax.type() == null
                     || tax.percent() == null
                     || tax.percent().signum() < 0
-                    || tax.percent().compareTo(HUNDRED) > 0) {
-                throw new DomainException("line_tax_invalid", "Line " + lineNumber + " has an invalid tax");
+                    || tax.percent().compareTo(HUNDRED) > 0
+                    || (dianLists && !DianCodeLists.isRate(tax.type(), tax.percent()))) {
+                throw new DomainException(
+                        "line_tax_invalid",
+                        "Line " + lineNumber + " has an invalid tax: IVA takes 0, 5, 16 or 19 %; INC 2, 4, 8 or 16 %");
             }
         }
     }

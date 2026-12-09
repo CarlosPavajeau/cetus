@@ -4,6 +4,7 @@ import com.cantte.cetus.api.documents.DocumentDrafts;
 import com.cantte.cetus.domain.DomainException;
 import com.cantte.cetus.domain.calc.CalculationResult;
 import com.cantte.cetus.domain.calc.InvoiceCalculator;
+import com.cantte.cetus.domain.dian.DianCodeLists;
 import com.cantte.cetus.domain.dian.NitCheckDigit;
 import com.cantte.cetus.domain.model.Address;
 import com.cantte.cetus.domain.model.DocumentType;
@@ -37,10 +38,11 @@ public class InvoiceService {
         IssuerEntity issuer = resolveIssuer(accountId, environment, request.issuerId());
         drafts.ensureReady(issuer, environment);
 
+        String currency = currency(request.currency());
         CalculationResult calculation = calculator.calculate(toLines(request.lines()));
         DocumentEntity doc = drafts.draft(accountId, issuer, environment, DocumentType.INVOICE, calculation);
         doc.dueDate = request.payment().dueDate();
-        doc.currency = request.currency() != null ? request.currency() : "COP";
+        doc.currency = currency;
         doc.customer = toParty(request.customer());
         doc.payment = toPayment(request.payment());
         doc.notes = request.notes() == null ? List.of() : List.copyOf(request.notes());
@@ -92,6 +94,18 @@ public class InvoiceService {
                 .toList();
     }
 
+    /**
+     * The document's currency: COP when the request names none. Any other is refused, since Cetus sends no exchange
+     * rate (PaymentExchangeRate) and the DIAN rejects the document (FAD15a).
+     */
+    public static String currency(String requested) {
+        if (requested == null || requested.equals("COP")) {
+            return "COP";
+        }
+        throw new DomainException(
+                "currency_not_supported", "Only COP is supported; " + requested + " needs an exchange rate");
+    }
+
     /** Validates the customer and normalizes it as documents store it, with the NIT check digit computed. */
     public static Party toParty(InvoiceRequest.Customer customer) {
         if (!customer.identificationNumber().matches(identificationPattern(customer.identificationType()))) {
@@ -115,6 +129,15 @@ public class InvoiceService {
                         ? List.of("R-99-PN")
                         : customer.taxLevelCodes();
         Address address = customer.address() == null ? null : customer.address().toAddress();
+        // In Colombia the DIAN checks the address against DIVIPOLA (FAK09, FAK29, CDG01).
+        if (address != null
+                && address.countryCode().equals("CO")
+                && !DianCodeLists.isMunicipality(address.municipalityCode(), address.departmentCode())) {
+            throw new DomainException(
+                    "customer_address_invalid",
+                    "Municipality " + address.municipalityCode() + " is not a DIVIPOLA municipality of department "
+                            + address.departmentCode());
+        }
         return new Party(
                 customer.personType(),
                 customer.identificationType(),
@@ -145,6 +168,11 @@ public class InvoiceService {
     public static PaymentInfo toPayment(InvoiceRequest.Payment payment) {
         if (payment.method() == InvoiceRequest.PaymentMethod.CREDIT && payment.dueDate() == null) {
             throw new DomainException("payment_due_date_required", "Credit payments require a due date");
+        }
+        if (!DianCodeLists.isPaymentMeans(payment.meansCode())) {
+            throw new DomainException(
+                    "payment_means_invalid",
+                    "Payment means " + payment.meansCode() + " is not in the DIAN's list (table 13.3.4.2)");
         }
         String methodId = payment.method() == InvoiceRequest.PaymentMethod.CASH ? "1" : "2";
         return new PaymentInfo(methodId, payment.meansCode(), payment.dueDate());

@@ -2400,7 +2400,7 @@ export interface components {
         /** @description Una dirección. Los códigos son los de DIVIPOLA para Colombia. */
         AddressInput: {
             /**
-             * @description Código DIVIPOLA del municipio.
+             * @description Código DIVIPOLA del municipio (tabla 13.4.3 del anexo) cuando el país es `CO`.
              * @example 11001
              */
             municipalityCode: string;
@@ -2410,7 +2410,7 @@ export interface components {
              */
             cityName: string;
             /**
-             * @description Código DIVIPOLA del departamento.
+             * @description Código DIVIPOLA del departamento: los dos primeros dígitos del municipio.
              * @example 11
              */
             departmentCode: string;
@@ -2726,7 +2726,7 @@ export interface components {
              * @example ARR-2026-11-001
              */
             reference: string;
-            /** @description Moneda ISO 4217. Por defecto, `COP`. */
+            /** @description Moneda ISO 4217. Por ahora solo `COP`, el valor por defecto. */
             currency?: string;
             /** @description El adquiriente: a quien se le factura. */
             customer: components["schemas"]["BatchCustomer"];
@@ -2751,7 +2751,7 @@ export interface components {
              * @example 1
              */
             quantity: number;
-            /** @description Código de unidad de medida de la DIAN. Por defecto, `94` (unidad). */
+            /** @description Código de unidad de medida de la DIAN (tabla 13.3.6 del anexo). Por defecto, `94` (unidad). */
             unitCode?: string;
             /** @description Precio unitario antes de impuestos. Obligatorio si el producto no está en el catálogo. */
             unitPrice?: number;
@@ -3950,7 +3950,7 @@ export interface components {
              */
             externalReference?: string;
             /**
-             * @description Moneda ISO 4217. Por defecto, `COP`.
+             * @description Moneda ISO 4217. Por ahora solo `COP`, el valor por defecto.
              * @example COP
              */
             currency?: string;
@@ -4104,7 +4104,7 @@ export interface components {
              */
             quantity: number;
             /**
-             * @description Código de unidad de medida de la DIAN. Por defecto, `94` (unidad).
+             * @description Código de unidad de medida de la DIAN (tabla 13.3.6 del anexo). Por defecto, `94` (unidad).
              * @example 94
              */
             unitCode?: string;
@@ -4518,7 +4518,7 @@ export interface components {
              */
             description: string;
             /**
-             * @description Código de unidad de medida de la DIAN. Por defecto, `94` (unidad).
+             * @description Código de unidad de medida de la DIAN (tabla 13.3.6 del anexo). Por defecto, `94` (unidad).
              * @example 94
              */
             unitCode?: string;

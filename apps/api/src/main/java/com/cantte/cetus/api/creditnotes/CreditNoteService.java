@@ -38,7 +38,10 @@ public class CreditNoteService {
                 IssuerEntity.findForAccount(accountId, invoice.issuerId).orElseThrow();
         drafts.ensureReady(issuer, environment);
 
-        CalculationResult calculation = calculator.calculate(lines(request, invoice));
+        boolean copied = request.lines() == null || request.lines().isEmpty();
+        List<LineInput> lines = lines(request, invoice);
+        // A cancellation without lines copies the accepted invoice's, which the DIAN already took.
+        CalculationResult calculation = copied ? calculator.recalculate(lines) : calculator.calculate(lines);
         BigDecimal balance = DocumentEntity.creditableBalance(invoice);
         if (calculation.totals().payableAmount().compareTo(balance) > 0) {
             throw new DomainException(

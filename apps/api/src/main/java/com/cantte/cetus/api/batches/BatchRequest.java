@@ -50,7 +50,8 @@ public record BatchRequest(
             @Pattern(regexp = "[^\\p{Cntrl}]*")
             String reference,
 
-            @Schema(description = "Moneda ISO 4217. Por defecto, `COP`.") @Pattern(regexp = "[A-Z]{3}")
+            @Schema(description = "Moneda ISO 4217. Por ahora solo `COP`, el valor por defecto.")
+            @Pattern(regexp = "[A-Z]{3}")
             String currency,
 
             @Schema(description = "El adquiriente: a quien se le factura.") @NotNull @Valid
@@ -136,7 +137,9 @@ public record BatchRequest(
             @Digits(integer = 14, fraction = 6)
             BigDecimal quantity,
 
-            @Schema(description = "Código de unidad de medida de la DIAN. Por defecto, `94` (unidad).")
+            @Schema(
+                    description =
+                            "Código de unidad de medida de la DIAN (tabla 13.3.6 del anexo). Por defecto, `94` (unidad).")
             @Pattern(regexp = InvoiceRequest.DIAN_CODE)
             String unitCode,
 

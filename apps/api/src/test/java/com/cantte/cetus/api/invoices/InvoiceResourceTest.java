@@ -470,6 +470,81 @@ class InvoiceResourceTest {
     }
 
     @Test
+    void whatTheDianAlwaysRejectsIsRefusedBeforeItTakesANumber() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        ConsoleFixtures.bootstrap(user, "Dian lists SAS");
+        String issuerId = ConsoleFixtures.onboard(user).issuerId();
+        String apiKey = testKey(user);
+        Map<String, Object> bogota = Map.of(
+                "municipalityCode", "11001",
+                "cityName", "Bogotá, D.C.",
+                "departmentCode", "11",
+                "departmentName", "Bogotá",
+                "line", "Calle 1 # 2-3");
+
+        Map<String, Object> usd = invoice(issuerId);
+        usd.put("currency", "USD");
+        Map<String, Object> means = invoice(issuerId);
+        means.put("payment", Map.of("method", "CASH", "meansCode", "ZZ"));
+        Map<String, Object> zero = withLine(issuerId, Map.of("unitPrice", 0));
+        Map<String, Object> unit = withLine(issuerId, Map.of("unitCode", "ZZZ"));
+        Map<String, Object> rate = withLine(issuerId, Map.of("taxes", List.of(Map.of("type", "IVA", "percent", 7))));
+        Map<String, Object> unknownTown =
+                invoiceWithCustomer(issuerId, Map.of("address", with(bogota, "municipalityCode", "99999")));
+        Map<String, Object> otherDepartment =
+                invoiceWithCustomer(issuerId, Map.of("address", with(bogota, "departmentCode", "05")));
+
+        Map<String, Map<String, Object>> cases = new java.util.LinkedHashMap<>();
+        cases.put("currency_not_supported", usd);
+        cases.put("payment_means_invalid", means);
+        cases.put("line_price_invalid", zero);
+        cases.put("line_unit_invalid", unit);
+        cases.put("line_tax_invalid", rate);
+        cases.put("customer_address_invalid", unknownTown);
+        cases.forEach((code, invoice) -> refused(apiKey, invoice, code));
+        refused(apiKey, otherDepartment, "customer_address_invalid");
+
+        // Outside Colombia the DIVIPOLA list does not apply.
+        Map<String, Object> abroad = with(with(bogota, "municipalityCode", "99999"), "countryCode", "VE");
+        String first = api(apiKey)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .body(invoiceWithCustomer(issuerId, Map.of("address", abroad)))
+                .post("/v1/invoices")
+                .then()
+                .statusCode(202)
+                .extract()
+                .path("number");
+        assertThat(first)
+                .as("no refused request took a number: the range starts at 990000000")
+                .isEqualTo("SETP990000000");
+    }
+
+    private static void refused(String apiKey, Map<String, Object> invoice, String code) {
+        api(apiKey)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .body(invoice)
+                .post("/v1/invoices")
+                .then()
+                .statusCode(422)
+                .body("code", equalTo(code));
+    }
+
+    private static Map<String, Object> withLine(String issuerId, Map<String, Object> fields) {
+        Map<String, Object> invoice = invoice(issuerId);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> line = new HashMap<>(((List<Map<String, Object>>) invoice.get("lines")).getFirst());
+        line.putAll(fields);
+        invoice.put("lines", List.of(line));
+        return invoice;
+    }
+
+    private static Map<String, Object> with(Map<String, Object> map, String key, Object value) {
+        Map<String, Object> copy = new HashMap<>(map);
+        copy.put(key, value);
+        return copy;
+    }
+
+    @Test
     void listsAndTheIdempotencyKeyAreBounded() {
         ConsoleUser user = ConsoleUser.newOrganization();
         ConsoleFixtures.bootstrap(user, "Bounds SAS");

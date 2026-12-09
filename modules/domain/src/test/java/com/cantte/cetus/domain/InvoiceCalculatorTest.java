@@ -57,6 +57,66 @@ class InvoiceCalculatorTest {
     }
 
     @Test
+    void aLineNeedsAPriceAboveZero() {
+        assertThat(code(line("94", "0", tax(TaxType.IVA, "19")))).isEqualTo("line_price_invalid");
+    }
+
+    @Test
+    void aLineNeedsAUnitFromTheDianList() {
+        assertThat(code(line("ZZZ", "1000", tax(TaxType.IVA, "19")))).isEqualTo("line_unit_invalid");
+        assertThat(calculator
+                        .calculate(List.of(line("KGM", "1000", tax(TaxType.IVA, "19"))))
+                        .lines())
+                .hasSize(1);
+    }
+
+    @Test
+    void ivaAndIncTakeOnlyTheRatesTheDianAdmits() {
+        assertThat(code(line("94", "1000", tax(TaxType.IVA, "7")))).isEqualTo("line_tax_invalid");
+        assertThat(code(line("94", "1000", tax(TaxType.INC, "3")))).isEqualTo("line_tax_invalid");
+        assertThat(calculator
+                        .calculate(List.of(
+                                line("94", "1000", tax(TaxType.IVA, "19.00")),
+                                line("94", "1000", tax(TaxType.INC, "8")),
+                                line("94", "1000", tax(TaxType.ICA, "0.966"))))
+                        .lines())
+                .as("ICA has no list")
+                .hasSize(3);
+    }
+
+    @Test
+    void linesCopiedFromAnAcceptedDocumentSkipTheDianLists() {
+        // An invoice the DIAN accepted with a notification (FAX14) can still be cancelled with its own lines.
+        LineInput accepted = line("94", "1000", tax(TaxType.IVA, "7"));
+
+        assertThat(calculator.recalculate(List.of(accepted)).taxAmount(TaxType.IVA))
+                .isEqualByComparingTo("70.00");
+        assertThatThrownBy(() -> calculator.recalculate(List.of(line("94", "0", tax(TaxType.IVA, "19")))))
+                .as("the other checks still apply")
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).code())
+                .isEqualTo("line_price_invalid");
+    }
+
+    /** The code the calculator refuses the line with; null when it takes it. */
+    private String code(LineInput line) {
+        try {
+            calculator.calculate(List.of(line));
+            return null;
+        } catch (DomainException e) {
+            return e.code();
+        }
+    }
+
+    private static LineInput line(String unit, String price, LineInput.LineTax tax) {
+        return new LineInput("A1", "Consultoría", BigDecimal.ONE, unit, new BigDecimal(price), List.of(tax));
+    }
+
+    private static LineInput.LineTax tax(TaxType type, String percent) {
+        return new LineInput.LineTax(type, new BigDecimal(percent));
+    }
+
+    @Test
     void computesNitCheckDigit() {
         // DIAN's own NIT: 800197268-4
         assertThat(NitCheckDigit.compute("800197268")).isEqualTo("4");

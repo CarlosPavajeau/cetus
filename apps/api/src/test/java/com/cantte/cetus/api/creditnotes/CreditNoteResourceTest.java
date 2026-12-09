@@ -63,6 +63,26 @@ class CreditNoteResourceTest {
     }
 
     @Test
+    void anInvoiceAcceptedWithARateOutsideTheDianListCanStillBeCancelled() {
+        Issuer issuer = issuer("Old rate SAS");
+        JsonPath invoice = acceptedInvoice(issuer);
+        // The DIAN accepts a rate outside table 13.3.11 with a notification (FAX14); Cetus refuses it since then.
+        QuarkusTransaction.requiringNew()
+                .run(() -> DocumentEntity.<DocumentEntity>findById(UUID.fromString(invoice.getString("id")))
+                        .taxes
+                        .forEach(tax -> tax.percent = new java.math.BigDecimal("7.00")));
+
+        JsonPath note = create(issuer.apiKey(), cancellation(invoice.getString("id")))
+                .then()
+                .statusCode(202)
+                .extract()
+                .jsonPath();
+
+        assertThat(note.getDouble("totals.payable")).isEqualTo(107000.0);
+        create(issuer.apiKey(), partial(invoice.getString("id"), 1000)).then().statusCode(202);
+    }
+
+    @Test
     void aPartialNoteLeavesTheRestOfTheBalance() {
         Issuer issuer = issuer("Partial SAS");
         JsonPath invoice = acceptedInvoice(issuer);

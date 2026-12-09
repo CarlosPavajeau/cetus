@@ -38,7 +38,8 @@ public record InvoiceRequest(
         @Size(max = 100)
         String externalReference,
 
-        @Schema(description = "Moneda ISO 4217. Por defecto, `COP`.", example = "COP") @Pattern(regexp = "[A-Z]{3}")
+        @Schema(description = "Moneda ISO 4217. Por ahora solo `COP`, el valor por defecto.", example = "COP")
+        @Pattern(regexp = "[A-Z]{3}")
         String currency,
 
         @Schema(description = "El adquiriente: a quien se le factura.") @NotNull @Valid
@@ -124,13 +125,21 @@ public record InvoiceRequest(
 
     @Schema(description = "Una dirección. Los códigos son los de DIVIPOLA para Colombia.")
     public record AddressInput(
-            @Schema(description = "Código DIVIPOLA del municipio.", example = "11001") @NotBlank @Pattern(regexp = CODE)
+            @Schema(
+                    description = "Código DIVIPOLA del municipio (tabla 13.4.3 del anexo) cuando el país es `CO`.",
+                    example = "11001")
+            @NotBlank
+            @Pattern(regexp = CODE)
             String municipalityCode,
 
             @Schema(description = "Nombre del municipio.", example = "Bogotá, D.C.") @NotBlank @Size(max = 100)
             String cityName,
 
-            @Schema(description = "Código DIVIPOLA del departamento.", example = "11") @NotBlank @Pattern(regexp = CODE)
+            @Schema(
+                    description = "Código DIVIPOLA del departamento: los dos primeros dígitos del municipio.",
+                    example = "11")
+            @NotBlank
+            @Pattern(regexp = CODE)
             String departmentCode,
 
             @Schema(description = "Nombre del departamento.", example = "Bogotá") @NotBlank @Size(max = 100)
@@ -198,7 +207,10 @@ public record InvoiceRequest(
             @Digits(integer = 14, fraction = 6)
             BigDecimal quantity,
 
-            @Schema(description = "Código de unidad de medida de la DIAN. Por defecto, `94` (unidad).", example = "94")
+            @Schema(
+                    description =
+                            "Código de unidad de medida de la DIAN (tabla 13.3.6 del anexo). Por defecto, `94` (unidad).",
+                    example = "94")
             @Pattern(regexp = DIAN_CODE)
             String unitCode,
 

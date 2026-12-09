@@ -2288,7 +2288,7 @@
         "properties": {
           "municipalityCode": {
             "type": "string",
-            "description": "Código DIVIPOLA del municipio.",
+            "description": "Código DIVIPOLA del municipio (tabla 13.4.3 del anexo) cuando el país es `CO`.",
             "examples": [
               "11001"
             ],
@@ -2305,7 +2305,7 @@
           },
           "departmentCode": {
             "type": "string",
-            "description": "Código DIVIPOLA del departamento.",
+            "description": "Código DIVIPOLA del departamento: los dos primeros dígitos del municipio.",
             "examples": [
               "11"
             ],
@@ -2490,7 +2490,7 @@
           },
           "currency": {
             "type": "string",
-            "description": "Moneda ISO 4217. Por defecto, `COP`.",
+            "description": "Moneda ISO 4217. Por ahora solo `COP`, el valor por defecto.",
             "pattern": "[A-Z]{3}"
           },
           "customer": {
@@ -2552,7 +2552,7 @@
           },
           "unitCode": {
             "type": "string",
-            "description": "Código de unidad de medida de la DIAN. Por defecto, `94` (unidad).",
+            "description": "Código de unidad de medida de la DIAN (tabla 13.3.6 del anexo). Por defecto, `94` (unidad).",
             "pattern": "[0-9A-Z]{1,3}"
           },
           "unitPrice": {
@@ -3970,7 +3970,7 @@
           },
           "currency": {
             "type": "string",
-            "description": "Moneda ISO 4217. Por defecto, `COP`.",
+            "description": "Moneda ISO 4217. Por ahora solo `COP`, el valor por defecto.",
             "examples": [
               "COP"
             ],
@@ -4178,7 +4178,7 @@
           },
           "unitCode": {
             "type": "string",
-            "description": "Código de unidad de medida de la DIAN. Por defecto, `94` (unidad).",
+            "description": "Código de unidad de medida de la DIAN (tabla 13.3.6 del anexo). Por defecto, `94` (unidad).",
             "examples": [
               "94"
             ],
@@ -4406,7 +4406,7 @@
           },
           "unitCode": {
             "type": "string",
-            "description": "Código de unidad de medida de la DIAN. Por defecto, `94` (unidad).",
+            "description": "Código de unidad de medida de la DIAN (tabla 13.3.6 del anexo). Por defecto, `94` (unidad).",
             "examples": [
               "94"
             ],
