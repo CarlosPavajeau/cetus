@@ -2,20 +2,20 @@ import { Link } from "@tanstack/react-router";
 import { InfoIcon, TriangleAlertIcon } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
-import type { DocumentDetail } from "~/lib/api/types";
+import type { DocumentDetail, FixIn } from "~/lib/api/types";
 import { cn } from "~/lib/utils";
 
-import { type DianError, type DianRuleFix, dianRuleDocsUrl, parseDianError } from "./dian-errors";
+import { type DianError, dianErrors, dianRuleDocsUrl } from "./dian-errors";
 
 const linkClassName = "w-fit underline underline-offset-4 hover:text-foreground";
 
-const fixLabel: Record<DianRuleFix, string> = {
+const fixLabel: Record<FixIn, string> = {
   ISSUER: "Ver los datos tributarios del emisor",
   NUMBERING: "Ver los rangos de numeración del emisor",
   CUSTOMER: "Buscar el cliente en el catálogo",
 };
 
-function FixLink({ fix, document }: { fix: DianRuleFix; document: DocumentDetail }) {
+function FixLink({ fix, document }: { fix: FixIn; document: DocumentDetail }) {
   return fix === "CUSTOMER" ? (
     <Link
       to="/catalog/customers"
@@ -54,14 +54,14 @@ function DianErrorItem({
   return (
     <li className="flex flex-col gap-1 text-pretty">
       <span className="font-medium">
-        {error.explanation?.title ?? error.message}
+        {error.hint?.cause ?? error.message}
         {error.rule && (
           <span className={cn("font-normal", secondaryClassName)}> · Regla {error.rule}</span>
         )}
       </span>
-      {error.explanation ? (
+      {error.hint ? (
         <>
-          <span>{error.explanation.action}</span>
+          <span>{error.hint.action}</span>
           <span className={secondaryClassName}>
             {source}: {error.message}
           </span>
@@ -78,12 +78,12 @@ function DianErrorItem({
           </span>
         )
       )}
-      {(error.explanation?.fix || error.rule) && (
+      {(error.hint?.fixIn || error.rule) && (
         <span className="flex flex-wrap gap-x-4 gap-y-1">
-          {error.explanation?.fix && <FixLink fix={error.explanation.fix} document={document} />}
+          {error.hint?.fixIn && <FixLink fix={error.hint.fixIn} document={document} />}
           {error.rule && (
             <a
-              href={dianRuleDocsUrl(error.rule)}
+              href={dianRuleDocsUrl(error.hint)}
               target="_blank"
               rel="noreferrer"
               className={linkClassName}
@@ -102,7 +102,7 @@ function DianErrorItem({
  * worth fixing. A FAILED document shows why Cetus gave up instead.
  */
 export function DianErrors({ document }: { document: DocumentDetail }) {
-  const errors = document.dian.errors.map(parseDianError);
+  const errors = dianErrors(document.dian);
   // Without the "Regla: …, Rechazo/Notificación" prefix, a rejected document's messages are rejections.
   const rejections = errors.filter(
     (error) =>

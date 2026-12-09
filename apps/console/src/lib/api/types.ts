@@ -42,6 +42,10 @@ export type DocumentDetail = Schemas["DocumentDetail"];
 
 export type DocumentEvent = Schemas["DocumentEvent"];
 
+export type FixHint = Schemas["FixHint"];
+
+export type FixIn = Schemas["FixIn"];
+
 export type Delivery = Schemas["DeliveryView"];
 
 export type InvoiceRequest = Schemas["InvoiceRequest"];

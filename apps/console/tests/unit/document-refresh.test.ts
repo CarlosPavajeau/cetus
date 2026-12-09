@@ -12,7 +12,7 @@ function accepted(
   return {
     status: "ACCEPTED",
     deliveries,
-    dian: { statusCode: "00", statusMessage: null, errors: [], validatedAt },
+    dian: { statusCode: "00", statusMessage: null, errors: [], rules: [], validatedAt },
   };
 }
 

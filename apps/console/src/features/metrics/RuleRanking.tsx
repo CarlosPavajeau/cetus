@@ -7,7 +7,7 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { dianRuleDocsUrl, explanations } from "~/features/documents/dian-errors";
+import { dianRuleDocsUrl } from "~/features/documents/dian-errors";
 import { formatCount } from "~/features/usage/labels";
 import type { DianRuleKind, MetricsRule } from "~/lib/api/types";
 
@@ -77,17 +77,17 @@ function RuleTable({ rules, empty }: { rules: MetricsRule[]; empty: string }) {
       </TableHeader>
       <TableBody>
         {rules.map((rule) => {
-          const explanation = explanations[rule.rule];
+          const hint = rule.fixHint;
           return (
             <TableRow key={rule.rule}>
               <TableCell className="font-mono">{rule.rule}</TableCell>
               <TableCell className="max-w-md whitespace-normal">
-                <p>{explanation?.title ?? rule.message}</p>
-                {explanation && (
+                <p>{hint?.cause ?? rule.message}</p>
+                {hint && (
                   <p className="text-xs text-muted-foreground">
-                    {explanation.action}{" "}
+                    {hint.action}{" "}
                     <a
-                      href={dianRuleDocsUrl(rule.rule)}
+                      href={dianRuleDocsUrl(hint)}
                       target="_blank"
                       rel="noreferrer"
                       className="underline underline-offset-4 hover:text-foreground"

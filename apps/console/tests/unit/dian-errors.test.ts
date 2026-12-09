@@ -1,72 +1,93 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vite-plus/test";
 
-import { dianRuleDocsUrl, explanations, parseDianError } from "~/features/documents/dian-errors";
+import { dianErrors, dianRuleDocsUrl } from "~/features/documents/dian-errors";
+import type { DocumentDetail, FixHint } from "~/lib/api/types";
 
-describe("parseDianError", () => {
-  it("splits a notification into rule, kind and message, with its explanation", () => {
-    const error = parseDianError(
-      "Regla: FAJ43b, Notificación: Nombre informado No corresponde al registrado en el RUT con respecto al Nit suminstrado.",
+const hint: FixHint = {
+  cause: "El cliente no tiene correo electrónico.",
+  action: "Agrégalo al cliente.",
+  field: "customer.email",
+  fixIn: "CUSTOMER",
+  docsUrl: "https://cetus-docs.cantte.com/errores#cak55",
+};
+
+function dian(errors: string[], rules: DocumentDetail["dian"]["rules"]): DocumentDetail["dian"] {
+  return { statusCode: "99", statusMessage: null, errors, rules, validatedAt: null };
+}
+
+describe("dianErrors", () => {
+  it("takes the rules and their hints from the server", () => {
+    const errors = dianErrors(
+      dian(
+        ["Regla: CAK55, Notificación: Correo electrónico no informado"],
+        [
+          {
+            code: "CAK55",
+            kind: "NOTIFICATION",
+            message: "Correo electrónico no informado",
+            fixHint: hint,
+          },
+        ],
+      ),
     );
 
-    expect(error.rule).toBe("FAJ43b");
-    expect(error.kind).toBe("NOTIFICATION");
-    expect(error.message).toBe(
-      "Nombre informado No corresponde al registrado en el RUT con respecto al Nit suminstrado.",
+    expect(errors).toEqual([
+      {
+        rule: "CAK55",
+        kind: "NOTIFICATION",
+        message: "Correo electrónico no informado",
+        hint,
+      },
+    ]);
+  });
+
+  it("keeps a rule without a hint", () => {
+    const errors = dianErrors(
+      dian(
+        ["Regla: ZZZ99, Rechazo: Algo distinto."],
+        [{ code: "ZZZ99", kind: "REJECTION", message: "Algo distinto.", fixHint: null }],
+      ),
     );
-    expect(error.explanation?.title).toContain("RUT");
+
+    expect(errors).toEqual([
+      { rule: "ZZZ99", kind: "REJECTION", message: "Algo distinto.", hint: null },
+    ]);
   });
 
-  it("recognizes a rejection", () => {
-    const error = parseDianError("Regla: 90, Rechazo: Documento procesado anteriormente.");
+  it("returns text in another format as is, after the rules", () => {
+    const errors = dianErrors(
+      dian(
+        [
+          "  Error inesperado del servicio ",
+          "Regla: 90, Rechazo: Documento procesado anteriormente.",
+        ],
+        [
+          {
+            code: "90",
+            kind: "REJECTION",
+            message: "Documento procesado anteriormente.",
+            fixHint: null,
+          },
+        ],
+      ),
+    );
 
-    expect(error).toMatchObject({ rule: "90", kind: "REJECTION" });
-    expect(error.explanation).not.toBeNull();
-  });
-
-  it("keeps the DIAN's message for a rule without explanation", () => {
-    const error = parseDianError("Regla: ZZZ99, Rechazo: Algo distinto.");
-
-    expect(error).toMatchObject({ rule: "ZZZ99", kind: "REJECTION", message: "Algo distinto." });
-    expect(error.explanation).toBeNull();
-  });
-
-  it("finds no explanation in the object prototype", () => {
-    expect(parseDianError("Regla: toString, Rechazo: Algo distinto.").explanation).toBeNull();
-  });
-
-  it("returns text in another format as is", () => {
-    expect(parseDianError("  Error inesperado del servicio ")).toEqual({
+    expect(errors.map((error) => error.rule)).toEqual(["90", null]);
+    expect(errors[1]).toEqual({
       rule: null,
       kind: null,
       message: "Error inesperado del servicio",
-      explanation: null,
+      hint: null,
     });
   });
 });
 
 describe("dianRuleDocsUrl", () => {
-  it("links to the rule's anchor, which the docs site lowercases", () => {
-    expect(dianRuleDocsUrl("FAJ43b")).toBe("https://cetus-docs.cantte.com/errores#faj43b");
+  it("links to the hint's entry", () => {
+    expect(dianRuleDocsUrl(hint)).toBe("https://cetus-docs.cantte.com/errores#cak55");
   });
 
-  it("links a rule without explanation to the catalog's section on the DIAN's rules", () => {
-    expect(dianRuleDocsUrl("ZZZ99")).toBe(
-      "https://cetus-docs.cantte.com/errores#reglas-de-la-dian",
-    );
-    expect(dianRuleDocsUrl("constructor")).toBe(
-      "https://cetus-docs.cantte.com/errores#reglas-de-la-dian",
-    );
-  });
-
-  it("has a catalog entry for every explained rule", () => {
-    const catalog = readFileSync(
-      new URL("../../../docs/content/docs/errores.mdx", import.meta.url),
-      "utf8",
-    );
-    const entries = [...catalog.matchAll(/^### (\S+)$/gm)].map((match) => match[1]);
-
-    expect(entries).toEqual(expect.arrayContaining(Object.keys(explanations)));
+  it("links a rule without a hint to the catalog's section on the DIAN's rules", () => {
+    expect(dianRuleDocsUrl(null)).toBe("https://cetus-docs.cantte.com/errores#reglas-de-la-dian");
   });
 });
