@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { dianErrors, dianRuleDocsUrl } from "~/features/documents/dian-errors";
+import { dianErrors, dianRuleDocsUrl, hintFixIn } from "~/features/documents/dian-errors";
 import type { DocumentDetail, FixHint } from "~/lib/api/types";
 
 const hint: FixHint = {
@@ -89,5 +89,14 @@ describe("dianRuleDocsUrl", () => {
 
   it("links a rule without a hint to the catalog's section on the DIAN's rules", () => {
     expect(dianRuleDocsUrl(null)).toBe("https://cetus-docs.cantte.com/errores#reglas-de-la-dian");
+  });
+});
+
+describe("hintFixIn", () => {
+  it("keeps a known place and drops anything else", () => {
+    expect(hintFixIn(hint)).toBe("CUSTOMER");
+    expect(hintFixIn({ ...hint, fixIn: "ELSEWHERE" })).toBeNull();
+    expect(hintFixIn({ ...hint, fixIn: null })).toBeNull();
+    expect(hintFixIn(null)).toBeNull();
   });
 });

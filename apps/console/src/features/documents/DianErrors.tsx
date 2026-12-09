@@ -5,7 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import type { DocumentDetail, FixIn } from "~/lib/api/types";
 import { cn } from "~/lib/utils";
 
-import { type DianError, dianErrors, dianRuleDocsUrl } from "./dian-errors";
+import { type DianError, dianErrors, dianRuleDocsUrl, hintFixIn } from "./dian-errors";
 
 const linkClassName = "w-fit underline underline-offset-4 hover:text-foreground";
 
@@ -51,6 +51,7 @@ function DianErrorItem({
 }) {
   // Gray secondary text falls under 4.5:1 on the rejection's red tint; there it takes the alert's own color.
   const secondaryClassName = rejection ? undefined : "text-muted-foreground";
+  const fixIn = hintFixIn(error.hint);
   return (
     <li className="flex flex-col gap-1 text-pretty">
       <span className="font-medium">
@@ -78,9 +79,9 @@ function DianErrorItem({
           </span>
         )
       )}
-      {(error.hint?.fixIn || error.rule) && (
+      {(fixIn || error.rule) && (
         <span className="flex flex-wrap gap-x-4 gap-y-1">
-          {error.hint?.fixIn && <FixLink fix={error.hint.fixIn} document={document} />}
+          {fixIn && <FixLink fix={fixIn} document={document} />}
           {error.rule && (
             <a
               href={dianRuleDocsUrl(error.hint)}

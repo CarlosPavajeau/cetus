@@ -1,4 +1,4 @@
-import type { DocumentDetail, FixHint } from "~/lib/api/types";
+import type { DocumentDetail, FixHint, FixIn } from "~/lib/api/types";
 import { docsUrl } from "~/lib/docs";
 
 /**
@@ -39,4 +39,11 @@ export function dianErrors(dian: DocumentDetail["dian"]): DianError[] {
  */
 export function dianRuleDocsUrl(hint: FixHint | null): string {
   return hint?.docsUrl ?? `${docsUrl}/errores#reglas-de-la-dian`;
+}
+
+const fixIns: readonly FixIn[] = ["ISSUER", "NUMBERING", "CUSTOMER"];
+
+/** Where to fix the hint's data; the spec types a nullable enum member as any string, so it is narrowed here. */
+export function hintFixIn(hint: FixHint | null): FixIn | null {
+  return fixIns.find((fixIn) => fixIn === hint?.fixIn) ?? null;
 }
