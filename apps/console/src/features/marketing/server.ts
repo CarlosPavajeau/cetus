@@ -1,12 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { type } from "arktype";
 
 import { legalDocuments } from "~/features/legal/documents";
 import { CetusApiError, publicApi } from "~/lib/api/client";
+import { verifyCaptcha } from "~/lib/captcha";
 import { env } from "~/lib/env";
 
 import { highlight } from "./highlight";
-import { type LeadResult, leadConsent, leadEmail, leadTrap } from "./leads";
+import { type LeadResult, leadCaptcha, leadConsent, leadEmail, leadTrap } from "./leads";
 import { type SnippetName, snippets } from "./snippets";
 
 /** What the marketing pages need from the server's environment; all of it is public. */
@@ -46,6 +48,7 @@ const calculatorLeadInput = type({
   email: leadEmail,
   website: leadTrap,
   consent: leadConsent,
+  captcha: leadCaptcha,
   answers: type({ personType: "'LEGAL_ENTITY'" }).or({
     personType: "'NATURAL_PERSON'",
     simpleRegime: answer,
@@ -59,7 +62,7 @@ const calculatorLeadInput = type({
 export const sendCalculatorLead = createServerFn({ method: "POST" })
   .validator(calculatorLeadInput)
   .handler(({ data }) =>
-    submitLead(data.website, () =>
+    submitLead(data, () =>
       publicApi.post("/console/public/leads/calculator", {
         body: {
           email: data.email,
@@ -77,11 +80,12 @@ export const sendIntegrationLead = createServerFn({ method: "POST" })
       email: leadEmail,
       website: leadTrap,
       consent: leadConsent,
+      captcha: leadCaptcha,
       integration: "'WOOCOMMERCE' | 'SHOPIFY' | 'AUTOMATIONS' | 'PAYMENTS'",
     }),
   )
   .handler(({ data }) =>
-    submitLead(data.website, () =>
+    submitLead(data, () =>
       publicApi.post("/console/public/leads/integrations", {
         body: {
           email: data.email,
@@ -97,6 +101,7 @@ const partnerLeadInput = type({
   email: "string",
   website: leadTrap,
   consent: leadConsent,
+  captcha: leadCaptcha,
   name: "string",
   company: "string",
   phone: "string",
@@ -108,7 +113,7 @@ const partnerLeadInput = type({
 export const sendPartnerLead = createServerFn({ method: "POST" })
   .validator(partnerLeadInput)
   .handler(({ data }) =>
-    submitLead(data.website, () =>
+    submitLead(data, () =>
       publicApi.post("/console/public/leads/partners", {
         body: {
           email: data.email,
@@ -125,12 +130,28 @@ export const sendPartnerLead = createServerFn({ method: "POST" })
 
 /**
  * Every form checks the authorization here too, since `policyVersion` is the API's proof of it. A filled trap means
- * a bot: it gets the same success as a person and nothing reaches the API. The API's quota is
- * the one answer a person can act on.
+ * a bot: it gets the same success as a person and nothing reaches the API. Turnstile must accept the token
+ * before anything does, since these forms email addresses nobody has confirmed. The API's quota is the one
+ * answer a person can act on.
  */
-async function submitLead(trap: string, send: () => Promise<unknown>): Promise<LeadResult> {
-  if (trap !== "") {
+const captchaRefused =
+  "No pudimos confirmar que eres una persona. Completa la verificación e inténtalo de nuevo.";
+
+async function submitLead(
+  form: { website: string; captcha: string },
+  send: () => Promise<unknown>,
+): Promise<LeadResult> {
+  if (form.website !== "") {
     return { ok: true };
+  }
+  if (
+    !(await verifyCaptcha(
+      form.captcha,
+      env.TURNSTILE_SECRET_KEY,
+      getRequestHeader("cf-connecting-ip") ?? null,
+    ))
+  ) {
+    return { ok: false, message: captchaRefused };
   }
   try {
     await send();

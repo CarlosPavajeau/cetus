@@ -23,6 +23,9 @@ export const leadConsent = type("boolean")
  */
 export const leadTrap = type("string");
 
+/** The Turnstile token the form's widget handed out; the server function verifies it. */
+export const leadCaptcha = type("string <= 2048");
+
 /** What every lead form asks: where to write and the authorization to do it. */
 export const leadContactSchema = type({
   email: leadEmail,

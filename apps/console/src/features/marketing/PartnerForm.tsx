@@ -8,6 +8,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field
 import { Input } from "~/components/ui/input";
 import { Spinner } from "~/components/ui/spinner";
 import { Textarea } from "~/components/ui/textarea";
+import { useCaptcha } from "~/features/auth/Captcha";
 
 import { track } from "./analytics";
 import { ConsentField, LeadSent, TrapField, leadFailure } from "./LeadFields";
@@ -30,10 +31,16 @@ export function PartnerForm() {
     defaultValues: emptyPartnerLead,
   });
   const { errors, isSubmitting } = form.formState;
+  const captcha = useCaptcha();
 
   const submit = form.handleSubmit(async (lead) => {
     try {
-      const result = await sendPartnerLead({ data: lead });
+      const result = await captcha.withToken((token) =>
+        sendPartnerLead({ data: { ...lead, captcha: token } }),
+      );
+      if (!result) {
+        return;
+      }
       if (!result.ok) {
         form.setError("root", { message: result.message });
         return;
@@ -112,6 +119,7 @@ export function PartnerForm() {
           )}
         />
         <TrapField id={`${id}-website`} {...form.register("website")} />
+        {captcha.widget}
         {errors.root && (
           <Alert variant="destructive">
             <AlertDescription>{errors.root.message}</AlertDescription>

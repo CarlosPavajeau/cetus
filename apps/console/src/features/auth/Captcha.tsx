@@ -68,11 +68,15 @@ export type CaptchaRun = <T extends { error: AuthError | null }>(
   request: (headers: Record<string, string>) => Promise<T>,
 ) => Promise<T | null>;
 
+/** Hands the widget's token to a request the console's own server verifies; `null` when there was none. */
+export type CaptchaWithToken = <T>(request: (token: string) => Promise<T>) => Promise<T | null>;
+
 /**
- * Cloudflare Turnstile for the forms Better Auth's captcha plugin guards. A token is good for one request,
- * so every attempt, whatever its answer, starts the widget over.
+ * Cloudflare Turnstile for the forms Better Auth's captcha plugin guards, and for the lead forms, whose server
+ * functions verify the token themselves. A token is good for one request, so every attempt, whatever its
+ * answer, starts the widget over.
  */
-export function useCaptcha(): { widget: ReactNode; run: CaptchaRun } {
+export function useCaptcha(): { widget: ReactNode; run: CaptchaRun; withToken: CaptchaWithToken } {
   const siteKeyQuery = useQuery(captchaSiteKeyQuery);
   const siteKey = siteKeyQuery.data;
   const theme = useTheme();
@@ -115,20 +119,27 @@ export function useCaptcha(): { widget: ReactNode; run: CaptchaRun } {
     </Field>
   );
 
-  const run: CaptchaRun = async (request) => {
+  const withToken: CaptchaWithToken = async (request) => {
     if (!token) {
       setTokenMissing(true);
       return null;
     }
-    const response = await request({ [captchaHeader]: token });
-    if (response.error?.code === "UNKNOWN_ERROR") {
+    try {
+      return await request(token);
+    } finally {
+      restartWidget();
+    }
+  };
+
+  const run: CaptchaRun = async (request) => {
+    const response = await withToken((current) => request({ [captchaHeader]: current }));
+    if (response?.error?.code === "UNKNOWN_ERROR") {
       Sentry.captureMessage("Turnstile could not verify a token", "error");
     }
-    restartWidget();
     return response;
   };
 
-  return { widget, run };
+  return { widget, run, withToken };
 }
 
 function LoadError({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
