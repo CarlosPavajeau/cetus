@@ -131,11 +131,11 @@ describe("parseTable", () => {
       lines: [
         {
           description: "Arriendo",
-          quantity: 1,
-          unitPrice: 2500000,
+          quantity: "1",
+          unitPrice: "2500000",
           taxes: [{ type: "IVA", percent: 19 }],
         },
-        { description: "Administración", quantity: 1, unitPrice: 2500000, taxes: [] },
+        { description: "Administración", quantity: "1", unitPrice: "2500000", taxes: [] },
       ],
     });
   });
@@ -175,7 +175,7 @@ describe("parseTable", () => {
       reference: "A",
       customer: { identificationType: "NIT", identificationNumber: "900888777" },
       payment: { method: "CASH", meansCode: "10" },
-      lines: [{ productCode: "ARR-1", quantity: 2.5 }],
+      lines: [{ productCode: "ARR-1", quantity: "2.5" }],
     });
   });
 
@@ -347,8 +347,8 @@ describe("parseCsv", () => {
       expect(parsed[0]?.item?.lines).toEqual([
         {
           description: "Arriendo",
-          quantity: 1.5,
-          unitPrice: 1000.25,
+          quantity: "1.5",
+          unitPrice: "1000.25",
           taxes: [{ type: "IVA", percent: 19 }],
         },
       ]);

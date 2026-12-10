@@ -472,7 +472,8 @@ function itemTotal(item: BatchItem) {
     if (line.unitPrice === undefined) {
       return sum;
     }
-    const base = line.quantity * line.unitPrice;
+    // An estimate for the summary only: the API computes the invoice from the exact decimals.
+    const base = Number(line.quantity) * Number(line.unitPrice);
     const rate = (line.taxes ?? []).reduce((acc, tax) => acc + tax.percent, 0);
     return sum + base * (1 + rate / 100);
   }, 0);
