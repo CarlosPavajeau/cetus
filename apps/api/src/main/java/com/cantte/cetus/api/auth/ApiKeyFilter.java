@@ -20,7 +20,7 @@ import java.util.Optional;
 /**
  * Authenticates /v1/** with "Authorization: Bearer cetus_{env}_..." and applies the per-key rate limit
  * (429 rate_limited with Retry-After). While EdgeGuard knows the client's address, an address with too many refused
- * keys gets that same 429 before its key is looked up (UnauthorizedLimiter).
+ * keys gets that same 429 instead of a lookup (UnauthorizedLimiter); keys already cached as valid still get in.
  */
 @Provider
 @Priority(Priorities.AUTHENTICATION)
@@ -53,25 +53,25 @@ public class ApiKeyFilter implements ContainerRequestFilter {
             return;
         }
         String address = edge.enforced() ? origin.resolve().ipAddress() : null;
-        if (address != null) {
-            Optional<Duration> blocked = unauthorizedLimiter.blocked(address);
+        Optional<Duration> blocked = address == null ? Optional.empty() : unauthorizedLimiter.blocked(address);
+        String header = request.getHeaderString(HttpHeaders.AUTHORIZATION);
+        boolean wellFormed = header != null && header.startsWith("Bearer cetus_");
+        String secret = wellFormed ? header.substring("Bearer ".length()).trim() : "";
+        Optional<AccessCache.ApiKeyAccess> found = Optional.empty();
+        if (ApiKeys.wellFormed(secret)) {
+            String hash = ApiKeys.hash(secret);
+            // A blocked address keeps the keys this replica already knows, which cost no query: one client sharing
+            // the address with others (a NAT) does not lock their valid keys out, while new lookups wait.
+            found = blocked.isEmpty() ? access.apiKey(hash) : access.knownApiKey(hash);
+        }
+        Optional<AccessCache.AccountAccess> accountFound = found.flatMap(key -> access.account(key.accountId()));
+        if (accountFound.isEmpty()) {
             if (blocked.isPresent()) {
                 authenticated(null, "address_limited");
                 tooManyRequests(request, blocked.get(), "Too many invalid API keys from this address");
-                return;
+            } else {
+                refuse(request, address, wellFormed ? "Invalid or revoked API key" : "Missing or malformed API key");
             }
-        }
-        String header = request.getHeaderString(HttpHeaders.AUTHORIZATION);
-        if (header == null || !header.startsWith("Bearer cetus_")) {
-            refuse(request, address, "Missing or malformed API key");
-            return;
-        }
-        String secret = header.substring("Bearer ".length()).trim();
-        Optional<AccessCache.ApiKeyAccess> found =
-                ApiKeys.wellFormed(secret) ? access.apiKey(ApiKeys.hash(secret)) : Optional.empty();
-        Optional<AccessCache.AccountAccess> accountFound = found.flatMap(key -> access.account(key.accountId()));
-        if (accountFound.isEmpty()) {
-            refuse(request, address, "Invalid or revoked API key");
             return;
         }
         AccessCache.ApiKeyAccess key = found.orElseThrow();

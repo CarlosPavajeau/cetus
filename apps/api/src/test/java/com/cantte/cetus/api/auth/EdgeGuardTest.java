@@ -11,11 +11,13 @@ import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 
 import com.cantte.cetus.api.support.ConsoleUser;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,13 +29,16 @@ import org.junit.jupiter.api.Test;
 class EdgeGuardTest {
 
     private static final String SECRET = "edge-secret-for-tests-only-0123456789";
+    /** The next value while rotating: both are admitted. */
+    private static final String NEXT_SECRET = "next-edge-secret-for-tests-only-98765";
+
     private static final String PUBLIC = "cetus-api.cantte.com";
 
     public static class WithSecret implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
             return Map.of(
-                    "cetus.edge.secret", SECRET,
+                    "cetus.edge.secret", SECRET + ", " + NEXT_SECRET,
                     "cetus.rate-limit.unauthorized.burst", "3",
                     "cetus.rate-limit.unauthorized.per-minute", "0.6");
         }
@@ -89,13 +94,42 @@ class EdgeGuardTest {
                 .header("Retry-After", Integer::parseInt, both(greaterThan(90)).and(lessThanOrEqualTo(100)))
                 .contentType("application/problem+json")
                 .body("code", equalTo("rate_limited"));
-        // Blocked: even a valid key waits, and nothing else is counted meanwhile.
+        // Blocked: a key this replica does not know yet waits, with no lookup.
         call(address, valid).statusCode(429).body("code", equalTo("rate_limited"));
 
         // Another address is not affected, nor is a valid key's own limit taken from an address.
         call("198.51.100.8", "cetus_test_" + "a".repeat(40)).statusCode(401);
         call("198.51.100.8", valid).statusCode(404);
         call("198.51.100.9", valid).statusCode(404);
+
+        // Once known as valid it costs no query, so the blocked address gets it through: another client behind the
+        // same address (a NAT) is not locked out by the one sending bad keys.
+        call(address, valid).statusCode(404);
+        call(address, "cetus_test_" + "f".repeat(40)).statusCode(429);
+    }
+
+    @Test
+    void theNextSecretIsAdmittedTooWhileRotating() {
+        given().header("Host", PUBLIC)
+                .header(EdgeGuard.SECRET_HEADER, NEXT_SECRET)
+                .get("/status")
+                .then()
+                .statusCode(200);
+    }
+
+    @Test
+    void refusalsAreCountedByReason() {
+        SimpleMeterRegistry counted = new SimpleMeterRegistry();
+        EdgeGuard guard = new EdgeGuard(Optional.of(List.of(SECRET)), null, counted);
+        guard.refused("missing");
+        guard.refused("missing");
+        guard.refused("mismatch");
+        assertThat(counted.counter("cetus.edge.rejections", "outcome", "missing")
+                        .count())
+                .isEqualTo(2);
+        assertThat(counted.counter("cetus.edge.rejections", "outcome", "mismatch")
+                        .count())
+                .isEqualTo(1);
     }
 
     @Test
@@ -130,7 +164,8 @@ class EdgeGuardTest {
 
     @Test
     void aShortSecretStopsTheStart() {
-        assertThatThrownBy(() -> new EdgeGuard(Optional.of("a".repeat(EdgeGuard.MIN_SECRET_LENGTH - 1)), null))
+        assertThatThrownBy(() -> new EdgeGuard(
+                        Optional.of(List.of(SECRET, "a".repeat(EdgeGuard.MIN_SECRET_LENGTH - 1))), null, null))
                 .isInstanceOf(IllegalStateException.class);
     }
 

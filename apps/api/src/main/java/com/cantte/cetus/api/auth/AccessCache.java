@@ -89,6 +89,11 @@ public class AccessCache {
         return found;
     }
 
+    /** The key only if this replica has it cached as valid: never a query. */
+    public Optional<ApiKeyAccess> knownApiKey(String hash) {
+        return apiKeys.find(hash, Optional::empty);
+    }
+
     /** Empty when the account no longer exists, so its keys are refused like a revoked one. */
     public Optional<AccountAccess> account(UUID accountId) {
         return accounts.find(

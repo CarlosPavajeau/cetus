@@ -91,6 +91,9 @@ No hay IaC de Cloudflare: estas reglas se crean a mano en la zona `cantte.com`.
    el mismo valor) y redesplegarla. Si la variable llega antes que la regla, toda la API pública responde 403.
    Recién desplegada, `curl -i https://cetus-api.cantte.com/status` debe dar 200; si da 403, borrar la variable
    y redesplegar revierte el cambio.
+   **Rotar:** `CETUS_EDGE_SECRET` acepta varios valores separados por comas. Poner `actual,nuevo` y redesplegar,
+   cambiar la Transform Rule al nuevo, y después dejar solo `nuevo` y redesplegar. Ninguna petición recibe 403 en
+   el cambio.
 4. **Rate limiting** (*Security → Security rules → Rate limiting rules*), regla `Cetus API v1 per IP`: si el
    hostname es `cetus-api.cantte.com` y la ruta empieza por `/v1/`, más de 100 peticiones por IP en 10 s se
    bloquean (429) durante 10 s. El plan Free permite una sola regla, con periodo y bloqueo de 10 s; con más
