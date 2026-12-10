@@ -6,10 +6,12 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -58,6 +60,39 @@ public class LeadEntity extends PanacheEntityBase {
 
     @Column(name = "created_at", insertable = false, updatable = false)
     public OffsetDateTime createdAt;
+
+    /** When the address was confirmed; null while an "Avísame" is waiting for its link. */
+    @Column(name = "confirmed_at")
+    public OffsetDateTime confirmedAt;
+
+    /** SHA-256 of the confirmation token, which is never kept; see V64. */
+    @Column(name = "confirm_token_hash")
+    public String confirmTokenHash;
+
+    @Column(name = "confirm_expires_at")
+    public OffsetDateTime confirmExpiresAt;
+
+    public void clearConfirmationToken() {
+        confirmTokenHash = null;
+        confirmExpiresAt = null;
+    }
+
+    /** The lead waiting for the link with this token hash; empty for unknown, expired or used ones. */
+    public static Optional<LeadEntity> findPendingByToken(String hash, OffsetDateTime now) {
+        return find("confirmTokenHash = ?1 and confirmedAt is null and confirmExpiresAt > ?2", hash, now)
+                .firstResultOptional();
+    }
+
+    /** The lead waiting for the link with this token hash, locked; empty for unknown, expired or used ones. */
+    public static Optional<LeadEntity> findPendingByTokenForUpdate(String hash, OffsetDateTime now) {
+        return find("confirmTokenHash = ?1 and confirmedAt is null and confirmExpiresAt > ?2", hash, now)
+                .withLock(LockModeType.PESSIMISTIC_WRITE)
+                .firstResultOptional();
+    }
+
+    public static long countSince(OffsetDateTime since) {
+        return count("createdAt >= ?1", since);
+    }
 
     public static long countByIpSince(String ip, OffsetDateTime since) {
         return ip == null

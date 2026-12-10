@@ -23,6 +23,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -99,6 +100,37 @@ class SendLeadHandlerTest {
     }
 
     @Test
+    void anUnconfirmedAvisameOnlyGetsTheConfirmationLink() {
+        String email = email();
+        UUID id = lead(Kind.INTEGRATION, email, new IntegrationDetails(Integration.SHOPIFY), false);
+
+        handler.handle(fixtures.pendingJob(JobTypes.SEND_LEAD, id));
+
+        LeadEntity stored = stored(id);
+        assertThat(stored.confirmedAt).isNull();
+        assertThat(stored.confirmTokenHash).hasSize(64);
+        assertThat(stored.confirmExpiresAt).isAfter(OffsetDateTime.now().plusDays(6));
+        assertThat(resend.requests()).singleElement().satisfies(request -> {
+            JsonNode body = request.body();
+            assertThat(body.get("to").get(0).asText()).isEqualTo(email);
+            assertThat(body.get("subject").asText()).contains("Shopify");
+            assertThat(body.get("text").asText()).contains("/avisame/");
+            assertThat(request.idempotencyKey())
+                    .isEqualTo("lead-" + id + "-confirm-" + stored.confirmTokenHash.substring(0, 16));
+        });
+        assertThat(resend.memberships()).isEmpty();
+
+        // A retry makes a new link: the key names it, so Resend does not answer with the first email.
+        String first = stored.confirmTokenHash;
+        handler.handle(fixtures.pendingJob(JobTypes.SEND_LEAD, id));
+        assertThat(stored(id).confirmTokenHash).isNotEqualTo(first);
+        assertThat(resend.requests()).hasSize(2);
+        assertThat(resend.requests().get(1).idempotencyKey())
+                .isNotEqualTo(resend.requests().get(0).idempotencyKey());
+        assertThat(resend.memberships()).isEmpty();
+    }
+
+    @Test
     void avisameJoinsTheIntegrationsList() {
         String email = email();
         UUID id = lead(Kind.INTEGRATION, email, new IntegrationDetails(Integration.AUTOMATIONS));
@@ -113,7 +145,15 @@ class SendLeadHandlerTest {
                         assertThat(request.body().get("subject").asText()).isEqualTo("[Prospecto · Avísame] " + email));
     }
 
+    private LeadEntity stored(UUID id) {
+        return QuarkusTransaction.requiringNew().call(() -> LeadEntity.<LeadEntity>findById(id));
+    }
+
     private UUID lead(Kind kind, String email, Object details) {
+        return lead(kind, email, details, true);
+    }
+
+    private UUID lead(Kind kind, String email, Object details, boolean confirmed) {
         Map<String, Object> map = mapper.convertValue(details, new TypeReference<>() {});
         return QuarkusTransaction.requiringNew().call(() -> {
             LeadEntity lead = new LeadEntity();
@@ -122,6 +162,7 @@ class SendLeadHandlerTest {
             lead.email = email;
             lead.details = map;
             lead.policyVersion = "2026-11-03";
+            lead.confirmedAt = confirmed ? OffsetDateTime.now() : null;
             lead.persist();
             return lead.id;
         });

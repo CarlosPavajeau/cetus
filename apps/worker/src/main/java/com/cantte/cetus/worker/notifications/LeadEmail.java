@@ -112,6 +112,34 @@ public record LeadEmail(String subject, String html, String text) {
         return new LeadEmail("[Cetus] " + verdict(verdict), html, text);
     }
 
+    /** The path of the confirmation page in the console; the token follows. */
+    public static final String CONFIRMATION_PATH = "/avisame/";
+
+    /**
+     * The email that asks an "Avísame" address to confirm. Nothing from the form goes in it but the integration,
+     * which comes from a closed list; the link's token is URL-safe, and everything is escaped anyway.
+     *
+     * @param consoleUrl base URL of the console, without a trailing slash
+     */
+    public static LeadEmail confirmation(IntegrationLead lead, String token, String consoleUrl) {
+        String name = integration(lead.details().integration());
+        String url = consoleUrl + CONFIRMATION_PATH + token;
+        String text = """
+                Pediste que te avisemos cuando la integración con %s esté lista.
+
+                Confirma tu correo para que te escribamos: %s
+
+                El enlace vence en 7 días. Si no fuiste tú, ignora este correo: no te escribiremos.
+                """.formatted(name, url);
+        String html = """
+                <p>Pediste que te avisemos cuando la integración con %s esté lista.</p>
+                <p><a href="%s">Confirma tu correo</a> para que te escribamos.</p>
+                <p style="color:#666;font-size:12px">El enlace vence en 7 días. Si no fuiste tú, ignora este correo: \
+                no te escribiremos.</p>
+                """.formatted(escape(name), escape(url));
+        return new LeadEmail("[Cetus] Confirma tu correo para avisarte de " + name, html, text);
+    }
+
     /** The name of the provider's list for an upcoming integration. */
     public static String waitlist(Integration integration) {
         return "Avísame · " + integration(integration);

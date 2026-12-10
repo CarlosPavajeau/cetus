@@ -27,7 +27,8 @@ const available = [
   { name: "Referencia", text: "Cada endpoint, con ejemplos", href: `${docsUrl}/reference` },
 ] as const;
 
-const upcoming = {
+/** The name of each upcoming integration, as the person reads it. */
+export const integrationNames = {
   WOOCOMMERCE: "WooCommerce",
   SHOPIFY: "Shopify",
   PAYMENTS: "Wompi y Bold",
@@ -53,8 +54,8 @@ export function UpcomingIntegrations({ audience }: { audience: Audience }) {
       {intro}{" "}
       {integrations.map((integration, index) => (
         <span key={integration}>
-          <Notify integration={integration} name={upcoming[integration]}>
-            {upcoming[integration]}
+          <Notify integration={integration} name={integrationNames[integration]}>
+            {integrationNames[integration]}
           </Notify>
           {index < integrations.length - 2 ? ", " : index === integrations.length - 2 ? " o " : ""}
         </span>
@@ -114,7 +115,9 @@ function Notify({
               data: { ...contact, integration },
             })
           }
-          sent={(email) => `Listo. Te avisaremos a ${email}.`}
+          sent={(email) =>
+            `Te enviamos un correo a ${email}: confirma tu dirección con el enlace y te avisaremos cuando esté lista.`
+          }
         />
       </PopoverContent>
     </Popover>

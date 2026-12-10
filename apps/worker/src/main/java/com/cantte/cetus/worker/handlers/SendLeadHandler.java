@@ -14,6 +14,7 @@ import com.cantte.cetus.worker.runner.RetryLater;
 import com.cantte.cetus.worker.support.EmailClients;
 import com.cantte.cetus.worker.support.LeadRecorder;
 import com.cantte.cetus.worker.support.LeadRecorder.CalculatorLead;
+import com.cantte.cetus.worker.support.LeadRecorder.ConfirmationLink;
 import com.cantte.cetus.worker.support.LeadRecorder.IntegrationLead;
 import com.cantte.cetus.worker.support.LeadRecorder.Lead;
 import com.cantte.cetus.worker.support.LeadRecorder.PartnerLead;
@@ -25,8 +26,10 @@ import org.jboss.logging.Logger;
 
 /**
  * Tells the support mailbox about a lead, with the person as Reply-To; emails the calculator's result to the
- * person; and puts an "Avísame" address on the provider's list for that integration. Every step can run again on a
- * retry: the emails carry idempotency keys and adding an address to a list twice changes nothing.
+ * person; and puts an "Avísame" address on the provider's list for that integration. An "Avísame" that is not
+ * confirmed gets only an email with a link; the confirmation queues this job again, and then the team is told and
+ * the address subscribed. Every step can run again on a retry: the emails carry idempotency keys and adding an
+ * address to a list twice changes nothing.
  */
 @ApplicationScoped
 public class SendLeadHandler implements JobHandler {
@@ -61,6 +64,11 @@ public class SendLeadHandler implements JobHandler {
             LOG.warn("Email delivery is not configured; the lead is not emailed");
         }
         try {
+            if (lead instanceof IntegrationLead waiting && !waiting.confirmed()) {
+                // Nobody is told and nothing is subscribed until the person follows the link.
+                askToConfirm(sender, waiting);
+                return;
+            }
             sender.ifPresent(available -> tellTheTeam(available, lead));
             switch (lead) {
                 case CalculatorLead calculator -> sender.ifPresent(available -> sendResult(available, calculator));
@@ -72,6 +80,34 @@ public class SendLeadHandler implements JobHandler {
         } catch (EmailRejectedException e) {
             throw new GiveUp(e.getMessage(), e);
         }
+    }
+
+    /** A new link per attempt: the key names it, so a retry never answers with an email of an older one. */
+    private void askToConfirm(Optional<EmailSender> sender, IntegrationLead lead) {
+        ConfirmationLink link = leads.confirmationLink(lead.id()).orElse(null);
+        if (link == null) {
+            return;
+        }
+        String base = consoleUrl.endsWith("/") ? consoleUrl.substring(0, consoleUrl.length() - 1) : consoleUrl;
+        if (sender.isEmpty()) {
+            // Only where email is not configured (local development): the link is the only way to confirm.
+            LOG.warnf(
+                    "Email delivery is not configured; confirm the lead at %s%s%s",
+                    base, LeadEmail.CONFIRMATION_PATH, link.token());
+            return;
+        }
+        LeadEmail content = LeadEmail.confirmation(lead, link.token(), base);
+        sender.get()
+                .send(
+                        new EmailMessage(
+                                email.notificationsFrom(),
+                                lead.email(),
+                                null,
+                                content.subject(),
+                                content.html(),
+                                content.text(),
+                                null),
+                        "lead-" + lead.id() + "-confirm-" + link.tokenHash().substring(0, 16));
     }
 
     private void tellTheTeam(EmailSender sender, Lead lead) {
