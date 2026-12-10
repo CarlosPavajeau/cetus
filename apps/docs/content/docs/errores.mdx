@@ -130,6 +130,11 @@ lo envíes.
 
 **415.** El cuerpo no es JSON. Envía `Content-Type: application/json`.
 
+#### `request_too_large`
+
+**413.** El cuerpo pasa de 1 MB. Un documento de cientos de líneas pesa unas decenas de KB; si necesitas
+enviar muchos documentos, usa un [lote](/guias/lotes-por-api), que admite hasta 5 MB.
+
 #### `internal_error`
 
 **500.** Un error inesperado de Cetus. Reintenta con la misma `Idempotency-Key`. Si sigue pasando, escríbenos

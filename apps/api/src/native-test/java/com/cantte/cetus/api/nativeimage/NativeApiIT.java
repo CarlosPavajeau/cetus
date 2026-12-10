@@ -51,6 +51,12 @@ class NativeApiIT {
         given().get("/q/health/live").then().statusCode(200).body("status", equalTo("UP"));
     }
 
+    @Test
+    void servesNoOpenApiDocumentInProduction() {
+        // localhost is a private host, so PrivatePaths lets it through: only the production profile hides it.
+        given().get("/q/openapi").then().statusCode(404);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"test-signer", "openssl-default", "openssl-3des", "openssl-legacy-rc2"})
     void opensTheUsualCertificates(String file) {

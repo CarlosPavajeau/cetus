@@ -13,6 +13,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -33,6 +34,13 @@ public class AccessCache {
     private static final String API_KEY = "api-key:";
     private static final String ACCOUNT = "account:";
 
+    /**
+     * How long a hash that matched no active key is answered without a query: random keys sent in a flood then cost
+     * one query each, and the same one sent again costs none. A key never matches before it exists, since it is
+     * random, so a new key is not held back; a revoked key is refused anyway.
+     */
+    private static final Duration MISS_TTL = Duration.ofSeconds(10);
+
     /** lastUsedAt is shown to the minute: refreshing it more often would write the key row on every request. */
     private static final Duration LAST_USED_PRECISION = Duration.ofMinutes(1);
 
@@ -50,6 +58,7 @@ public class AccessCache {
     private final Cache<String, AccountAccess> accounts;
     private final Cache<String, OrganizationAccount> organizations;
     private final Cache<UUID, Boolean> lastUsedWrites;
+    private final Cache<String, Boolean> apiKeyMisses;
 
     @Inject
     AfterCommit afterCommit;
@@ -62,21 +71,30 @@ public class AccessCache {
         accounts = caches.shared("accounts", capacity, TTL, AccountAccess.class);
         organizations = caches.shared("organizations", capacity, TTL, OrganizationAccount.class);
         lastUsedWrites = caches.local("api-key-last-used", capacity, LAST_USED_PRECISION);
+        apiKeyMisses = caches.local("api-key-misses", capacity, MISS_TTL);
     }
 
     public Optional<ApiKeyAccess> apiKey(String hash) {
-        return apiKeys.find(
+        if (apiKeyMisses.find(hash, Optional::empty).isPresent()) {
+            return Optional.empty();
+        }
+        Optional<ApiKeyAccess> found = apiKeys.find(
                 hash,
                 () -> QuarkusTransaction.requiringNew()
                         .call(() -> ApiKeyEntity.findActiveByHash(hash)
                                 .map(key -> new ApiKeyAccess(key.id, key.accountId, key.environment))));
+        if (found.isEmpty()) {
+            apiKeyMisses.get(hash, () -> Boolean.TRUE);
+        }
+        return found;
     }
 
-    public AccountAccess account(UUID accountId) {
-        return accounts.get(
+    /** Empty when the account no longer exists, so its keys are refused like a revoked one. */
+    public Optional<AccountAccess> account(UUID accountId) {
+        return accounts.find(
                 accountId.toString(),
                 () -> QuarkusTransaction.requiringNew().call(() -> {
-                    Object[] account = (Object[]) AccountEntity.getEntityManager()
+                    List<?> rows = AccountEntity.getEntityManager()
                             .createQuery("""
                                     SELECT a.status,
                                            coalesce(a.requestsPerSecond, p.requestsPerSecond),
@@ -89,12 +107,17 @@ public class AccessCache {
                                     """)
                             .setParameter("id", accountId)
                             .setParameter("canceled", SubscriptionEntity.Status.CANCELED)
-                            .getSingleResult();
+                            .setMaxResults(1)
+                            .getResultList();
+                    if (rows.isEmpty()) {
+                        return Optional.<AccountAccess>empty();
+                    }
+                    Object[] account = (Object[]) rows.getFirst();
                     // Each table sets the pair together or leaves both null, so the two values come from the same row.
                     RateLimiter.Limits limits = account[1] == null
                             ? null
                             : new RateLimiter.Limits((Integer) account[1], (Integer) account[2]);
-                    return new AccountAccess((AccountEntity.Status) account[0], limits);
+                    return Optional.of(new AccountAccess((AccountEntity.Status) account[0], limits));
                 }));
     }
 

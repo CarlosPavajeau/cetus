@@ -47,16 +47,18 @@ public class ApiKeyFilter implements ContainerRequestFilter {
             abort(request, "Missing or malformed API key");
             return;
         }
+        String secret = header.substring("Bearer ".length()).trim();
         Optional<AccessCache.ApiKeyAccess> found =
-                access.apiKey(ApiKeys.hash(header.substring("Bearer ".length()).trim()));
-        if (found.isEmpty()) {
+                ApiKeys.wellFormed(secret) ? access.apiKey(ApiKeys.hash(secret)) : Optional.empty();
+        Optional<AccessCache.AccountAccess> accountFound = found.flatMap(key -> access.account(key.accountId()));
+        if (accountFound.isEmpty()) {
             authenticated(null, "unauthorized");
             abort(request, "Invalid or revoked API key");
             return;
         }
-        AccessCache.ApiKeyAccess key = found.get();
+        AccessCache.ApiKeyAccess key = found.orElseThrow();
         access.used(key);
-        AccessCache.AccountAccess account = access.account(key.accountId());
+        AccessCache.AccountAccess account = accountFound.get();
         Span.current()
                 .setAttribute("cetus.account.id", key.accountId().toString())
                 .setAttribute("cetus.api_key.id", key.id().toString())

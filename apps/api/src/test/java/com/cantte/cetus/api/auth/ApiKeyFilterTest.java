@@ -92,6 +92,72 @@ class ApiKeyFilterTest {
         call(apiKey).statusCode(404);
     }
 
+    @Test
+    void aKeyOutOfFormatIsRefusedWithoutLookingItUp() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        bootstrap(user, "Format SAS");
+        UUID keyId = testKeyId(user);
+        // Control: a stored hash authenticates the well-formed key it belongs to.
+        String wellFormed = "cetus_test_" + "a".repeat(40);
+        storeHash(keyId, wellFormed);
+        call(wellFormed).statusCode(404);
+
+        for (String malformed : new String[] {
+            "cetus_test_short",
+            "cetus_test_" + "a".repeat(39) + "-",
+            "cetus_test_" + "a".repeat(41),
+            "cetus_prod_" + "a".repeat(40),
+            "cetus_TEST_" + "a".repeat(40)
+        }) {
+            storeHash(keyId, malformed);
+            call(malformed).statusCode(401).body("detail", equalTo("Invalid or revoked API key"));
+        }
+    }
+
+    @Test
+    void anUnknownKeyIsAnsweredFromTheCacheWhenSentAgain() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        bootstrap(user, "Misses SAS");
+        UUID keyId = testKeyId(user);
+        String probed =
+                "cetus_live_" + UUID.randomUUID().toString().replace("-", "").substring(0, 32) + "a".repeat(8);
+        call(probed).statusCode(401);
+
+        // Were it looked up again, it would now be found.
+        storeHash(keyId, probed);
+
+        call(probed).statusCode(401).body("code", equalTo("unauthorized"));
+    }
+
+    @Test
+    void anAccountThatNoLongerExistsHasNoAccess() {
+        assertThat(access.account(UUID.randomUUID())).isEmpty();
+    }
+
+    /** The API key filter guards /v1 by path: no spelling of an existing route reaches it without a key. */
+    @Test
+    void noSpellingOfTheApiPathSkipsTheKey() {
+        String id = UUID.randomUUID().toString();
+        for (String path : new String[] {
+            "//v1/invoices", "/v1//invoices", "/v1/./invoices", "/x/../v1/invoices", "/%761/invoices", "/v1/invoices/"
+        }) {
+            int get = given().urlEncodingEnabled(false)
+                    .get(path.replaceFirst("/?$", "/" + id))
+                    .then()
+                    .extract()
+                    .statusCode();
+            int post = given().urlEncodingEnabled(false)
+                    .contentType("application/json")
+                    .body("{}")
+                    .post(path)
+                    .then()
+                    .extract()
+                    .statusCode();
+            assertThat(get).as("GET " + path).isIn(401, 404);
+            assertThat(post).as("POST " + path).isIn(401, 404);
+        }
+    }
+
     private static ValidatableResponse call(String apiKey) {
         return given().header("Authorization", "Bearer " + apiKey)
                 .get("/v1/invoices/" + UUID.randomUUID())
@@ -106,6 +172,21 @@ class ApiKeyFilterTest {
                 .statusCode(200)
                 .extract()
                 .path("secret");
+    }
+
+    private static UUID testKeyId(ConsoleUser user) {
+        return UUID.fromString(user.request()
+                .body(Map.of("name", "ERP", "environment", "TEST"))
+                .post("/console/api-keys")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("key.id"));
+    }
+
+    private static void storeHash(UUID keyId, String secret) {
+        QuarkusTransaction.requiringNew()
+                .run(() -> ApiKeyEntity.update("keyHash = ?1 where id = ?2", ApiKeys.hash(secret), keyId));
     }
 
     private void setStatus(ConsoleUser user, AccountEntity.Status status) {
