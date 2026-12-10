@@ -81,13 +81,7 @@ export function parseWorkbook(sheets: SheetData[]): ParsedFile {
 /** A CSV with the template's headers, separated by commas or semicolons, in UTF-8 with or without BOM. */
 export function parseCsv(content: string): ParsedFile {
   const body = content.replace(/^﻿/, "");
-  // Papa guesses the delimiter badly when blank lines count, but they must stay so rows keep the spreadsheet's
-  // numbers (parseTable skips them). The file size bounds the work.
-  const { delimiter } = Papa.parse<string[]>(body, {
-    delimitersToGuess: [",", ";"],
-    skipEmptyLines: "greedy",
-    preview: 20,
-  }).meta;
+  const delimiter = delimiterOf(body);
   const result = Papa.parse<string[]>(body, { delimiter });
   const quotesError = result.errors.find((error) => error.type === "Quotes");
   if (quotesError !== undefined) {
@@ -100,6 +94,20 @@ export function parseCsv(content: string): ParsedFile {
     return { ok: false, message: "El archivo está vacío." };
   }
   return parseTable(result.data);
+}
+
+/**
+ * The separator that splits the header into the template's columns: the header decides, not a guess over the rows,
+ * which a quote left open can cut short. A header cell may come quoted. A tie (no header) keeps the comma.
+ */
+function delimiterOf(body: string): "," | ";" {
+  const firstLine = body.slice(0, body.search(/[\r\n]|$/));
+  const known = new Set(columns.map((column) => normalize(column.header)));
+  const matches = (delimiter: string) =>
+    firstLine
+      .split(delimiter)
+      .filter((cell) => known.has(normalize(cell.replace(/^\s*"|"\s*$/g, "")))).length;
+  return matches(";") > matches(",") ? ";" : ",";
 }
 
 export function parseTable(table: Cell[][]): ParsedFile {
@@ -176,16 +184,23 @@ function readInvoice(
   const fail = (row: number, key: ColumnKey | null, message: string) =>
     errors.push({ row, column: key === null ? null : header(key), message });
 
+  // A later row repeats a column when it reads as the same value, however it is written ("nit" for "NIT").
   for (const row of group.slice(1)) {
-    for (const column of columns) {
-      if (!column.invoice || column.key === "reference") {
+    for (const { key } of columns) {
+      if (!isInvoiceKey(key)) {
         continue;
       }
-      const value = text(read(row.cells, column.key));
-      if (value !== "" && value !== text(read(first.cells, column.key))) {
+      const parse: (cell: Cell) => Parsed<unknown> = invoiceFields[key];
+      const later = text(read(row.cells, key));
+      const original = text(read(first.cells, key));
+      if (
+        later !== "" &&
+        later !== original &&
+        !sameValue(parse(read(row.cells, key)), parse(read(first.cells, key)))
+      ) {
         fail(
           row.number,
-          column.key,
+          key,
           `No coincide con la primera fila de la factura (fila ${first.number}). Deja la celda vacía o repite el valor.`,
         );
       }
@@ -212,32 +227,21 @@ function readInvoice(
     return result.value;
   };
 
-  const identificationType = field("identificationType", required(list(identificationTypeOptions)));
-  const identificationNumber = field("identificationNumber", required(plain(20)));
-  const checkDigit = field("checkDigit", optional(pattern(/^\d$/, "Escribe un solo dígito.")));
-  const personType = field("personType", optional(list(personTypeOptions)));
-  const legalName = field("legalName", optional(plain(450)));
-  const taxLevel = field("taxLevel", optional(list(taxLevelOptions)));
-  const taxScheme = field("taxScheme", optional(list(taxSchemeOptions)));
-  const municipality = field("municipality", optional(municipalityOf));
-  const addressLine = field("addressLine", optional(plain(300)));
-  const email = field(
-    "email",
-    optional(
-      pattern(
-        /^(?=.{1,254}$)[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/,
-        "Escribe un correo válido, sin tildes ni ñ.",
-      ),
-    ),
-  );
-  const phone = field(
-    "phone",
-    optional(pattern(/^[0-9+() -]{1,50}$/, "Usa solo números, espacios y + ( ) -.")),
-  );
-  const method = field("paymentMethod", required(list(paymentMethodOptions)));
-  const meansCode = field("paymentMeans", required(list(paymentMeansOptions)));
-  const dueDate = field("dueDate", optional(date));
-  const notes = field("notes", optional(plain(500)));
+  const identificationType = field("identificationType", invoiceFields.identificationType);
+  const identificationNumber = field("identificationNumber", invoiceFields.identificationNumber);
+  const checkDigit = field("checkDigit", invoiceFields.checkDigit);
+  const personType = field("personType", invoiceFields.personType);
+  const legalName = field("legalName", invoiceFields.legalName);
+  const taxLevel = field("taxLevel", invoiceFields.taxLevel);
+  const taxScheme = field("taxScheme", invoiceFields.taxScheme);
+  const municipality = field("municipality", invoiceFields.municipality);
+  const addressLine = field("addressLine", invoiceFields.addressLine);
+  const email = field("email", invoiceFields.email);
+  const phone = field("phone", invoiceFields.phone);
+  const method = field("paymentMethod", invoiceFields.paymentMethod);
+  const meansCode = field("paymentMeans", invoiceFields.paymentMeans);
+  const dueDate = field("dueDate", invoiceFields.dueDate);
+  const notes = field("notes", invoiceFields.notes);
 
   if (method === "CREDIT" && dueDate === null) {
     fail(first.number, "dueDate", "Una venta a crédito necesita fecha de vencimiento.");
@@ -268,7 +272,7 @@ function readInvoice(
     if (productCode === null && unitPrice === null) {
       fail(row.number, "unitPrice", "Sin código de producto, escribe el precio.");
     }
-    if (quantity !== undefined && quantity !== null && quantity <= 0) {
+    if (quantity !== undefined && quantity !== null && !/[1-9]/.test(quantity)) {
       fail(row.number, "quantity", "Escribe una cantidad mayor que cero.");
     }
     if (
@@ -480,9 +484,12 @@ export function municipalityLabel(municipality: string, department: string) {
   return `${municipality} - ${department}`;
 }
 
+/** A municipality by its label, or by its DANE code with or without the leading zeros a CSV export drops. */
 function municipalityOf(cell: Cell): Parsed<MunicipalityAddress> {
-  const value = typeof cell === "number" ? String(cell).padStart(5, "0") : text(cell);
-  const found = municipalities.get(normalize(value)) ?? municipalities.get(value);
+  const value = text(cell);
+  const found = municipalities.get(
+    /^\d{1,5}$/.test(value) ? value.padStart(5, "0") : normalize(value),
+  );
   return found === undefined
     ? failure(
         "Elige el municipio de la lista, como «Montería - Córdoba», o escribe su código DANE.",
@@ -490,26 +497,28 @@ function municipalityOf(cell: Cell): Parsed<MunicipalityAddress> {
     : ok(found);
 }
 
-/** A number of zero or more, with a comma or a dot for decimals and no thousands separators, up to six decimals. */
-function decimal(cell: Cell): Parsed<number> {
-  if (typeof cell === "number") {
-    if (!Number.isFinite(cell)) {
-      return failure("Escribe un número.");
-    }
-    if (cell >= 1e14) {
-      return failure("Escribe un número de hasta 14 cifras enteras.");
-    }
-    return cell < 0
-      ? failure("Escribe un número mayor o igual a cero.")
-      : ok(Number(cell.toFixed(6)));
+/**
+ * A number of zero or more, with a comma or a dot for decimals and no thousands separators, up to 14 integer digits
+ * and six decimals, as the API's `@Digits(integer = 14, fraction = 6)`. It stays decimal text with a dot: a
+ * JavaScript number would round what the API keeps exactly. A number cell counts as the decimal it shows.
+ */
+function decimal(cell: Cell): Parsed<string> {
+  if (typeof cell === "number" && cell < 0) {
+    return failure("Escribe un número mayor o igual a cero.");
   }
   const value = text(cell);
+  if (/^\d{15,}([.,]\d*)?$/.test(value) || /e\+/.test(value)) {
+    return failure("Escribe un número de hasta 14 cifras enteras.");
+  }
+  if (/^\d+[.,]\d{7,}$/.test(value) || /e-/.test(value)) {
+    return failure("Escribe hasta seis decimales.");
+  }
   if (!/^\d{1,14}([.,]\d{1,6})?$/.test(value)) {
     return failure(
       "Escribe el número sin separadores de miles, con coma o punto para los decimales.",
     );
   }
-  return ok(Number(value.replace(",", ".")));
+  return ok(value.replace(",", "."));
 }
 
 /** A date cell, or text as AAAA-MM-DD or DD/MM/AAAA. */
@@ -555,4 +564,39 @@ function normalize(value: string) {
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** How each invoice column reads, for its first row and to compare the later rows with it. */
+const invoiceFields = {
+  identificationType: required(list(identificationTypeOptions)),
+  identificationNumber: required(plain(20)),
+  checkDigit: optional(pattern(/^\d$/, "Escribe un solo dígito.")),
+  personType: optional(list(personTypeOptions)),
+  legalName: optional(plain(450)),
+  taxLevel: optional(list(taxLevelOptions)),
+  taxScheme: optional(list(taxSchemeOptions)),
+  municipality: optional(municipalityOf),
+  addressLine: optional(plain(300)),
+  email: optional(
+    pattern(
+      /^(?=.{1,254}$)[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/,
+      "Escribe un correo válido, sin tildes ni ñ.",
+    ),
+  ),
+  phone: optional(pattern(/^[0-9+() -]{1,50}$/, "Usa solo números, espacios y + ( ) -.")),
+  paymentMethod: required(list(paymentMethodOptions)),
+  paymentMeans: required(list(paymentMeansOptions)),
+  dueDate: optional(date),
+  notes: optional(plain(500)),
+} satisfies Partial<Record<ColumnKey, (cell: Cell) => Parsed<unknown>>>;
+
+type InvoiceKey = keyof typeof invoiceFields;
+
+function isInvoiceKey(key: ColumnKey): key is InvoiceKey {
+  return key in invoiceFields;
+}
+
+/** Two valid cells read as the same value: equal results (an address compares field by field). */
+function sameValue(a: Parsed<unknown>, b: Parsed<unknown>) {
+  return a.ok && b.ok && JSON.stringify(a.value) === JSON.stringify(b.value);
 }

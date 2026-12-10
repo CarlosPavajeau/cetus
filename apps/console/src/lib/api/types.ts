@@ -335,11 +335,19 @@ export type LeadIntegration = Schemas["Integration"];
 
 export type BatchRequest = Schemas["BatchRequest"];
 
-export type BatchItem = Schemas["BatchItem"];
+/** A batch item as the console sends it: its lines carry decimal text (see {@link BatchLine}). */
+export type BatchItem = Omit<Schemas["BatchItem"], "lines"> & { lines: BatchLine[] };
 
 export type BatchCustomer = Schemas["BatchCustomer"];
 
-export type BatchLine = Schemas["BatchLine"];
+/**
+ * A batch line whose quantity and unit price are decimal text ("12345678901.123456"): the API reads a JSON string
+ * into its `BigDecimal` as exactly as a number, and a JavaScript number would round what a spreadsheet holds.
+ */
+export type BatchLine = Omit<Schemas["BatchLine"], "quantity" | "unitPrice"> & {
+  quantity: string;
+  unitPrice?: string;
+};
 
 export type BatchError = Schemas["BatchError"];
 

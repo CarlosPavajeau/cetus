@@ -6,6 +6,7 @@ import type {
   BatchDocumentPage,
   BatchError,
   BatchPage,
+  BatchRequest,
   BatchView,
   SameFileResult,
 } from "~/lib/api/types";
@@ -63,9 +64,10 @@ const batchItem = type({
     "+": "delete",
     "productCode?": "string <= 50",
     "description?": "string <= 300",
-    quantity: "number > 0",
+    // Decimal text, so the API receives every digit: up to 14 integer digits and six decimals.
+    quantity: /^(?=.*[1-9])\d{1,14}(\.\d{1,6})?$/,
     "unitCode?": /^[0-9A-Z]{1,3}$/,
-    "unitPrice?": "number >= 0",
+    "unitPrice?": /^\d{1,14}(\.\d{1,6})?$/,
     "taxes?": type({ type: "'IVA' | 'ICA' | 'INC'", percent: "0 <= number <= 100" })
       .array()
       .atMostLength(5),
@@ -141,7 +143,9 @@ export const sendBatch = createServerFn({ method: "POST" })
           issuerId: data.issuerId,
           fileName: data.fileName,
           fileSha256: data.fileSha256,
-          items: data.items,
+          // Quantities and prices go as decimal text, which the API reads into its BigDecimal exactly; its OpenAPI
+          // schema only names the number form.
+          items: data.items as unknown as BatchRequest["items"],
         },
       });
       return { ok: true, id: created.id, items: created.items };
