@@ -1573,6 +1573,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/console/public/lead-confirmations/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["LeadConfirmationResource_get"];
+        put?: never;
+        /** Confirm */
+        post: operations["LeadConfirmationResource_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/console/public/leads/calculator": {
         parameters: {
             query?: never;
@@ -4132,6 +4150,9 @@ export interface components {
             activeIssuers: number;
             obligationCap: components["schemas"]["ObligationCapView"] | null;
             courtesy: components["schemas"]["CourtesyView"] | null;
+        };
+        LeadConfirmationView: {
+            integration: components["schemas"]["Integration"];
         };
         /** @description Una línea del documento: un producto o servicio. */
         Line: {
@@ -11158,6 +11179,68 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    LeadConfirmationResource_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadConfirmationView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    LeadConfirmationResource_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadConfirmationView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -7,14 +7,19 @@ import { Button } from "~/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { Spinner } from "~/components/ui/spinner";
+import { useCaptcha } from "~/features/auth/Captcha";
 
 import { type LeadKind, track } from "./analytics";
 import { ConsentField, LeadSent, TrapField, leadFailure } from "./LeadFields";
 import { type LeadResult, emptyLeadContact, leadContactSchema } from "./leads";
 
-export type LeadContact = { email: string; website: string; consent: boolean };
+/** What the form hands its server function: the contact and the Turnstile token the server verifies. */
+export type LeadContact = { email: string; website: string; consent: boolean; captcha: string };
 
-/** An email and the authorization to use it for one purpose, then a confirmation in place of the form. */
+/**
+ * An email and the authorization to use it for one purpose, behind Turnstile, then a confirmation in place of
+ * the form.
+ */
 export function LeadContactForm({
   title,
   submitLabel,
@@ -38,10 +43,14 @@ export function LeadContactForm({
     defaultValues: emptyLeadContact,
   });
   const { errors, isSubmitting } = form.formState;
+  const captcha = useCaptcha();
 
   const submit = form.handleSubmit(async (contact) => {
     try {
-      const result = await onSubmit(contact);
+      const result = await captcha.withToken((token) => onSubmit({ ...contact, captcha: token }));
+      if (!result) {
+        return;
+      }
       if (!result.ok) {
         form.setError("root", { message: result.message });
         return;
@@ -97,6 +106,7 @@ export function LeadContactForm({
           )}
         />
         <TrapField id={`${id}-website`} {...form.register("website")} />
+        {captcha.widget}
         {errors.root && (
           <Alert variant="destructive">
             <AlertDescription>{errors.root.message}</AlertDescription>

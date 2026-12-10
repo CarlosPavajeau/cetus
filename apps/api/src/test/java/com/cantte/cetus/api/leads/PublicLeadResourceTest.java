@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 
+import com.cantte.cetus.api.auth.ApiKeys;
 import com.cantte.cetus.api.leads.LeadViews.CalculatorAnswers;
 import com.cantte.cetus.api.leads.LeadViews.CalculatorLeadRequest;
 import com.cantte.cetus.api.leads.LeadViews.IntegrationLeadRequest;
@@ -20,6 +21,9 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
+import jakarta.inject.Inject;
+import java.time.OffsetDateTime;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -31,6 +35,9 @@ class PublicLeadResourceTest {
     private static final String POLICY = "2026-11-03";
     private static final CalculatorAnswers NATURAL_UNDER_THE_CAP =
             new CalculatorAnswers(PersonType.NATURAL_PERSON, Answer.NO, Answer.NO, Answer.NO, Answer.NO);
+
+    @Inject
+    Leads leads;
 
     @Test
     void theCalculatorKeepsTheAnswersAndQueuesTheEmail() {
@@ -47,6 +54,80 @@ class PublicLeadResourceTest {
         assertThat(lead.policyVersion).isEqualTo(POLICY);
         assertThat(lead.details).containsEntry("personType", "NATURAL_PERSON").containsEntry("simpleRegime", "NO");
         assertThat(jobs(lead.id)).isEqualTo(1);
+        assertThat(lead.confirmedAt).isNotNull();
+    }
+
+    @Test
+    void avisameWaitsForItsLinkAndConfirmingItQueuesTheSubscription() {
+        String email = email();
+        visitor(ip())
+                .body(new IntegrationLeadRequest(email, POLICY, Integration.SHOPIFY))
+                .post("/console/public/leads/integrations")
+                .then()
+                .statusCode(204);
+        LeadEntity lead = lead(email);
+        assertThat(lead.confirmedAt).isNull();
+        assertThat(lead.confirmTokenHash).isNull();
+        assertThat(jobs(lead.id)).isEqualTo(1);
+
+        String token = pendingLink(lead.id, OffsetDateTime.now().plusDays(1));
+        given().get(LINK, token).then().statusCode(200).body("integration", equalTo("SHOPIFY"));
+        assertThat(lead(email).confirmedAt)
+                .as("opening the link does not spend it")
+                .isNull();
+
+        given().post(LINK, token).then().statusCode(200).body("integration", equalTo("SHOPIFY"));
+        LeadEntity confirmed = lead(email);
+        assertThat(confirmed.confirmedAt).isNotNull();
+        assertThat(confirmed.confirmTokenHash).isNull();
+        assertThat(jobs(lead.id)).isEqualTo(2);
+
+        given().post(LINK, token).then().statusCode(404);
+        given().get(LINK, token).then().statusCode(404);
+        assertThat(jobs(lead.id)).isEqualTo(2);
+    }
+
+    @Test
+    void anUnknownOrExpiredLinkAnswersTheSame404() {
+        String email = email();
+        visitor(ip())
+                .body(new IntegrationLeadRequest(email, POLICY, Integration.PAYMENTS))
+                .post("/console/public/leads/integrations")
+                .then()
+                .statusCode(204);
+        String expired = pendingLink(lead(email).id, OffsetDateTime.now().minusMinutes(1));
+
+        String unknown = notFound(given().get(LINK, token()));
+        assertThat(notFound(given().get(LINK, expired))).isEqualTo(unknown);
+        assertThat(notFound(given().post(LINK, expired))).isEqualTo(unknown);
+        assertThat(lead(email).confirmedAt).isNull();
+        given().get(LINK, "short").then().statusCode(400);
+    }
+
+    @Test
+    void theWholeServiceGetsALimitedNumberAnHour() {
+        int previous = leads.currentMaxPerHour();
+        long already = QuarkusTransaction.requiringNew()
+                .call(() -> LeadEntity.countSince(OffsetDateTime.now().minusHours(1)));
+        leads.overrideMaxPerHour((int) already + 2);
+        try {
+            for (int i = 0; i < 2; i++) {
+                visitor(ip())
+                        .body(new IntegrationLeadRequest(email(), POLICY, Integration.PAYMENTS))
+                        .post("/console/public/leads/integrations")
+                        .then()
+                        .statusCode(204);
+            }
+            visitor(ip())
+                    .body(new IntegrationLeadRequest(email(), POLICY, Integration.PAYMENTS))
+                    .post("/console/public/leads/integrations")
+                    .then()
+                    .statusCode(429)
+                    .header("Retry-After", equalTo("1800"))
+                    .body("code", equalTo("leads_too_many"));
+        } finally {
+            leads.overrideMaxPerHour(previous);
+        }
     }
 
     @Test
@@ -173,6 +254,30 @@ class PublicLeadResourceTest {
                 .body("activeIssuers", greaterThanOrEqualTo(0))
                 .body("obligationCap.uvtValueCop", equalTo(50_000))
                 .body("obligationCap.uvt", equalTo(3_500));
+    }
+
+    private static final String LINK = "/console/public/lead-confirmations/{token}";
+
+    /** The worker mints the token when it emails the link and keeps only its hash; the test plays that part. */
+    private static String pendingLink(UUID leadId, OffsetDateTime expiresAt) {
+        String token = token();
+        QuarkusTransaction.requiringNew().run(() -> {
+            LeadEntity lead = LeadEntity.findById(leadId);
+            lead.confirmTokenHash = ApiKeys.hash(token);
+            lead.confirmExpiresAt = expiresAt;
+        });
+        return token;
+    }
+
+    /** The 404's body but for the path it echoes. */
+    private static String notFound(io.restassured.response.Response response) {
+        return response.then().statusCode(404).extract().asString().replaceAll("\"instance\":\"[^\"]*\"", "");
+    }
+
+    private static String token() {
+        byte[] secret = new byte[32];
+        ThreadLocalRandom.current().nextBytes(secret);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
     }
 
     private static RequestSpecification visitor(String ip) {

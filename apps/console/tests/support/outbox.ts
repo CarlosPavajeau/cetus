@@ -10,6 +10,23 @@ const outboxEmail = type({ to: "string", subject: "string", text: "string", sent
 
 export type OutboxEmail = typeof outboxEmail.infer;
 
+/** Every email the console has sent to an address so far, oldest first; does not wait. */
+export async function emailsTo(address: string): Promise<OutboxEmail[]> {
+  const dir = process.env.CETUS_EMAIL_OUTBOX_DIR;
+  if (!dir) {
+    throw new Error("Set CETUS_EMAIL_OUTBOX_DIR in apps/console/.env (see .env.example)");
+  }
+  const files = (await readdir(dir).catch(() => [])).filter((file) => file.endsWith(".json"));
+  const emails = await Promise.all(
+    files.map(async (file) =>
+      outboxEmail.assert(JSON.parse(await readFile(join(dir, file), "utf8"))),
+    ),
+  );
+  return emails
+    .filter((email) => email.to === address)
+    .toSorted((first, second) => first.sentAt.localeCompare(second.sentAt));
+}
+
 /**
  * The newest email the console sent to an address, read from its outbox (CETUS_EMAIL_OUTBOX_DIR, set in the
  * console's .env without Resend). Waits for it up to 10 seconds.

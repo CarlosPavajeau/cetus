@@ -82,7 +82,11 @@ final class CrossAccountMatrix {
             "DELETE /console/contacts/{category}/pending",
                     "The category is an enum; the account comes from the session",
             "POST /console/contacts/{category}/verification",
-                    "The category is an enum; the account comes from the session");
+                    "The category is an enum; the account comes from the session",
+            "GET /console/public/lead-confirmations/{token}",
+                    "The token is the credential, sent to the address; a lead has no account",
+            "POST /console/public/lead-confirmations/{token}",
+                    "The token is the credential, sent to the address; a lead has no account");
 
     private static final List<Entry> ENTRIES = entries();
 

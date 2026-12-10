@@ -19,8 +19,12 @@ export type TestOrganization = {
   api: (path: string, init?: RequestInit) => Promise<Response>;
   /** Calls Better Auth (`/api/auth/*`) with this user's session; throws unless it answers 2xx. */
   auth: (path: string, body?: unknown) => Promise<unknown>;
-  /** Like `auth`, but returns the raw response whatever its status. */
-  authResponse: (path: string, body?: unknown) => Promise<Response>;
+  /** Like `auth`, but returns the raw response whatever its status, with any extra headers. */
+  authResponse: (
+    path: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ) => Promise<Response>;
 };
 
 /**

@@ -1,7 +1,8 @@
 import { type } from "arktype";
 
-import { captchaSolved } from "../support/captcha";
-import { latestEmailTo, linkUnder } from "../support/outbox";
+import { captchaHeaders, captchaSolved } from "../support/captcha";
+import { emailsTo, latestEmailTo, linkUnder } from "../support/outbox";
+import { consoleUrl } from "../support/stack";
 import { expect, open, test } from "./fixtures";
 
 const sessionUser = type({ user: { emailVerified: "boolean" } });
@@ -80,4 +81,57 @@ test("the reset page tells a missing link from a dead one", async ({ page }) => 
   await open(page, `/reset-password?token=${crypto.randomUUID().replaceAll("-", "")}`);
   await expect(page.getByRole("heading", { name: "Enlace no válido" })).toBeVisible();
   await expect(page.getByLabel("Contraseña nueva")).toHaveCount(0);
+});
+
+test("an address gets three reset emails an hour, whatever the IP, and the fourth request answers the same", async ({
+  organization,
+}) => {
+  // At once, from four IPs: the count is atomic, so exactly three go out.
+  const answers = await Promise.all(
+    [11, 12, 13, 14].map(async (octet) => {
+      const response = await fetch(`${consoleUrl}/api/auth/request-password-reset`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: consoleUrl,
+          "cf-connecting-ip": `10.77.${octet}.${Math.floor(Math.random() * 250) + 1}`,
+          ...captchaHeaders,
+        },
+        body: JSON.stringify({ email: organization.email, redirectTo: "/reset-password" }),
+      });
+      expect(response.status).toBe(200);
+      const answer: unknown = await response.json();
+      return answer;
+    }),
+  );
+
+  expect(new Set(answers.map((answer) => JSON.stringify(answer))).size).toBe(1);
+  await expect.poll(async () => (await emailsTo(organization.email)).length).toBe(3);
+  // The fourth one, if it went, would have arrived by now.
+  await new Promise((resolve) => setTimeout(resolve, 2_000));
+  expect(await emailsTo(organization.email)).toHaveLength(3);
+});
+
+test("past ten link checks a minute from one IP, the email link asks to wait instead of reading the database", async ({
+  page,
+}) => {
+  const ip = `10.79.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}`;
+  const check = () =>
+    fetch(
+      `${consoleUrl}/api/auth/reset-password/${crypto.randomUUID().replaceAll("-", "")}?callbackURL=%2Freset-password`,
+      { redirect: "manual", headers: { "cf-connecting-ip": ip } },
+    );
+  // One after another: each one counts against the same bucket, whatever its token.
+  const locations: (string | null)[] = [];
+  for (let attempt = 0; attempt < 11; attempt += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- the order is the point
+    locations.push((await check()).headers.get("location"));
+  }
+
+  expect(
+    locations.slice(0, 10).every((location) => location?.includes("error=INVALID_TOKEN")),
+  ).toBe(true);
+  expect(locations[10]).toContain("/reset-password?error=THROTTLED");
+  await open(page, "/reset-password?error=THROTTLED");
+  await expect(page.getByRole("heading", { name: "Espera un momento" })).toBeVisible();
 });

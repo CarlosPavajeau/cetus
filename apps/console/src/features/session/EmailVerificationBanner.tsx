@@ -19,7 +19,7 @@ export function EmailVerificationBanner({ email }: { email: string }) {
       if (error) {
         throw new Error(
           error.status === 429
-            ? "Ya pediste varios correos. Espera un minuto antes de pedir otro."
+            ? "Ya pediste varios correos. Espera unos minutos antes de pedir otro."
             : "No pudimos enviar el correo. Inténtalo de nuevo en un momento.",
         );
       }

@@ -5,7 +5,8 @@ import { templatePath } from "~/features/batches/columns";
 import { formatCents } from "~/features/billing/labels";
 import { acceptedDocumentsMin } from "~/features/marketing/figures";
 
-import { apiUrl } from "../support/stack";
+import { captchaSolved } from "../support/captcha";
+import { apiUrl, consoleUrl } from "../support/stack";
 import { expect, open, test } from "./fixtures";
 
 const publicPlan = type({
@@ -96,9 +97,15 @@ function octet() {
   return Math.floor(Math.random() * 254) + 1;
 }
 
-/** Each test leaves its leads from its own IP, so the API's hourly quota per IP never trips a rerun. */
+/**
+ * Each test leaves its leads from its own IP, so the API's hourly quota per IP never trips a rerun. Only on the
+ * console's requests: Cloudflare refuses to serve Turnstile to a request that carries the header.
+ */
 async function fromFreshIp(page: Page) {
-  await page.setExtraHTTPHeaders({ "cf-connecting-ip": `10.${octet()}.${octet()}.${octet()}` });
+  const ip = `10.${octet()}.${octet()}.${octet()}`;
+  await page.route(`${consoleUrl}/**`, (route) =>
+    route.continue({ headers: { ...route.request().headers(), "cf-connecting-ip": ip } }),
+  );
 }
 
 test("the calculator answers a natural person and emails the result", async ({ page }) => {
@@ -125,6 +132,7 @@ test("the calculator answers a natural person and emails the result", async ({ p
   await page.getByRole("button", { name: "Enviarme el resultado" }).click();
   await expect(page.getByText("Para escribirte necesitamos tu autorización.")).toBeVisible();
   await page.getByRole("checkbox", { name: /Autorizo a Cetus/ }).click();
+  await captchaSolved(page);
   await page.getByRole("button", { name: "Enviarme el resultado" }).click();
 
   await expect(page.getByText(`Te enviamos el resultado a ${email}.`)).toBeVisible();
@@ -155,12 +163,13 @@ test("accountants see the multi-issuer plans and can ask to be partners", async 
   await expect(form.getByText("Escribe cuántas empresas manejas")).toBeVisible();
 
   await form.getByLabel("¿Cuántas empresas manejas?").fill("12");
+  await captchaSolved(page);
   await form.getByRole("button", { name: "Quiero ser socio" }).click();
 
   await expect(page.getByText(`Recibimos tus datos. Te escribiremos a ${email}.`)).toBeVisible();
 });
 
-test("avísame keeps the address for an upcoming integration", async ({ page }) => {
+test("avísame asks to confirm the address for an upcoming integration", async ({ page }) => {
   await fromFreshIp(page);
   await open(page, "/");
 
@@ -169,9 +178,14 @@ test("avísame keeps the address for an upcoming integration", async ({ page }) 
   const email = `avisame-${crypto.randomUUID()}@ejemplo.com`;
   await popover.getByLabel("Correo", { exact: true }).fill(email);
   await popover.getByRole("checkbox", { name: /Autorizo a Cetus/ }).click();
+  await captchaSolved(page);
   await popover.getByRole("button", { name: "Avisarme" }).click();
 
-  await expect(popover.getByText(`Listo. Te avisaremos a ${email}.`)).toBeVisible();
+  await expect(
+    popover.getByText(
+      `Te enviamos un correo a ${email}: confirma tu dirección con el enlace y te avisaremos cuando esté lista.`,
+    ),
+  ).toBeVisible();
 });
 
 test("the trust band waits for real production figures", async ({ page }) => {

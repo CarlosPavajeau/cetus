@@ -28,6 +28,7 @@ import { Route as MarketingContadoresRouteImport } from './routes/_marketing/con
 import { Route as MarketingEstoyObligadoAFacturarRouteImport } from './routes/_marketing/estoy-obligado-a-facturar'
 import { Route as MarketingFacturacionPorLotesRouteImport } from './routes/_marketing/facturacion-por-lotes'
 import { Route as MarketingPreciosRouteImport } from './routes/_marketing/precios'
+import { Route as AvisameTokenRouteImport } from './routes/avisame.$token'
 import { Route as CertificateUploadTokenRouteImport } from './routes/certificate-upload.$token'
 import { Route as ContactVerificationTokenRouteImport } from './routes/contact-verification.$token'
 import { Route as IngestSplatRouteImport } from './routes/ingest.$'
@@ -171,6 +172,11 @@ const MarketingPreciosRoute = MarketingPreciosRouteImport.update({
   id: '/precios',
   path: '/precios',
   getParentRoute: () => MarketingRoute,
+} as any)
+const AvisameTokenRoute = AvisameTokenRouteImport.update({
+  id: '/avisame/$token',
+  path: '/avisame/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const CertificateUploadTokenRoute = CertificateUploadTokenRouteImport.update({
   id: '/certificate-upload/$token',
@@ -447,6 +453,7 @@ export interface FileRoutesByFullPath {
   '/estoy-obligado-a-facturar': typeof MarketingEstoyObligadoAFacturarRoute
   '/facturacion-por-lotes': typeof MarketingFacturacionPorLotesRoute
   '/precios': typeof MarketingPreciosRoute
+  '/avisame/$token': typeof AvisameTokenRoute
   '/certificate-upload/$token': typeof CertificateUploadTokenRoute
   '/contact-verification/$token': typeof ContactVerificationTokenRoute
   '/ingest/$': typeof IngestSplatRoute
@@ -514,6 +521,7 @@ export interface FileRoutesByTo {
   '/estoy-obligado-a-facturar': typeof MarketingEstoyObligadoAFacturarRoute
   '/facturacion-por-lotes': typeof MarketingFacturacionPorLotesRoute
   '/precios': typeof MarketingPreciosRoute
+  '/avisame/$token': typeof AvisameTokenRoute
   '/certificate-upload/$token': typeof CertificateUploadTokenRoute
   '/contact-verification/$token': typeof ContactVerificationTokenRoute
   '/ingest/$': typeof IngestSplatRoute
@@ -584,6 +592,7 @@ export interface FileRoutesById {
   '/_marketing/estoy-obligado-a-facturar': typeof MarketingEstoyObligadoAFacturarRoute
   '/_marketing/facturacion-por-lotes': typeof MarketingFacturacionPorLotesRoute
   '/_marketing/precios': typeof MarketingPreciosRoute
+  '/avisame/$token': typeof AvisameTokenRoute
   '/certificate-upload/$token': typeof CertificateUploadTokenRoute
   '/contact-verification/$token': typeof ContactVerificationTokenRoute
   '/ingest/$': typeof IngestSplatRoute
@@ -654,6 +663,7 @@ export interface FileRouteTypes {
     | '/estoy-obligado-a-facturar'
     | '/facturacion-por-lotes'
     | '/precios'
+    | '/avisame/$token'
     | '/certificate-upload/$token'
     | '/contact-verification/$token'
     | '/ingest/$'
@@ -721,6 +731,7 @@ export interface FileRouteTypes {
     | '/estoy-obligado-a-facturar'
     | '/facturacion-por-lotes'
     | '/precios'
+    | '/avisame/$token'
     | '/certificate-upload/$token'
     | '/contact-verification/$token'
     | '/ingest/$'
@@ -790,6 +801,7 @@ export interface FileRouteTypes {
     | '/_marketing/estoy-obligado-a-facturar'
     | '/_marketing/facturacion-por-lotes'
     | '/_marketing/precios'
+    | '/avisame/$token'
     | '/certificate-upload/$token'
     | '/contact-verification/$token'
     | '/ingest/$'
@@ -856,6 +868,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TwoFactorRoute: typeof TwoFactorRoute
   DotwellKnownJwksDotjsonRoute: typeof DotwellKnownJwksDotjsonRoute
+  AvisameTokenRoute: typeof AvisameTokenRoute
   CertificateUploadTokenRoute: typeof CertificateUploadTokenRoute
   ContactVerificationTokenRoute: typeof ContactVerificationTokenRoute
   IngestSplatRoute: typeof IngestSplatRoute
@@ -1001,6 +1014,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/precios'
       preLoaderRoute: typeof MarketingPreciosRouteImport
       parentRoute: typeof MarketingRoute
+    }
+    '/avisame/$token': {
+      id: '/avisame/$token'
+      path: '/avisame/$token'
+      fullPath: '/avisame/$token'
+      preLoaderRoute: typeof AvisameTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/certificate-upload/$token': {
       id: '/certificate-upload/$token'
@@ -1481,6 +1501,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TwoFactorRoute: TwoFactorRoute,
   DotwellKnownJwksDotjsonRoute: DotwellKnownJwksDotjsonRoute,
+  AvisameTokenRoute: AvisameTokenRoute,
   CertificateUploadTokenRoute: CertificateUploadTokenRoute,
   ContactVerificationTokenRoute: ContactVerificationTokenRoute,
   IngestSplatRoute: IngestSplatRoute,

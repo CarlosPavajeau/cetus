@@ -183,6 +183,16 @@ export const consent = authSchema.table(
   (table) => [unique("consent_user_document_version_key").on(table.userId, table.document, table.version)],
 );
 
+/**
+ * Fixed-window counters for emails the console sends to addresses on request (lib/auth/quota.ts), in the
+ * database so every replica counts the same.
+ */
+export const emailQuota = authSchema.table("email_quota", {
+  key: text("key").primaryKey(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  count: integer("count").notNull(),
+});
+
 export const relations = defineRelations(
   { user, session, account, verification, organization, member, invitation, twoFactor, jwks, consent },
   (r) => ({

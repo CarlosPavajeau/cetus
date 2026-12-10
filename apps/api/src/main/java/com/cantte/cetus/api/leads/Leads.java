@@ -9,6 +9,7 @@ import com.cantte.cetus.persistence.entity.LeadEntity;
 import com.cantte.cetus.persistence.entity.LeadEntity.Kind;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -17,10 +18,17 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.Map;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
 
 /**
  * Emails left on the public pages, with no account behind them. Anyone can send one, so each IP and each address
- * has a quota; the worker then tells the Cetus team and, depending on the form, answers the person.
+ * has a quota, and the whole service has one per hour; the worker then tells the Cetus team and, depending on the
+ * form, answers the person. An "Avísame" is stored unconfirmed: the worker emails it a link, and only confirming it
+ * (see {@link LeadConfirmationResource}) subscribes the address and tells the team.
+ *
+ * <p>Reaching the service-wide cap is counted in {@code cetus.leads.rejections} (outcome {@code global_cap}) and
+ * logged as a warning, which is what the Grafana alert watches.
  */
 @ApplicationScoped
 public class Leads {
@@ -30,6 +38,7 @@ public class Leads {
     static final Duration EMAIL_WINDOW = Duration.ofDays(1);
     static final int PER_EMAIL = 3;
 
+    private static final Logger LOG = Logger.getLogger(Leads.class);
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
 
     @Inject
@@ -41,11 +50,25 @@ public class Leads {
     @Inject
     ObjectMapper mapper;
 
+    @Inject
+    MeterRegistry meters;
+
+    /** Leads per hour across the whole service, whoever sends them. */
+    @ConfigProperty(name = "cetus.leads.max-per-hour", defaultValue = "200")
+    volatile int maxPerHour;
+
     @Transactional(Transactional.TxType.MANDATORY)
     public LeadEntity create(Kind kind, String email, String policyVersion, Object details) {
         OffsetDateTime now = OffsetDateTime.now();
         String ip = origin.resolve().ipAddress();
         String address = email.strip();
+        // The service-wide lock first, then IP, then address, in every request, so none waits on another's locks.
+        lockQuota("leads:global");
+        if (LeadEntity.countSince(now.minus(IP_WINDOW)) >= maxPerHour) {
+            meters.counter("cetus.leads.rejections", "outcome", "global_cap").increment();
+            LOG.warnf("The service-wide cap of %d leads an hour is reached; new leads are refused", maxPerHour);
+            throw new TooMany();
+        }
         lockQuota("leads:ip:" + ip);
         checkNotTooMany(LeadEntity.countByIpSince(ip, now.minus(IP_WINDOW)), PER_IP);
         lockQuota("leads:email:" + address.toLowerCase(Locale.ROOT));
@@ -58,9 +81,20 @@ public class Leads {
         lead.details = mapper.convertValue(details, MAP);
         lead.policyVersion = policyVersion;
         lead.ip = ip;
+        // Only "Avísame" waits for a link; the calculator and the partner form act on the address at once.
+        lead.confirmedAt = kind == Kind.INTEGRATION ? null : now;
         lead.persist();
         jobs.enqueue(JobTypes.SEND_LEAD, lead.id);
         return lead;
+    }
+
+    /** For tests: the cap in force until the next call. */
+    void overrideMaxPerHour(int limit) {
+        maxPerHour = limit;
+    }
+
+    int currentMaxPerHour() {
+        return maxPerHour;
     }
 
     /** "Avísame" is one form per integration, so an address may ask about each of them in a day. */
@@ -68,7 +102,6 @@ public class Leads {
         return kind == Kind.INTEGRATION ? Math.max(PER_EMAIL, LeadEntity.Integration.values().length) : PER_EMAIL;
     }
 
-    /** IP first, then address, in every request, so two requests never wait on each other's locks. */
     private static void lockQuota(String key) {
         LeadEntity.getEntityManager()
                 .createNativeQuery("SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:key, 0))")

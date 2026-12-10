@@ -12,6 +12,7 @@ import { PasswordInput } from "~/features/auth/PasswordInput";
 import { resetPasswordSchema } from "~/features/auth/schema";
 import { isResetTokenValid } from "~/features/auth/server";
 import { authClient } from "~/lib/auth/client";
+import { resetLinkThrottled } from "~/lib/auth/reset-link-limit";
 import { cn } from "~/lib/utils";
 
 /**
@@ -24,11 +25,16 @@ export const Route = createFileRoute("/reset-password")({
     ...(typeof search.error === "string" && search.error ? { error: search.error } : {}),
   }),
   loaderDeps: ({ search }) => ({ token: search.token, error: search.error }),
-  loader: async ({ deps: { token, error } }): Promise<"missing" | "invalid" | "valid"> => {
+  loader: async ({
+    deps: { token, error },
+  }): Promise<"missing" | "invalid" | "valid" | "throttled"> => {
     if (!token && !error) {
       return "missing";
     }
-    return token && !error && (await isResetTokenValid({ data: { token } })) ? "valid" : "invalid";
+    if (error === resetLinkThrottled) {
+      return "throttled";
+    }
+    return token && !error ? isResetTokenValid({ data: { token } }) : "invalid";
   },
   // The token is in the URL: it must not leak to other sites through the Referer header.
   head: () => ({ meta: [{ name: "referrer", content: "no-referrer" }] }),
@@ -55,6 +61,23 @@ function ResetPassword() {
           <Link to="/forgot-password" className={cn(buttonVariants({ size: "xl" }))}>
             Pedir un enlace
           </Link>
+        </FieldGroup>
+      </AuthLayout>
+    );
+  }
+
+  if (link === "throttled") {
+    return (
+      <AuthLayout
+        title="Espera un momento"
+        lead="Recibimos muchas comprobaciones de enlaces desde tu conexión."
+      >
+        <FieldGroup>
+          <Alert role="note">
+            <AlertDescription>
+              Tu enlace puede seguir sirviendo. Vuelve a abrirlo desde el correo en un minuto.
+            </AlertDescription>
+          </Alert>
         </FieldGroup>
       </AuthLayout>
     );
