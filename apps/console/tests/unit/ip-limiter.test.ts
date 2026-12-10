@@ -61,4 +61,18 @@ describe("WindowLimiter", () => {
     iterator.mockRestore();
     entries.mockRestore();
   });
+
+  it("recovers after a sweep that empties the table and a refill", () => {
+    const time = clock();
+    const limiter = new WindowLimiter(5, 60_000, 2, time.now);
+    limiter.take("a");
+    limiter.take("b");
+    time.advance(60_000);
+    expect(limiter.take("c")).toBe(true);
+    expect(limiter.take("d")).toBe(true);
+
+    time.advance(60_000);
+
+    expect(limiter.take("e")).toBe(true);
+  });
 });

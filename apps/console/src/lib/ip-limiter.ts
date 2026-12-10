@@ -46,6 +46,7 @@ export class WindowLimiter {
         earliestStart = Math.min(earliestStart, window.start);
       }
     }
-    this.nextSweepAt = earliestStart + this.windowMs;
+    // An emptied table has nothing to wait for: the next time it fills, it sweeps again.
+    this.nextSweepAt = Number.isFinite(earliestStart) ? earliestStart + this.windowMs : 0;
   }
 }
