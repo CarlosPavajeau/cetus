@@ -31,6 +31,7 @@ import {
 } from "./permissions";
 import { takeEmailQuota } from "./quota";
 import { replaceTotp } from "./replace-totp";
+import { resetLinkThrottled, takeResetLinkCheck } from "./reset-link-limit";
 import * as schema from "./schema";
 
 const backupCodeTotal = 10;
@@ -203,6 +204,13 @@ export const auth = betterAuth({
             code: "LEGAL_ACCEPTANCE_REQUIRED",
             message: "Acepta los términos de servicio y la política de datos para crear la cuenta.",
           });
+        }
+        return;
+      }
+      // The email link checks its token before redirecting; Better Auth's limiter buckets it per token.
+      if (ctx.path.startsWith("/reset-password/")) {
+        if (!takeResetLinkCheck(ctx.request?.headers.get("cf-connecting-ip"))) {
+          throw ctx.redirect(`/reset-password?error=${resetLinkThrottled}`);
         }
         return;
       }

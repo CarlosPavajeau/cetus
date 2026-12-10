@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { WindowLimiter } from "~/lib/ip-limiter";
 
@@ -40,5 +40,25 @@ describe("WindowLimiter", () => {
     expect(limiter.take("a")).toBe(true);
     time.advance(60_000);
     expect(limiter.take("c")).toBe(true);
+  });
+
+  it("refuses new keys while full without scanning again until the earliest window ends", () => {
+    const time = clock();
+    const limiter = new WindowLimiter(5, 60_000, 2, time.now);
+    limiter.take("a");
+    time.advance(10_000);
+    limiter.take("b");
+    const entries = vi.spyOn(Map.prototype, "entries");
+    const iterator = vi.spyOn(Map.prototype, Symbol.iterator);
+
+    expect(limiter.take("c")).toBe(false);
+    const scans = iterator.mock.calls.length + entries.mock.calls.length;
+    expect(limiter.take("d")).toBe(false);
+    expect(iterator.mock.calls.length + entries.mock.calls.length).toBe(scans);
+    time.advance(50_000);
+    expect(limiter.take("e")).toBe(true);
+    expect(limiter.take("b")).toBe(true);
+    iterator.mockRestore();
+    entries.mockRestore();
   });
 });

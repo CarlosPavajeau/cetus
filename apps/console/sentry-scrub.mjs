@@ -1,7 +1,8 @@
 // Shared by instrument.server.mjs and src/instrument.client.ts. These links carry a credential in their
 // path (one-time tokens, invitations) or query (password resets), which would reach Sentry in URLs, span
 // names and breadcrumbs.
-const credentialPaths = /\/(certificate-uploads?|contact-verifications?|invitations)\/[^/?#"\s]+/g;
+const credentialPaths =
+    /\/(certificate-uploads?|contact-verifications?|invitations|avisame|lead-confirmations)\/[^/?#"\s]+/g;
 const credentialQuery = /([?&][^=&#"\s]*token[^=&#"\s]*=)[^&#"\s]*/gi;
 
 /** The event or span, changed in place, with every such value replaced by [Filtered]. */

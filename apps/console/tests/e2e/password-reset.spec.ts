@@ -111,3 +111,27 @@ test("an address gets three reset emails an hour, whatever the IP, and the fourt
   await new Promise((resolve) => setTimeout(resolve, 2_000));
   expect(await emailsTo(organization.email)).toHaveLength(3);
 });
+
+test("past ten link checks a minute from one IP, the email link asks to wait instead of reading the database", async ({
+  page,
+}) => {
+  const ip = `10.79.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}`;
+  const check = () =>
+    fetch(
+      `${consoleUrl}/api/auth/reset-password/${crypto.randomUUID().replaceAll("-", "")}?callbackURL=%2Freset-password`,
+      { redirect: "manual", headers: { "cf-connecting-ip": ip } },
+    );
+  // One after another: each one counts against the same bucket, whatever its token.
+  const locations: (string | null)[] = [];
+  for (let attempt = 0; attempt < 11; attempt += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- the order is the point
+    locations.push((await check()).headers.get("location"));
+  }
+
+  expect(
+    locations.slice(0, 10).every((location) => location?.includes("error=INVALID_TOKEN")),
+  ).toBe(true);
+  expect(locations[10]).toContain("/reset-password?error=THROTTLED");
+  await open(page, "/reset-password?error=THROTTLED");
+  await expect(page.getByRole("heading", { name: "Espera un momento" })).toBeVisible();
+});

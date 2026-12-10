@@ -9,6 +9,7 @@ import com.cantte.cetus.jobs.JobTypes;
 import com.cantte.cetus.persistence.entity.JobEntity;
 import com.cantte.cetus.worker.notifications.LeadEmail;
 import com.cantte.cetus.worker.runner.GiveUp;
+import com.cantte.cetus.worker.runner.JobContext;
 import com.cantte.cetus.worker.runner.JobHandler;
 import com.cantte.cetus.worker.runner.RetryLater;
 import com.cantte.cetus.worker.support.EmailClients;
@@ -18,6 +19,7 @@ import com.cantte.cetus.worker.support.LeadRecorder.ConfirmationLink;
 import com.cantte.cetus.worker.support.LeadRecorder.IntegrationLead;
 import com.cantte.cetus.worker.support.LeadRecorder.Lead;
 import com.cantte.cetus.worker.support.LeadRecorder.PartnerLead;
+import io.quarkus.runtime.LaunchMode;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.Optional;
@@ -41,6 +43,9 @@ public class SendLeadHandler implements JobHandler {
 
     @Inject
     EmailClients email;
+
+    @Inject
+    JobContext jobContext;
 
     @ConfigProperty(name = "cetus.support.recipient")
     Optional<String> recipient;
@@ -69,6 +74,7 @@ public class SendLeadHandler implements JobHandler {
                 askToConfirm(sender, waiting);
                 return;
             }
+            jobContext.ensureOwned();
             sender.ifPresent(available -> tellTheTeam(available, lead));
             switch (lead) {
                 case CalculatorLead calculator -> sender.ifPresent(available -> sendResult(available, calculator));
@@ -82,20 +88,30 @@ public class SendLeadHandler implements JobHandler {
         }
     }
 
-    /** A new link per attempt: the key names it, so a retry never answers with an email of an older one. */
+    /**
+     * A new link per attempt, like a contact's verification: the key names it, so a retry never answers with an
+     * email of an older one, and only the newest link works. A run that lost its job stops before minting one, so
+     * it cannot void the link the run that took over already sent.
+     */
     private void askToConfirm(Optional<EmailSender> sender, IntegrationLead lead) {
+        jobContext.ensureOwned();
         ConfirmationLink link = leads.confirmationLink(lead.id()).orElse(null);
         if (link == null) {
             return;
         }
         String base = consoleUrl.endsWith("/") ? consoleUrl.substring(0, consoleUrl.length() - 1) : consoleUrl;
         if (sender.isEmpty()) {
-            // Only where email is not configured (local development): the link is the only way to confirm.
-            LOG.warnf(
-                    "Email delivery is not configured; confirm the lead at %s%s%s",
-                    base, LeadEmail.CONFIRMATION_PATH, link.token());
+            // The link is a credential: only development and tests, where it is the only way to confirm, log it.
+            if (LaunchMode.current().isDevOrTest()) {
+                LOG.warnf(
+                        "Email delivery is not configured; confirm the lead at %s%s%s",
+                        base, LeadEmail.CONFIRMATION_PATH, link.token());
+            } else {
+                LOG.warnf("Email delivery is not configured; lead %s is not asked to confirm", lead.id());
+            }
             return;
         }
+        jobContext.ensureOwned();
         LeadEmail content = LeadEmail.confirmation(lead, link.token(), base);
         sender.get()
                 .send(
@@ -152,7 +168,7 @@ public class SendLeadHandler implements JobHandler {
         lists.get().subscribe(lead.email(), LeadEmail.waitlist(lead.details().integration()));
     }
 
-    /** One key per lead and email, so a retry never sends the same email twice. */
+    /** One key per lead and email, so the provider drops a retry's copy of an email it already took. */
     private static String idempotencyKey(Lead lead, String email) {
         return "lead-" + lead.id() + "-" + email;
     }
