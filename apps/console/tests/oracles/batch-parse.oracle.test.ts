@@ -825,32 +825,69 @@ type CsvHistory = {
   bom: boolean;
   newline: "\r\n" | "\n";
   blankAsSeparators: boolean;
+  quoteAll: boolean;
 };
 
-function csvPlan(history: CsvHistory) {
+/** More rows than `parseCsv` reads to guess the separator (20), so a long file shows what the guess costs. */
+const csvRowsMax = 25;
+
+const csvArbitrary = fc.record({
+  rows: fc.array(
+    fc.record({
+      blank: fc.boolean(),
+      cells: fc.array(fc.integer({ min: 0, max: textCells.length - 1 }), {
+        minLength: headers.length,
+        maxLength: headers.length,
+      }),
+      noise: fc.string({ unit: "binary", maxLength: 6 }),
+    }),
+    { minLength: 1, maxLength: csvRowsMax },
+  ),
+  noiseColumn: fc.integer({ min: 0, max: headers.length - 1 }),
+  rotate: fc.integer({ min: 0, max: headers.length - 1 }),
+  separator: fc.constantFrom("," as const, ";" as const),
+  bom: fc.boolean(),
+  newline: fc.constantFrom("\r\n" as const, "\n" as const),
+  blankAsSeparators: fc.boolean(),
+  quoteAll: fc.boolean(),
+});
+
+/** A cell that opens a quote and never closes it: written raw, as a person's typo leaves it. */
+type Opener = { row: number; column: number };
+
+const quoteSensitive = /["\r\n,;]/;
+
+function csvPlan(history: CsvHistory, opener?: Opener) {
   const order = headers.map((_, index) => (index + history.rotate) % headers.length);
   const sheet: string[][] = [
     order.map((index) => headers[index] ?? ""),
-    ...history.rows.map((row) =>
+    ...history.rows.map((row, rowIndex) =>
       order.map((index, position) => {
-        if (row.blank) {
+        // From the opener on, no cell may hold a quote (or need one), so nothing closes the open quote.
+        const afterOpener = opener !== undefined && rowIndex + 1 >= opener.row;
+        if (row.blank && !(afterOpener && rowIndex + 1 === opener.row)) {
           return "";
         }
-        if (position === history.noiseColumn % headers.length) {
-          return row.noise;
-        }
-        return textCells[(row.cells[index] ?? 0) % textCells.length] ?? "";
+        const cell =
+          position === history.noiseColumn % headers.length
+            ? row.noise
+            : (textCells[(row.cells[index] ?? 0) % textCells.length] ?? "");
+        return afterOpener && quoteSensitive.test(cell) ? "Arriendo" : cell;
       }),
     ),
   ];
   const quote = (cell: string) =>
-    /["\r\n]/.test(cell) || cell.includes(history.separator)
+    history.quoteAll || /["\r\n]/.test(cell) || cell.includes(history.separator)
       ? `"${cell.replaceAll('"', '""')}"`
       : cell;
-  const lines = sheet.map((cells) =>
-    cells.every((cell) => cell === "") && !history.blankAsSeparators
+  const lines = sheet.map((cells, rowIndex) =>
+    cells.every((cell) => cell === "") && !history.blankAsSeparators && rowIndex !== opener?.row
       ? ""
-      : cells.map(quote).join(history.separator),
+      : cells
+          .map((cell, position) =>
+            rowIndex === opener?.row && position === opener.column ? `"${cell}` : quote(cell),
+          )
+          .join(history.separator),
   );
   return { sheet, csv: `${history.bom ? "﻿" : ""}${lines.join(history.newline)}` };
 }
@@ -862,35 +899,17 @@ oracleProperty({
   owns: ["src/features/batches/parse.ts#parseCsv"],
   law: {
     statement:
-      "For every sheet of text cells, writing it as CSV (comma or semicolon, quoted where a cell needs it, with or without BOM, CRLF or LF, blank rows as empty lines or as separators only) and reading it with parseCsv gives what parseTable gives for the sheet.",
+      "For every sheet of text cells, writing it as CSV (comma or semicolon, quoted where a cell needs it or every cell quoted, with or without BOM, CRLF or LF, blank rows as empty lines or as separators only) and reading it with parseCsv gives what parseTable gives for the sheet.",
     authority:
       "parse.ts parseCsv: “A CSV with the template's headers, separated by commas or semicolons, in UTF-8 with or without BOM”; tests/unit/batch-parse.test.ts “detects commas and semicolons, with or without BOM”.",
     limits:
       "Sheets wholly empty are left to the no-throw law: parseCsv names them empty before parseTable sees them.",
   },
   histories: {
-    arbitrary: fc.record({
-      rows: fc.array(
-        fc.record({
-          blank: fc.boolean(),
-          cells: fc.array(fc.integer({ min: 0, max: textCells.length - 1 }), {
-            minLength: headers.length,
-            maxLength: headers.length,
-          }),
-          noise: fc.string({ unit: "binary", maxLength: 6 }),
-        }),
-        { minLength: 1, maxLength: 6 },
-      ),
-      noiseColumn: fc.integer({ min: 0, max: headers.length - 1 }),
-      rotate: fc.integer({ min: 0, max: headers.length - 1 }),
-      separator: fc.constantFrom("," as const, ";" as const),
-      bom: fc.boolean(),
-      newline: fc.constantFrom("\r\n" as const, "\n" as const),
-      blankAsSeparators: fc.boolean(),
-    }),
+    arbitrary: csvArbitrary,
     runs: 100,
     fixedSeeds: [20261210],
-    states: ["semicolon-with-commas", "blank-line"],
+    states: ["semicolon-with-commas", "blank-line", "long-file"],
     constructed: [
       {
         name: "semicolons and decimal commas",
@@ -920,8 +939,21 @@ oracleProperty({
           ],
         }),
       },
+      {
+        name: "a file longer than the separator guess",
+        enters: ["long-file"],
+        build: (generated): CsvHistory => ({
+          ...generated,
+          rows: Array.from(
+            { length: csvRowsMax },
+            (_, index) => generated.rows[index % generated.rows.length],
+          ).filter((row) => row !== undefined),
+        }),
+      },
     ],
   },
+  // Guessing the separator reads a bounded preview, among commas and semicolons only: reading more is a cost.
+  work: { ratio: 1 },
   reached: (history) => [
     ...(history.separator === ";" &&
     history.rows.some(
@@ -930,6 +962,7 @@ oracleProperty({
       ? ["semicolon-with-commas"]
       : []),
     ...(!history.blankAsSeparators && history.rows.some((row) => row.blank) ? ["blank-line"] : []),
+    ...(history.rows.length > 20 ? ["long-file"] : []),
   ],
   // A relation between two runs: the CSV owes what the sheet gives, so the model owes nothing of its own.
   model: () => null,
@@ -953,6 +986,111 @@ oracleProperty({
           observation.checkpoint === "csv"
             ? { ...observation, value: { ok: false, message: "El archivo está vacío." } }
             : observation,
+        ),
+    },
+  ],
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Unclosed quote
+
+type QuoteHistory = { sheet: CsvHistory; row: number; column: number };
+
+/** The opener goes in a data row (the header is row 1), at any column of the rotated order. */
+function quotePlan(history: QuoteHistory) {
+  const opener = {
+    row: 1 + (history.row % history.sheet.rows.length),
+    column: history.column % headers.length,
+  };
+  return { opener, csv: csvPlan(history.sheet, opener).csv };
+}
+
+const quoteLaw = "an unclosed quote names its row";
+
+oracleProperty({
+  id: "batch-parse/unclosed-quote",
+  owns: ["src/features/batches/parse.ts#parseCsv"],
+  law: {
+    statement:
+      "For every CSV in which a cell of row N opens a quote that nothing after it closes, parseCsv refuses the whole file with “Hay comillas sin cerrar en la fila N”, counting rows as the sheet does (a quoted line break stays in its row; blank lines count).",
+    authority:
+      "Decision by Carlos Pavajeau (GitHub CarlosPavajeau), 2026-12-10; tests/unit/batch-parse.test.ts “refuses a file with a quote left open instead of joining the next rows into one cell”.",
+    limits:
+      "Only a quote that opens a cell is generated: a quote inside an unquoted cell is read as a character, which no law here decides.",
+  },
+  histories: {
+    arbitrary: fc.record({
+      sheet: csvArbitrary,
+      row: fc.integer({ min: 0, max: csvRowsMax }),
+      column: fc.integer({ min: 0, max: headers.length - 1 }),
+    }),
+    runs: 100,
+    fixedSeeds: [20261210],
+    states: ["quoted-line-break-before", "last-row"],
+    constructed: [
+      {
+        name: "a quoted line break before the opener",
+        enters: ["quoted-line-break-before"],
+        build: (generated): QuoteHistory => ({
+          ...generated,
+          row: 1,
+          sheet: {
+            ...generated.sheet,
+            rows: [
+              { blank: false, cells: headers.map(() => 11), noise: "" },
+              ...generated.sheet.rows.slice(0, 3),
+            ],
+          },
+        }),
+      },
+      {
+        name: "the opener in the last row",
+        enters: ["last-row"],
+        build: (generated): QuoteHistory => ({
+          ...generated,
+          row: generated.sheet.rows.length - 1,
+        }),
+      },
+    ],
+  },
+  reached: (history) => {
+    const { opener } = quotePlan(history);
+    const before = history.sheet.rows.slice(0, opener.row - 1);
+    return [
+      ...(before.some(
+        (row) => !row.blank && row.cells.some((cell) => textCells[cell]?.includes("\n")),
+      )
+        ? ["quoted-line-break-before"]
+        : []),
+      ...(opener.row === history.sheet.rows.length ? ["last-row"] : []),
+    ];
+  },
+  // The row as the sheet numbers it: the header is 1, each data row one more, whatever its line breaks.
+  model: (history) => `Hay comillas sin cerrar en la fila ${quotePlan(history).opener.row + 1}.`,
+  driver: (history, observe) => {
+    observe("parseCsv", parseCsv(quotePlan(history).csv));
+  },
+  check: (_history, trace, expected) => {
+    const result = trace.find((observation) => observation.checkpoint === "parseCsv")?.value;
+    const message = fieldOf(result, "message");
+    return (
+      differs("parseCsv", quoteLaw, fieldOf(result, "ok"), false, "the file was read") ??
+      (typeof message === "string" && message.startsWith(expected)
+        ? pass
+        : violation("parseCsv", "the message names another row, or no row", quoteLaw, {
+            actual: message,
+            expected,
+          }))
+    );
+  },
+  calibrations: [
+    {
+      name: "the row after the opener",
+      law: quoteLaw,
+      history: { constructed: "the opener in the last row" },
+      corrupt: (trace) =>
+        trace.map((observation) =>
+          withValue(observation, ["message"], "Hay comillas sin cerrar en la fila 99."),
         ),
     },
   ],
@@ -1012,6 +1150,8 @@ function outcome(run: () => { ok: boolean }) {
 
 oracleProperty({
   id: "batch-parse/no-throw",
+  // Same bound as the CSV law: the separator guess reads a bounded preview, among commas and semicolons.
+  work: { ratio: 1 },
   owns: ["src/features/batches/parse.ts#parseTable", "src/features/batches/parse.ts#parseCsv"],
   law: {
     statement:

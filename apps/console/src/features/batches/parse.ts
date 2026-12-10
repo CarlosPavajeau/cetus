@@ -81,13 +81,7 @@ export function parseWorkbook(sheets: SheetData[]): ParsedFile {
 /** A CSV with the template's headers, separated by commas or semicolons, in UTF-8 with or without BOM. */
 export function parseCsv(content: string): ParsedFile {
   const body = content.replace(/^﻿/, "");
-  // Papa guesses the delimiter badly when blank lines count, but they must stay so rows keep the spreadsheet's
-  // numbers (parseTable skips them). The file size bounds the work.
-  const { delimiter } = Papa.parse<string[]>(body, {
-    delimitersToGuess: [",", ";"],
-    skipEmptyLines: "greedy",
-    preview: 20,
-  }).meta;
+  const delimiter = delimiterOf(body);
   const result = Papa.parse<string[]>(body, { delimiter });
   const quotesError = result.errors.find((error) => error.type === "Quotes");
   if (quotesError !== undefined) {
@@ -100,6 +94,20 @@ export function parseCsv(content: string): ParsedFile {
     return { ok: false, message: "El archivo está vacío." };
   }
   return parseTable(result.data);
+}
+
+/**
+ * The separator that splits the header into the template's columns: the header decides, not a guess over the rows,
+ * which a quote left open can cut short. A header cell may come quoted. A tie (no header) keeps the comma.
+ */
+function delimiterOf(body: string): "," | ";" {
+  const firstLine = body.slice(0, body.search(/[\r\n]|$/));
+  const known = new Set(columns.map((column) => normalize(column.header)));
+  const matches = (delimiter: string) =>
+    firstLine
+      .split(delimiter)
+      .filter((cell) => known.has(normalize(cell.replace(/^\s*"|"\s*$/g, "")))).length;
+  return matches(";") > matches(",") ? ";" : ",";
 }
 
 export function parseTable(table: Cell[][]): ParsedFile {
