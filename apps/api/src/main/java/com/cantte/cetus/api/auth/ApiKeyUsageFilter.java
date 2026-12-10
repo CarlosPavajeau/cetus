@@ -22,7 +22,7 @@ import org.jboss.logging.Logger;
  * key to attribute them to, so they are not recorded.
  */
 @Provider
-@Priority(Priorities.AUTHENTICATION - 1)
+@Priority(Priorities.AUTHENTICATION - 10)
 public class ApiKeyUsageFilter implements ContainerRequestFilter, ContainerResponseFilter {
 
     static final String REQUEST_ID_HEADER = "X-Request-Id";

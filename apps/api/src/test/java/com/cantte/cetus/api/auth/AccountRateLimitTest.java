@@ -75,7 +75,7 @@ class AccountRateLimitTest {
         subscriptions.subscribe(accountId, "INICIAL", 200);
         QuarkusTransaction.requiringNew().run(() -> access.changed(AccountEntity.findById(accountId)));
 
-        assertThat(access.account(accountId).limits()).isEqualTo(new RateLimiter.Limits(5, 20));
+        assertThat(access.account(accountId).orElseThrow().limits()).isEqualTo(new RateLimiter.Limits(5, 20));
         user.request()
                 .get("/console/usage")
                 .then()
