@@ -29,6 +29,7 @@ import {
   roleList,
   roles,
 } from "./permissions";
+import { takeEmailQuota } from "./quota";
 import { replaceTotp } from "./replace-totp";
 import * as schema from "./schema";
 
@@ -101,6 +102,7 @@ export const auth = betterAuth({
   rateLimit: {
     customRules: {
       "/request-password-reset": { window: 10 * 60, max: 3 },
+      "/send-verification-email": { window: 10 * 60, max: 3 },
       "/two-factor/replace-totp/confirm": { window: 10 * 60, max: 10 },
     },
   },
@@ -110,10 +112,13 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: 60 * 60,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
-      // Not awaited: a registered address must not answer later than an unknown one.
-      void emailSender
-        .send(passwordResetMessage({ to: user.email, name: user.name, url }))
-        .catch((error: unknown) => console.error("Could not send a password reset email", error));
+      // Not awaited: a registered address must not answer later than an unknown one, nor one past its quota.
+      void (async () => {
+        if (!(await takeEmailQuota("password-reset", user.email))) {
+          return;
+        }
+        await emailSender.send(passwordResetMessage({ to: user.email, name: user.name, url }));
+      })().catch((error: unknown) => console.error("Could not send a password reset email", error));
     },
     // The password already changed: nothing after it may turn the reset into an error.
     onPasswordReset: async ({ user }) => {
@@ -134,8 +139,12 @@ export const auth = betterAuth({
   // whoever holds an invitation's link cannot sign up with its address and join. The link proves the
   // address and nothing else: it signs nobody in, so it never skips a second factor.
   emailVerification: {
-    sendVerificationEmail: ({ user, url }) =>
-      emailSender.send(verificationMessage({ to: user.email, name: user.name, url })),
+    // Past the address's quota the person sees the same success and no email goes out.
+    sendVerificationEmail: async ({ user, url }) => {
+      if (await takeEmailQuota("verification", user.email)) {
+        await emailSender.send(verificationMessage({ to: user.email, name: user.name, url }));
+      }
+    },
     sendOnSignUp: false,
     autoSignInAfterVerification: false,
     expiresIn: 24 * 60 * 60,
@@ -193,6 +202,17 @@ export const auth = betterAuth({
           throw new APIError("BAD_REQUEST", {
             code: "LEGAL_ACCEPTANCE_REQUIRED",
             message: "Acepta los términos de servicio y la política de datos para crear la cuenta.",
+          });
+        }
+        return;
+      }
+      // Only for the signed-in person's own address (Better Auth refuses any other): anonymously it would
+      // email any unverified account's address, at the pace of whoever rotates IPs.
+      if (ctx.path === "/send-verification-email") {
+        if (!(await getSessionFromCtx(ctx))) {
+          throw new APIError("UNAUTHORIZED", {
+            code: "SIGN_IN_REQUIRED",
+            message: "Inicia sesión para pedir el correo de confirmación.",
           });
         }
         return;
