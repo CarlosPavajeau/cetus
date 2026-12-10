@@ -91,13 +91,14 @@ No hay IaC de Cloudflare: estas reglas se crean a mano en la zona `cantte.com`.
    el mismo valor) y redesplegarla. Si la variable llega antes que la regla, toda la API pública responde 403.
    Recién desplegada, `curl -i https://cetus-api.cantte.com/status` debe dar 200; si da 403, borrar la variable
    y redesplegar revierte el cambio.
-4. **Rate limiting** (*Security → WAF → Rate limiting rules*), por IP:
-   - `/v1/*`: 100 peticiones cada 10 s, acción *Block* durante 60 s. Calibrar con el tráfico real por IP de
-     Grafana antes de activarla, y empezar en modo *Log* si el plan lo permite.
-   - Si el plan permite una segunda regla: `/internal/*`, mucho más baja (por ejemplo 20 cada 10 s). Wompi y
-     Resend envían pocos eventos por minuto.
-5. **Caché** (*Caching → Cache Rules*): `/public/plans` (ya envía `Cache-Control: max-age=300`) y `/status`
-   (30 s en la API) con *Eligible for cache* y el TTL del origen. Cloudflare no guarda JSON sin esta regla.
+4. **Rate limiting** (*Security → Security rules → Rate limiting rules*), regla `Cetus API v1 per IP`: si el
+   hostname es `cetus-api.cantte.com` y la ruta empieza por `/v1/`, más de 100 peticiones por IP en 10 s se
+   bloquean (429) durante 10 s. El plan Free permite una sola regla, con periodo y bloqueo de 10 s; con más
+   reglas, agregar una mucho más baja para `/internal/*` (Wompi y Resend envían pocos eventos por minuto).
+5. **Caché** (*Caching → Cache Rules*), regla `Cetus API public plans`: `/public/plans` de ese hostname es
+   *Eligible for cache* y respeta el `Cache-Control: max-age=300` del origen (Cloudflare no guarda JSON sin
+   una regla). `/status` no se cachea en el edge: no envía `Cache-Control`, el TTL mínimo del plan Free es
+   largo, y la API ya guarda su resultado 30 s.
 
 **Comprobar:** `curl -i https://cetus-api.cantte.com/status` da 200; `curl -i` al origen sin el header (la IP o el
 dominio de Railway, con `-H 'Host: cetus-api.cantte.com'`) da 403; una ráfaga de 200 peticiones por segundo desde
