@@ -89,11 +89,11 @@ public class Leads {
     }
 
     /** For tests: the cap in force until the next call. */
-    void maxPerHour(int limit) {
+    void overrideMaxPerHour(int limit) {
         maxPerHour = limit;
     }
 
-    int maxPerHour() {
+    int currentMaxPerHour() {
         return maxPerHour;
     }
 

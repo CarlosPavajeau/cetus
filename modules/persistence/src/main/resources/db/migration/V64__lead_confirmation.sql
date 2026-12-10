@@ -7,4 +7,4 @@ ALTER TABLE leads
     ADD COLUMN confirm_token_hash  TEXT UNIQUE,
     ADD COLUMN confirm_expires_at  TIMESTAMPTZ;
 
-UPDATE leads SET confirmed_at = created_at;
+UPDATE leads SET confirmed_at = created_at WHERE confirmed_at IS NULL;

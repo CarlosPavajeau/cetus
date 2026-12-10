@@ -107,7 +107,7 @@ public class SendLeadHandler implements JobHandler {
                                 content.html(),
                                 content.text(),
                                 null),
-                        "lead-" + lead.id() + "-confirm-" + link.tokenHash().substring(0, 16));
+                        idempotencyKey(lead, "confirm-" + link.tokenHash().substring(0, 16)));
     }
 
     private void tellTheTeam(EmailSender sender, Lead lead) {
@@ -126,7 +126,7 @@ public class SendLeadHandler implements JobHandler {
                         content.html(),
                         content.text(),
                         null),
-                "lead-" + lead.id() + "-team");
+                idempotencyKey(lead, "team"));
     }
 
     private void sendResult(EmailSender sender, CalculatorLead lead) {
@@ -140,7 +140,7 @@ public class SendLeadHandler implements JobHandler {
                         content.html(),
                         content.text(),
                         null),
-                "lead-" + lead.id() + "-visitor");
+                idempotencyKey(lead, "visitor"));
     }
 
     private void subscribe(IntegrationLead lead) {
@@ -150,5 +150,10 @@ public class SendLeadHandler implements JobHandler {
             return;
         }
         lists.get().subscribe(lead.email(), LeadEmail.waitlist(lead.details().integration()));
+    }
+
+    /** One key per lead and email, so a retry never sends the same email twice. */
+    private static String idempotencyKey(Lead lead, String email) {
+        return "lead-" + lead.id() + "-" + email;
     }
 }

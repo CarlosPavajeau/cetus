@@ -106,10 +106,10 @@ class PublicLeadResourceTest {
 
     @Test
     void theWholeServiceGetsALimitedNumberAnHour() {
-        int previous = leads.maxPerHour();
+        int previous = leads.currentMaxPerHour();
         long already = QuarkusTransaction.requiringNew()
                 .call(() -> LeadEntity.countSince(OffsetDateTime.now().minusHours(1)));
-        leads.maxPerHour((int) already + 2);
+        leads.overrideMaxPerHour((int) already + 2);
         try {
             for (int i = 0; i < 2; i++) {
                 visitor(ip())
@@ -126,7 +126,7 @@ class PublicLeadResourceTest {
                     .header("Retry-After", equalTo("1800"))
                     .body("code", equalTo("leads_too_many"));
         } finally {
-            leads.maxPerHour(previous);
+            leads.overrideMaxPerHour(previous);
         }
     }
 
