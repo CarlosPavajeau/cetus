@@ -38,6 +38,18 @@ class ApiKeyFilterTest {
     }
 
     @Test
+    void withoutTheEdgeSecretRefusedKeysAreNotLimitedByAddress() {
+        // Behind Railway's proxy every caller shares one address, so limiting it would block everyone.
+        for (int i = 0; i < 30; i++) {
+            given().header("Authorization", "Bearer cetus_test_unknown" + i)
+                    .header(EdgeGuard.CLIENT_IP_HEADER, "203.0.113.50")
+                    .get("/v1/invoices/" + UUID.randomUUID())
+                    .then()
+                    .statusCode(401);
+        }
+    }
+
+    @Test
     void revokedKeysAreUnauthorized() {
         ConsoleUser user = ConsoleUser.newOrganization();
         bootstrap(user, "Revoked SAS");

@@ -72,6 +72,36 @@ desarrollo `localhost:3001`.
   consola responde 403 (el edge de Railway también responde a ese dominio si se le llama directo). La red
   privada, `localhost` y el health check no lo necesitan. Así `CF-Connecting-IP`, que alimenta el rate limit de
   Better Auth y el audit log, no se puede falsificar.
+- La API hace lo mismo con `cetus-api.cantte.com` cuando tiene `CETUS_EDGE_SECRET` (al menos 32 caracteres;
+  uno distinto al de la consola): sin el header responde 403 antes de leer el cuerpo o buscar la llave. Con el
+  secreto activo, la API toma la IP del cliente de `CF-Connecting-IP` para el audit log y para limitar las
+  llaves rechazadas por IP (`CETUS_UNAUTHORIZED_RATE_LIMIT_PER_MINUTE`/`_BURST`, 20 y 20 por defecto: después
+  responde 429 sin consultar la BD). Sin el secreto la API ve la IP del proxy de Railway, así que ese límite no
+  se aplica.
+
+### Cloudflare para la API
+
+No hay IaC de Cloudflare: estas reglas se crean a mano en la zona `cantte.com`.
+
+1. **Proxy:** el registro DNS de `cetus-api.cantte.com` debe estar *Proxied* (nube naranja). En Railway, la API
+   solo debe tener el dominio personalizado; si tiene un dominio `*.up.railway.app` generado, eliminarlo.
+2. **Transform Rule** (*Rules → Transform Rules → Modify Request Header*): si el hostname es
+   `cetus-api.cantte.com`, *Set static* `X-Cetus-Edge-Secret` con el valor del secreto.
+3. **Activar el secreto, en este orden:** primero la Transform Rule, después `CETUS_EDGE_SECRET` en la API (con
+   el mismo valor) y redesplegarla. Si la variable llega antes que la regla, toda la API pública responde 403.
+   Recién desplegada, `curl -i https://cetus-api.cantte.com/status` debe dar 200; si da 403, borrar la variable
+   y redesplegar revierte el cambio.
+4. **Rate limiting** (*Security → WAF → Rate limiting rules*), por IP:
+   - `/v1/*`: 100 peticiones cada 10 s, acción *Block* durante 60 s. Calibrar con el tráfico real por IP de
+     Grafana antes de activarla, y empezar en modo *Log* si el plan lo permite.
+   - Si el plan permite una segunda regla: `/internal/*`, mucho más baja (por ejemplo 20 cada 10 s). Wompi y
+     Resend envían pocos eventos por minuto.
+5. **Caché** (*Caching → Cache Rules*): `/public/plans` (ya envía `Cache-Control: max-age=300`) y `/status`
+   (30 s en la API) con *Eligible for cache* y el TTL del origen. Cloudflare no guarda JSON sin esta regla.
+
+**Comprobar:** `curl -i https://cetus-api.cantte.com/status` da 200; `curl -i` al origen sin el header (la IP o el
+dominio de Railway, con `-H 'Host: cetus-api.cantte.com'`) da 403; una ráfaga de 200 peticiones por segundo desde
+una IP a `/v1/*` termina bloqueada en Cloudflare y no aparece en Grafana.
 
 ## AWS
 

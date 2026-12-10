@@ -1,5 +1,6 @@
 package com.cantte.cetus.api.auth;
 
+import com.cantte.cetus.api.audit.RequestOriginResolver;
 import com.cantte.cetus.api.error.ProblemDetail;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.persistence.entity.AccountEntity;
@@ -18,7 +19,8 @@ import java.util.Optional;
 
 /**
  * Authenticates /v1/** with "Authorization: Bearer cetus_{env}_..." and applies the per-key rate limit
- * (429 rate_limited with Retry-After).
+ * (429 rate_limited with Retry-After). While EdgeGuard knows the client's address, an address with too many refused
+ * keys gets that same 429 before its key is looked up (UnauthorizedLimiter).
  */
 @Provider
 @Priority(Priorities.AUTHENTICATION)
@@ -34,6 +36,15 @@ public class ApiKeyFilter implements ContainerRequestFilter {
     ApiKeyRateLimiter rateLimiter;
 
     @Inject
+    UnauthorizedLimiter unauthorizedLimiter;
+
+    @Inject
+    EdgeGuard edge;
+
+    @Inject
+    RequestOriginResolver origin;
+
+    @Inject
     MeterRegistry meters;
 
     @Override
@@ -41,10 +52,18 @@ public class ApiKeyFilter implements ContainerRequestFilter {
         if (!request.getUriInfo().getPath().startsWith("/v1/")) {
             return;
         }
+        String address = edge.enforced() ? origin.resolve().ipAddress() : null;
+        if (address != null) {
+            Optional<Duration> blocked = unauthorizedLimiter.blocked(address);
+            if (blocked.isPresent()) {
+                authenticated(null, "address_limited");
+                tooManyRequests(request, blocked.get(), "Too many invalid API keys from this address");
+                return;
+            }
+        }
         String header = request.getHeaderString(HttpHeaders.AUTHORIZATION);
         if (header == null || !header.startsWith("Bearer cetus_")) {
-            authenticated(null, "unauthorized");
-            abort(request, "Missing or malformed API key");
+            refuse(request, address, "Missing or malformed API key");
             return;
         }
         String secret = header.substring("Bearer ".length()).trim();
@@ -52,8 +71,7 @@ public class ApiKeyFilter implements ContainerRequestFilter {
                 ApiKeys.wellFormed(secret) ? access.apiKey(ApiKeys.hash(secret)) : Optional.empty();
         Optional<AccessCache.AccountAccess> accountFound = found.flatMap(key -> access.account(key.accountId()));
         if (accountFound.isEmpty()) {
-            authenticated(null, "unauthorized");
-            abort(request, "Invalid or revoked API key");
+            refuse(request, address, "Invalid or revoked API key");
             return;
         }
         AccessCache.ApiKeyAccess key = found.orElseThrow();
@@ -71,15 +89,30 @@ public class ApiKeyFilter implements ContainerRequestFilter {
         Optional<Duration> wait = rateLimiter.acquire(key.id(), key.accountId(), key.environment(), account.limits());
         if (wait.isPresent()) {
             authenticated(key.environment(), "rate_limited");
-            long seconds = Math.max(1, (long) Math.ceil(wait.get().toMillis() / 1000.0));
-            request.abortWith(ProblemDetail.builder(
-                            429, "rate_limited", "Too many requests for this API key; retry in " + seconds + " s")
-                    .header("Retry-After", seconds)
-                    .build());
+            tooManyRequests(request, wait.get(), "Too many requests for this API key");
             return;
         }
         authenticated(key.environment(), "ok");
         principal.set(key.accountId(), key.environment(), key.id());
+    }
+
+    /** 401; with a known {@code address}, also counted against it, and the one past its limit gets 429 instead. */
+    private void refuse(ContainerRequestContext request, String address, String message) {
+        Optional<Duration> wait = address == null ? Optional.empty() : unauthorizedLimiter.refused(address);
+        if (wait.isPresent()) {
+            authenticated(null, "address_limited");
+            tooManyRequests(request, wait.get(), "Too many invalid API keys from this address");
+            return;
+        }
+        authenticated(null, "unauthorized");
+        abort(request, message);
+    }
+
+    private static void tooManyRequests(ContainerRequestContext request, Duration wait, String message) {
+        long seconds = Math.max(1, (long) Math.ceil(wait.toMillis() / 1000.0));
+        request.abortWith(ProblemDetail.builder(429, "rate_limited", message + "; retry in " + seconds + " s")
+                .header("Retry-After", seconds)
+                .build());
     }
 
     /** {@code environment} is "none" when no key was found. */
