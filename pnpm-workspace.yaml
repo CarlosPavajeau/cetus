@@ -22,6 +22,7 @@ minimumReleaseAgeExclude:
   - "@better-auth/prisma-adapter@1.7.16"
   - "@better-auth/telemetry@1.7.16"
   - better-call@1.4.5
+  - "@tanstack/oracles@0.0.5"
 # Install scripts run only for these packages (pnpm 10 blocks the rest).
 onlyBuiltDependencies:
   - esbuild
