@@ -141,6 +141,8 @@ export default defineRailway((ctx) => {
       // Must equal the console's BETTER_AUTH_URL, without a trailing slash.
       CETUS_AUTH_ISSUER: "https://cetus.cantte.com",
       RESEND_WEBHOOK_SECRET: preserve(),
+      // Set only after Cloudflare's Transform Rule sends X-Cetus-Edge-Secret to the API (docs/deploy.md).
+      CETUS_EDGE_SECRET: preserve(),
     },
   });
 

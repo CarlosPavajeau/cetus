@@ -49,6 +49,13 @@ Cada día a las 3:30 el worker borra por lotes los datos que vencen según `CETU
 
 - **Llaves de API.** Cada llave tiene un token bucket en memoria. Al pasarlo, la API responde `429 rate_limited`
   con `Retry-After`. El límite es por réplica de la API.
+- **Llaves rechazadas por IP.** Con `CETUS_EDGE_SECRET` activo, cada IP puede enviar 20 llaves inválidas seguidas
+  (y una más cada 3 s); después recibe `429 rate_limited` sin que la API consulte la BD hasta que pase el
+  `Retry-After`. Solo pasan las llaves válidas que la réplica ya tiene en caché (30 s), para que un cliente detrás
+  del mismo NAT no quede fuera. El panel de autenticaciones lo muestra como `address_limited`.
+- **Secreto del edge.** Cada petición rechazada por no traer el secreto suma a `cetus_edge_rejections_total`
+  (`outcome` `missing` o `mismatch`), y la API escribe un WARN como máximo una vez por minuto. Si sube de golpe,
+  revisar la Transform Rule de la API en Cloudflare.
 - **Sandbox.** Cualquiera obtiene una llave sin configurar nada, así que tiene límites propios: 5 peticiones por
   segundo (ráfaga de 10), 200 documentos al día por cuenta (`429 sandbox_daily_limit`), 5 emisores por cuenta
   (`422 sandbox_issuer_limit`) y 30 correos al día, que van al contacto técnico y no al adquiriente.

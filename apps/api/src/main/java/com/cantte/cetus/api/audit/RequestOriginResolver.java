@@ -1,5 +1,6 @@
 package com.cantte.cetus.api.audit;
 
+import com.cantte.cetus.api.auth.EdgeGuard;
 import com.cantte.cetus.persistence.audit.RequestOrigin;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.net.SocketAddress;
@@ -8,6 +9,7 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.core.HttpHeaders;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -15,7 +17,9 @@ import java.util.regex.Pattern;
  *
  * <p>Console requests come from the console server (BFF), not from the browser, so on /console/* and
  * /admin/* the BFF forwards the end user's values in X-Cetus-Client-IP and X-Cetus-Client-User-Agent.
- * Those headers reach the API over the private network only; elsewhere they are ignored.
+ * Those headers reach the API over the private network only; elsewhere they are ignored. Through the public
+ * domain the address is the one Cloudflare saw (CF-Connecting-IP) when EdgeGuard enforces its secret, and the
+ * connection's otherwise.
  */
 @RequestScoped
 public class RequestOriginResolver {
@@ -30,16 +34,25 @@ public class RequestOriginResolver {
     @Inject
     HttpServerRequest request;
 
+    @Inject
+    EdgeGuard edge;
+
     public RequestOrigin resolve() {
         if (isBff(request.path())) {
             return new RequestOrigin(
                     normalizeIp(request.getHeader(CLIENT_IP_HEADER)),
                     truncate(request.getHeader(CLIENT_USER_AGENT_HEADER)));
         }
+        return new RequestOrigin(clientIp(), truncate(request.getHeader(HttpHeaders.USER_AGENT)));
+    }
+
+    private String clientIp() {
+        Optional<String> edgeIp = edge.clientIp(request);
+        if (edgeIp.isPresent()) {
+            return normalizeIp(edgeIp.get());
+        }
         SocketAddress remote = request.remoteAddress();
-        return new RequestOrigin(
-                remote == null ? null : normalizeIp(remote.hostAddress()),
-                truncate(request.getHeader(HttpHeaders.USER_AGENT)));
+        return remote == null ? null : normalizeIp(remote.hostAddress());
     }
 
     private static boolean isBff(String path) {

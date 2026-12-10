@@ -69,7 +69,9 @@ Escríbenos desde **Ayuda** en la consola o a [contact@cantte.com](mailto:contac
 #### `rate_limited`
 
 **429.** Superaste las peticiones por segundo de tu llave o, en producción, las de tu plan, que comparten
-todas las llaves de la cuenta. Ver [Planes y créditos](/guias/planes-y-creditos).
+todas las llaves de la cuenta. Ver [Planes y créditos](/guias/planes-y-creditos). También llega cuando tu IP
+envió muchas llaves inválidas seguidas: mientras dure la espera, solo pasan las llaves válidas que la API ya
+vio en los últimos segundos.
 
 Espera los segundos de `Retry-After` y reintenta. Si envías lotes, reparte las peticiones en el tiempo.
 
