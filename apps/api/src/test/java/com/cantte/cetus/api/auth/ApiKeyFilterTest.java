@@ -57,6 +57,10 @@ class ApiKeyFilterTest {
                 .statusCode(204);
 
         call(secret).statusCode(401).body("code", equalTo("unauthorized"));
+        // Remembered as a miss now, and still refused.
+        call(secret).statusCode(401).body("code", equalTo("unauthorized"));
+        // A key created right after is not held back by the misses.
+        call(testKey(user)).statusCode(404);
     }
 
     @Test

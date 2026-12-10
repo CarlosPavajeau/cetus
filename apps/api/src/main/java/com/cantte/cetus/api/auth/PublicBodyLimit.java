@@ -14,10 +14,11 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  * {@code cetus.http.public-body-max-bytes} before it is read or its API key is looked up: a document of hundreds of
  * lines takes tens of KB. Batches keep their own, larger limit (BatchRequestLimits). The console's routes,
  * private (PrivatePaths), keep the server's limit, which their attachments need. A body without a declared length
- * still stops at the server's limit.
+ * still stops at the server's limit. It runs after ApiKeyUsageFilter, so its 413 carries X-Request-Id like any other
+ * /v1 answer.
  */
 @Provider
-@Priority(Priorities.AUTHENTICATION - 100)
+@Priority(Priorities.AUTHENTICATION - 5)
 public class PublicBodyLimit implements ContainerRequestFilter {
 
     private static final String BATCHES = "/v1/invoice-batches";

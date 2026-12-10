@@ -3,6 +3,7 @@ package com.cantte.cetus.api.auth;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.notNullValue;
 
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,8 @@ class PublicBodyLimitTest {
                 .statusCode(413)
                 .contentType("application/problem+json")
                 .body("status", equalTo(413))
-                .body("code", equalTo("request_too_large"));
+                .body("code", equalTo("request_too_large"))
+                .header("X-Request-Id", notNullValue());
     }
 
     @Test
