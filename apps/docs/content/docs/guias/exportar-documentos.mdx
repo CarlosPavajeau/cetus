@@ -1,0 +1,55 @@
+---
+title: Exportar documentos
+description: Descarga las facturas y notas de un periodo en un CSV para tu contador o tu ERP, con su XML y su PDF si los necesitas.
+---
+
+Para el cierre de mes, la declaración de IVA o para cargar las ventas en otro sistema, la consola exporta los
+documentos de un periodo en archivos. En la consola, **Documentos → Exportar → Nueva exportación**.
+
+## 1. Pide la exportación
+
+Elige qué documentos van:
+
+- **Periodo**: por fecha de emisión, de un día a otro; hasta un año.
+- **Emisor**, **tipo** (facturas, notas crédito o notas débito) y **estado**: opcionales. Sin ellos van
+  todos los documentos del ambiente en el que estás.
+- **Incluir el XML y el PDF de cada documento**: además del CSV, un ZIP con el AttachedDocument y el PDF de
+  cada documento aceptado por la DIAN, en una carpeta con su número. Los rechazados y los que siguen en
+  proceso no tienen esos archivos: solo aparecen en el CSV.
+
+Cetus genera los archivos en segundo plano y te escribe al correo con el que entraste a la consola cuando
+están listos (o si no se pudieron generar).
+
+<Callout type="info">
+    Una exportación abarca hasta 100.000 documentos, o 5.000 si incluye el XML y el PDF; si son más,
+    acorta el periodo o filtra por emisor. La cuenta tiene una exportación en curso a la vez.
+</Callout>
+
+## 2. Descarga los archivos
+
+En **Documentos → Exportar** cada exportación muestra su estado. Cuando está **Lista**, los botones **CSV** y
+**XML y PDF** descargan sus archivos. Se pueden descargar durante **7 días**; después se borran y tienes que
+pedirla de nuevo.
+
+## El CSV
+
+Excel en español lo abre sin asistente de importación: UTF-8, columnas separadas por punto y coma, montos con
+coma decimal y fechas `AAAA-MM-DD`. Tiene una fila por documento con:
+
+| Columna                                                           | Qué tiene                                              |
+| ----------------------------------------------------------------- | ------------------------------------------------------ |
+| Tipo                                                              | Factura, Nota crédito o Nota débito                    |
+| Número                                                            | Prefijo y número, por ejemplo `FE1024`                 |
+| CUFE/CUDE                                                         | El código único del documento                          |
+| Fecha de emisión, Hora de emisión, Fecha de vencimiento           | Como van en el documento                               |
+| NIT del emisor, Emisor                                            | El emisor y su razón social                            |
+| Identificación del cliente, Cliente                               | Como van en el documento                               |
+| Moneda                                                            | `COP`                                                  |
+| Subtotal, Descuentos, Cargos, Impuestos, Anticipos, Total a pagar | Los totales del documento                              |
+| Estado                                                            | Aceptada, Rechazada, Fallida o En proceso              |
+| Motivo                                                            | Por qué la DIAN la rechazó o por qué falló             |
+| Documento referenciado                                            | En una nota, el número de la factura que corrige       |
+| Referencia externa                                                | La que le diste al crear el documento, si le diste una |
+
+Un texto que empieza por `=`, `+`, `-` o `@` va precedido de un apóstrofo, para que la hoja de cálculo no lo
+tome como una fórmula.

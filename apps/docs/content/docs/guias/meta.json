@@ -7,6 +7,7 @@
     "emitir-desde-la-consola",
     "emitir-desde-excel",
     "lotes-por-api",
+    "exportar-documentos",
     "ciclo-de-vida",
     "errores-de-rechazo",
     "idempotencia",
