@@ -17,6 +17,13 @@
       "NoncurrentVersionExpiration": { "NoncurrentDays": 1 }
     },
     {
+      "ID": "document-exports",
+      "Filter": { "Prefix": "exports/" },
+      "Status": "Enabled",
+      "Expiration": { "Days": 10 },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 1 }
+    },
+    {
       "ID": "noncurrent-versions",
       "Filter": {},
       "Status": "Enabled",

@@ -3,10 +3,12 @@ package com.cantte.cetus.api.support;
 import static com.cantte.cetus.api.support.IssuedDocuments.api;
 
 import com.cantte.cetus.api.admin.PlatformRoles;
+import com.cantte.cetus.domain.dian.DianTime;
 import com.cantte.cetus.persistence.audit.Actor;
 import com.cantte.cetus.persistence.entity.BillingOrderEntity;
 import com.cantte.cetus.persistence.entity.DocumentArtifactEntity;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
+import com.cantte.cetus.persistence.entity.DocumentExportEntity;
 import com.cantte.cetus.persistence.entity.IssuerEntity;
 import com.cantte.cetus.persistence.entity.PaymentReversalEntity;
 import com.cantte.cetus.persistence.entity.WebhookDeliveryEntity;
@@ -14,6 +16,8 @@ import com.cantte.cetus.webhooks.WebhookEventType;
 import com.cantte.cetus.webhooks.WebhookPublisher;
 import io.quarkus.arc.Arc;
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import java.time.Duration;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -44,6 +48,7 @@ public record TwoAccounts(Tenant a, Tenant b) {
             UUID creditNoteId,
             UUID debitNoteId,
             UUID batchId,
+            UUID exportId,
             UUID endpointId,
             UUID webhookDeliveryId,
             UUID apiKeyId,
@@ -71,6 +76,7 @@ public record TwoAccounts(Tenant a, Tenant b) {
                     creditNoteId.toString(),
                     debitNoteId.toString(),
                     batchId.toString(),
+                    exportId.toString(),
                     endpointId.toString(),
                     webhookDeliveryId.toString(),
                     apiKeyId.toString(),
@@ -139,6 +145,23 @@ public record TwoAccounts(Tenant a, Tenant b) {
         // As the worker does once it expands the batch.
         QuarkusTransaction.requiringNew()
                 .run(() -> DocumentEntity.update("batchId = ?1, batchPosition = 0 where id = ?2", batchId, invoiceId));
+
+        UUID exportId = UUID.fromString(user.request()
+                .body(Map.of(
+                        "environment", "TEST",
+                        "from", LocalDate.now(DianTime.ZONE).toString(),
+                        "to", LocalDate.now(DianTime.ZONE).toString(),
+                        "issuerId", issuerId.toString()))
+                .post("/console/document-exports")
+                .then()
+                .statusCode(202)
+                .extract()
+                .path("id"));
+        // As the worker leaves it, so another export can be asked for and its files downloaded.
+        QuarkusTransaction.requiringNew()
+                .run(() -> DocumentExportEntity.lock(exportId)
+                        .orElseThrow()
+                        .ready(4, "exports/" + exportId + "/documentos.csv", null, Duration.ofDays(7)));
 
         UUID endpointId = UUID.fromString(user.request()
                 .body(Map.of("url", "https://hooks.example.com/" + tag, "environment", "TEST"))
@@ -233,6 +256,7 @@ public record TwoAccounts(Tenant a, Tenant b) {
                 creditNoteId,
                 debitNoteId,
                 batchId,
+                exportId,
                 endpointId,
                 webhookDeliveryId,
                 apiKeyId,

@@ -146,6 +146,9 @@ los dos permisos.
   `documents/sandbox/`: el worker los borra a los 10 días (`s3:DeleteObject` solo sobre ese prefijo) y la regla
   `sandbox-documents` del ciclo de vida recoge lo que quede. El bucket tiene versionado: borrar deja una versión
   anterior, que esa regla elimina al día siguiente.
+- Las exportaciones de documentos van en `exports/`: el worker sube y borra sus archivos (`s3:PutObject`,
+  `s3:DeleteObject`) y la API firma sus descargas (`s3:GetObject`). La retención de datos los borra a los 7 días;
+  la regla `document-exports` del ciclo de vida recoge a los 10 lo que un intento fallido haya dejado.
 
 ## Correo (Resend)
 

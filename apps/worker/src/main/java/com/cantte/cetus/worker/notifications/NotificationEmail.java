@@ -1,6 +1,7 @@
 package com.cantte.cetus.worker.notifications;
 
 import com.cantte.cetus.notifications.NotificationKind;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -25,11 +26,17 @@ public record NotificationEmail(String subject, String html, String text) {
             NotificationKind kind, String accountName, Map<String, String> data, String consoleUrl, String link) {
         Body body = body(kind, accountName, data, link);
         String url = consoleUrl + body.path();
-        String reason = kind == NotificationKind.BATCH_FINISHED
-                ? "Recibes este correo porque enviaste este lote de facturas de %s en Cetus.".formatted(accountName)
-                : ("Recibes este correo porque eres un contacto de %s en Cetus. Puedes cambiar los contactos en"
+        String reason = switch (kind) {
+            case BATCH_FINISHED ->
+                "Recibes este correo porque enviaste este lote de facturas de %s en Cetus.".formatted(accountName);
+            case EXPORT_FINISHED ->
+                "Recibes este correo porque pediste esta exportación de documentos de %s en Cetus."
+                        .formatted(accountName);
+            default ->
+                ("Recibes este correo porque eres un contacto de %s en Cetus. Puedes cambiar los contactos en"
                                 + " Configuración > Contactos.")
                         .formatted(accountName);
+        };
         String text = """
                 %s
 
@@ -366,7 +373,35 @@ public record NotificationEmail(String subject, String html, String text) {
                         "Pagar el saldo",
                         "/billing/orders/" + data.get("orderId"));
             case BATCH_FINISHED -> batchFinished(data);
+            case EXPORT_FINISHED -> exportFinished(data);
         };
+    }
+
+    /** The export's files are ready to download from the console, or it could not be built. */
+    private static Body exportFinished(Map<String, String> data) {
+        String period = "del %s al %s"
+                .formatted(Dates.day(LocalDate.parse(data.get("from"))), Dates.day(LocalDate.parse(data.get("to"))));
+        String environment = environment(data.get("environment"));
+        if (!"READY".equals(data.get("status"))) {
+            return new Body(
+                    "No pudimos generar tu exportación de documentos",
+                    "No pudimos generar la exportación de los documentos %s en %s.".formatted(period, environment),
+                    "Vuelve a pedirla desde la consola; si el problema sigue, escríbenos desde Ayuda.",
+                    "Ver las exportaciones",
+                    "/documents/exports");
+        }
+        long documents = Long.parseLong(data.get("documents"));
+        String files = Boolean.parseBoolean(data.get("files"))
+                ? "el CSV con sus datos y el ZIP con el XML y el PDF de cada uno"
+                : "el CSV con sus datos";
+        return new Body(
+                "Tu exportación de documentos está lista",
+                "Está lista la exportación de %s documentos %s en %s: %s."
+                        .formatted(Numbers.count(documents), period, environment, files),
+                "Descárgala desde la consola antes del %s; después se borra."
+                        .formatted(Dates.day(LocalDate.parse(data.get("availableUntil")))),
+                "Descargar la exportación",
+                "/documents/exports");
     }
 
     /** What the batch issued; the documents not created are those its expansion never reached. */

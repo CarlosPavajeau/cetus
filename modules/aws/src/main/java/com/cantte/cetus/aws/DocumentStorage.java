@@ -3,6 +3,7 @@ package com.cantte.cetus.aws;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.net.URL;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
@@ -62,6 +63,20 @@ public class DocumentStorage {
         }
         s3.putObject(request.build(), RequestBody.fromBytes(content));
         return new StoredObject(key, HexFormat.of().formatHex(digest), content.length, contentType);
+    }
+
+    /**
+     * Stores a file from disk without loading it in memory (exports can be large), without a retention so it can be
+     * deleted when it expires. The SHA-256 is not computed: nothing checks it later.
+     */
+    public void putFile(String key, Path file, String contentType) {
+        s3.putObject(
+                PutObjectRequest.builder()
+                        .bucket(bucket)
+                        .key(key)
+                        .contentType(contentType)
+                        .build(),
+                RequestBody.fromFile(file));
     }
 
     public byte[] get(String key) {

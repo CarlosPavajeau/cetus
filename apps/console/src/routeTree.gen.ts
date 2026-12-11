@@ -75,6 +75,7 @@ import { Route as AppDevelopersWebhooksEndpointIdRouteImport } from './routes/_a
 import { Route as AppDocumentsBatchesIndexRouteImport } from './routes/_app/documents/batches/index'
 import { Route as AppDocumentsBatchesBatchIdRouteImport } from './routes/_app/documents/batches/$batchId'
 import { Route as AppDocumentsBatchesNewRouteImport } from './routes/_app/documents/batches/new'
+import { Route as AppDocumentsExportsIndexRouteImport } from './routes/_app/documents/exports/index'
 import { Route as AppIssuersIssuerIdEditRouteImport } from './routes/_app/issuers/$issuerId_.edit'
 import { Route as AppDocumentsDocumentIdNotesNewRouteImport } from './routes/_app/documents/$documentId_.notes.new'
 import { Route as AdminAdminOrganizationsAccountIdIssuersIssuerIdRouteImport } from './routes/_admin/admin/organizations/$accountId_.issuers.$issuerId'
@@ -418,6 +419,12 @@ const AppDocumentsBatchesNewRoute = AppDocumentsBatchesNewRouteImport.update({
   path: '/documents/batches/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDocumentsExportsIndexRoute =
+  AppDocumentsExportsIndexRouteImport.update({
+    id: '/documents/exports/',
+    path: '/documents/exports/',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppIssuersIssuerIdEditRoute = AppIssuersIssuerIdEditRouteImport.update({
   id: '/issuers/$issuerId_/edit',
   path: '/issuers/$issuerId/edit',
@@ -501,6 +508,7 @@ export interface FileRoutesByFullPath {
   '/developers/api-keys/': typeof AppDevelopersApiKeysIndexRoute
   '/developers/webhooks/': typeof AppDevelopersWebhooksIndexRoute
   '/documents/batches/': typeof AppDocumentsBatchesIndexRoute
+  '/documents/exports/': typeof AppDocumentsExportsIndexRoute
   '/documents/$documentId/notes/new': typeof AppDocumentsDocumentIdNotesNewRoute
   '/admin/organizations/$accountId/issuers/$issuerId': typeof AdminAdminOrganizationsAccountIdIssuersIssuerIdRoute
 }
@@ -569,6 +577,7 @@ export interface FileRoutesByTo {
   '/developers/api-keys': typeof AppDevelopersApiKeysIndexRoute
   '/developers/webhooks': typeof AppDevelopersWebhooksIndexRoute
   '/documents/batches': typeof AppDocumentsBatchesIndexRoute
+  '/documents/exports': typeof AppDocumentsExportsIndexRoute
   '/documents/$documentId/notes/new': typeof AppDocumentsDocumentIdNotesNewRoute
   '/admin/organizations/$accountId/issuers/$issuerId': typeof AdminAdminOrganizationsAccountIdIssuersIssuerIdRoute
 }
@@ -641,6 +650,7 @@ export interface FileRoutesById {
   '/_app/developers/api-keys/': typeof AppDevelopersApiKeysIndexRoute
   '/_app/developers/webhooks/': typeof AppDevelopersWebhooksIndexRoute
   '/_app/documents/batches/': typeof AppDocumentsBatchesIndexRoute
+  '/_app/documents/exports/': typeof AppDocumentsExportsIndexRoute
   '/_app/documents/$documentId_/notes/new': typeof AppDocumentsDocumentIdNotesNewRoute
   '/_admin/admin/organizations/$accountId_/issuers/$issuerId': typeof AdminAdminOrganizationsAccountIdIssuersIssuerIdRoute
 }
@@ -711,6 +721,7 @@ export interface FileRouteTypes {
     | '/developers/api-keys/'
     | '/developers/webhooks/'
     | '/documents/batches/'
+    | '/documents/exports/'
     | '/documents/$documentId/notes/new'
     | '/admin/organizations/$accountId/issuers/$issuerId'
   fileRoutesByTo: FileRoutesByTo
@@ -779,6 +790,7 @@ export interface FileRouteTypes {
     | '/developers/api-keys'
     | '/developers/webhooks'
     | '/documents/batches'
+    | '/documents/exports'
     | '/documents/$documentId/notes/new'
     | '/admin/organizations/$accountId/issuers/$issuerId'
   id:
@@ -850,6 +862,7 @@ export interface FileRouteTypes {
     | '/_app/developers/api-keys/'
     | '/_app/developers/webhooks/'
     | '/_app/documents/batches/'
+    | '/_app/documents/exports/'
     | '/_app/documents/$documentId_/notes/new'
     | '/_admin/admin/organizations/$accountId_/issuers/$issuerId'
   fileRoutesById: FileRoutesById
@@ -1344,6 +1357,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDocumentsBatchesNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/documents/exports/': {
+      id: '/_app/documents/exports/'
+      path: '/documents/exports'
+      fullPath: '/documents/exports/'
+      preLoaderRoute: typeof AppDocumentsExportsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/issuers/$issuerId_/edit': {
       id: '/_app/issuers/$issuerId_/edit'
       path: '/issuers/$issuerId/edit'
@@ -1430,6 +1450,7 @@ interface AppRouteChildren {
   AppDevelopersApiKeysIndexRoute: typeof AppDevelopersApiKeysIndexRoute
   AppDevelopersWebhooksIndexRoute: typeof AppDevelopersWebhooksIndexRoute
   AppDocumentsBatchesIndexRoute: typeof AppDocumentsBatchesIndexRoute
+  AppDocumentsExportsIndexRoute: typeof AppDocumentsExportsIndexRoute
   AppDocumentsDocumentIdNotesNewRoute: typeof AppDocumentsDocumentIdNotesNewRoute
 }
 
@@ -1462,6 +1483,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppDevelopersApiKeysIndexRoute: AppDevelopersApiKeysIndexRoute,
   AppDevelopersWebhooksIndexRoute: AppDevelopersWebhooksIndexRoute,
   AppDocumentsBatchesIndexRoute: AppDocumentsBatchesIndexRoute,
+  AppDocumentsExportsIndexRoute: AppDocumentsExportsIndexRoute,
   AppDocumentsDocumentIdNotesNewRoute: AppDocumentsDocumentIdNotesNewRoute,
 }
 

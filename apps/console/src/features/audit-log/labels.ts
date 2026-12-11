@@ -18,6 +18,7 @@ export const actionLabel: Record<AuditAction, string> = {
   WEBHOOK_DELIVERY_RETRIED: "Webhook reenviado",
   INVOICE_ISSUED: "Factura emitida",
   DOCUMENT_BATCH_RECEIVED: "Lote de facturas recibido",
+  DOCUMENT_EXPORT_REQUESTED: "Exportación de documentos pedida",
   CREDIT_NOTE_ISSUED: "Nota crédito emitida",
   DEBIT_NOTE_ISSUED: "Nota débito emitida",
   DOCUMENT_RESENT: "Documento reenviado por correo",

@@ -1,7 +1,13 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { type } from "arktype";
-import { FileSpreadsheetIcon, FileTextIcon, PlusIcon, SearchIcon } from "lucide-react";
+import {
+  DownloadIcon,
+  FileSpreadsheetIcon,
+  FileTextIcon,
+  PlusIcon,
+  SearchIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { EnvironmentBadge } from "~/components/EnvironmentBadge";
@@ -205,6 +211,10 @@ function Documents() {
         lead="Facturas y notas de la cuenta, con su estado ante la DIAN y su entrega al cliente."
         action={
           <div className="flex flex-wrap gap-2">
+            <Link to="/documents/exports" className={cn(buttonVariants({ variant: "outline" }))}>
+              <DownloadIcon data-icon="inline-start" />
+              Exportar
+            </Link>
             <Link to="/documents/batches" className={cn(buttonVariants({ variant: "outline" }))}>
               <FileSpreadsheetIcon data-icon="inline-start" />
               Lotes desde Excel

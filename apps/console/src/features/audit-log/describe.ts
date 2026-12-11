@@ -1,5 +1,5 @@
 import { formatCents } from "~/features/billing/labels";
-import { conceptLabel } from "~/features/documents/labels";
+import { conceptLabel, formatDay } from "~/features/documents/labels";
 import { priorityLabel, statusLabel } from "~/features/support/labels";
 import type { AuditEntry } from "~/lib/api/types";
 import { unknownValue } from "~/lib/utils";
@@ -103,6 +103,8 @@ export function describeEntry(entry: Pick<AuditEntry, "action" | "data">): strin
       return `${text(data.number)} · ${label(environmentLabel, data.environment)}`;
     case "DOCUMENT_BATCH_RECEIVED":
       return `${text(data.items)} facturas · ${label(environmentLabel, data.environment)}`;
+    case "DOCUMENT_EXPORT_REQUESTED":
+      return `${text(data.documents)} documentos del ${formatDay(text(data.from))} al ${formatDay(text(data.to))}${data.includeFiles === true ? " con XML y PDF" : ""} · ${label(environmentLabel, data.environment)}`;
     case "CREDIT_NOTE_ISSUED":
       return data.concept === "CANCELLATION"
         ? `${text(data.number)} anula la factura ${text(data.invoiceNumber)} · ${label(environmentLabel, data.environment)}`

@@ -5,14 +5,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.cantte.cetus.aws.DocumentStorage;
 import com.cantte.cetus.domain.Ids;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.notifications.NotificationKind;
 import com.cantte.cetus.persistence.entity.AccountEntity;
 import com.cantte.cetus.persistence.entity.DocumentArtifactEntity;
 import com.cantte.cetus.persistence.entity.DocumentBatchEntity;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
+import com.cantte.cetus.persistence.entity.DocumentExportEntity;
+import com.cantte.cetus.persistence.entity.NotificationEntity;
 import com.cantte.cetus.persistence.entity.SupportAttachmentEntity;
 import com.cantte.cetus.persistence.entity.SupportTicketEntity;
 import com.cantte.cetus.persistence.entity.WebhookEventEntity;
 import com.cantte.cetus.webhooks.WebhookPublisher;
+import com.cantte.cetus.worker.exports.BuildDocumentExportHandler;
 import com.cantte.cetus.worker.handlers.DeliverDocumentHandler;
 import com.cantte.cetus.worker.handlers.ProcessDocumentHandler;
 import com.cantte.cetus.worker.support.FakeDocumentStorage;
@@ -22,6 +26,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -134,6 +139,91 @@ class DataRetentionTest {
                 .containsExactlyInAnyOrder(recent, sent);
         assertThat(storage.exists("support/" + account + "/" + unsent)).isFalse();
         assertThat(storage.exists("support/" + account + "/" + recent)).isTrue();
+    }
+
+    @Test
+    void documentExportsGoWithTheirFilesOnceTheyExpire() {
+        UUID account = account();
+        UUID expired = export(
+                account, DocumentExportEntity.Status.READY, OffsetDateTime.now().minusDays(8));
+        UUID failedLongAgo = export(
+                account,
+                DocumentExportEntity.Status.FAILED,
+                OffsetDateTime.now().minusDays(8));
+        UUID current = export(
+                account, DocumentExportEntity.Status.READY, OffsetDateTime.now().minusDays(6));
+        UUID pending = export(account, DocumentExportEntity.Status.PENDING, null);
+
+        retention.run();
+
+        assertThat(existing("document_exports", List.of(expired, failedLongAgo, current, pending)))
+                .containsExactlyInAnyOrder(current, pending);
+        assertThat(storage.exists("exports/" + expired + ".csv")).isFalse();
+        assertThat(storage.exists("exports/" + expired + ".zip")).isFalse();
+        assertThat(storage.exists("exports/" + current + ".csv")).isTrue();
+        assertThat(storage.exists("exports/" + current + ".zip")).isTrue();
+    }
+
+    @Test
+    void aReadyExportGoesByTheDeadlineItsRequesterWasGiven() {
+        UUID account = account();
+        UUID due = export(
+                account, DocumentExportEntity.Status.READY, OffsetDateTime.now().minusDays(2));
+        QuarkusTransaction.requiringNew()
+                .run(() -> DocumentExportEntity.<DocumentExportEntity>findById(due).expiresAt =
+                        OffsetDateTime.now().minusMinutes(1));
+
+        retention.run();
+
+        assertThat(existing("document_exports", List.of(due))).isEmpty();
+        assertThat(storage.exists("exports/" + due + ".csv")).isFalse();
+    }
+
+    @Test
+    void aFailedExportTakesTheFilesItsAttemptsLeftUnrecorded() {
+        UUID account = account();
+        UUID failed = export(
+                account,
+                DocumentExportEntity.Status.FAILED,
+                OffsetDateTime.now().minusDays(8));
+        DocumentExportEntity row = QuarkusTransaction.requiringNew().call(() -> DocumentExportEntity.findById(failed));
+        List<String> keys = BuildDocumentExportHandler.fileKeys(account, failed, row.issuedFrom, row.issuedTo);
+        keys.forEach(key -> storage.put(key, new byte[] {1}, "text/csv"));
+
+        retention.run();
+
+        assertThat(existing("document_exports", List.of(failed))).isEmpty();
+        keys.forEach(key -> assertThat(storage.exists(key)).isFalse());
+    }
+
+    @Test
+    void anExportStuckInProgressFailsSoTheAccountCanAskForAnother() {
+        UUID account = account();
+        UUID stuck = export(account, DocumentExportEntity.Status.PENDING, null);
+        // One export in progress per account: the recent one is of another account.
+        UUID running = export(account(), DocumentExportEntity.Status.PENDING, null);
+        QuarkusTransaction.requiringNew()
+                .run(() -> em.createNativeQuery(
+                                "UPDATE billing.document_exports SET created_at = now() - interval '2 days' WHERE id = :id")
+                        .setParameter("id", stuck)
+                        .executeUpdate());
+
+        retention.run();
+
+        List<Object[]> rows = QuarkusTransaction.requiringNew()
+                .call(() -> em.createNativeQuery(
+                                "SELECT id, status FROM billing.document_exports WHERE id IN (:ids)", Object[].class)
+                        .setParameter("ids", List.of(stuck, running))
+                        .getResultList());
+        assertThat(rows)
+                .extracting(row -> row[0] + ":" + row[1])
+                .containsExactlyInAnyOrder(stuck + ":FAILED", running + ":PENDING");
+        long notices = QuarkusTransaction.requiringNew()
+                .call(() -> NotificationEntity.count(
+                        "kind = ?1 and dedupKey = ?2",
+                        NotificationKind.EXPORT_FINISHED.name(),
+                        "export_finished:" + stuck));
+        assertThat(notices).isEqualTo(1);
     }
 
     @Test
@@ -378,6 +468,37 @@ class DataRetentionTest {
                         .setParameter("key", key)
                         .setParameter("at", at)
                         .executeUpdate());
+        return id;
+    }
+
+    private UUID export(UUID account, DocumentExportEntity.Status status, OffsetDateTime completedAt) {
+        UUID id = Ids.newId();
+        if (status == DocumentExportEntity.Status.READY) {
+            storage.put("exports/" + id + ".csv", new byte[] {1}, "text/csv");
+            storage.put("exports/" + id + ".zip", new byte[] {1}, "application/zip");
+        }
+        QuarkusTransaction.requiringNew().run(() -> {
+            DocumentExportEntity export = new DocumentExportEntity();
+            export.id = id;
+            export.accountId = account;
+            export.environment = Environment.TEST;
+            export.issuedFrom = LocalDate.now().minusDays(30);
+            export.issuedTo = LocalDate.now();
+            export.includeFiles = true;
+            export.createdByEmail = "exporta@cetus.test";
+            switch (status) {
+                case READY -> export.ready(1, "exports/" + id + ".csv", "exports/" + id + ".zip", Duration.ofDays(7));
+                case FAILED -> export.fail("Prueba");
+                case PENDING -> {
+                    // Still in progress: nothing to record.
+                }
+            }
+            export.completedAt = completedAt;
+            if (export.expiresAt != null) {
+                export.expiresAt = completedAt.plusDays(7);
+            }
+            export.persist();
+        });
         return id;
     }
 

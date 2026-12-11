@@ -1,6 +1,7 @@
 package com.cantte.cetus.api.batches;
 
 import com.cantte.cetus.domain.model.DocumentStatus;
+import com.cantte.cetus.domain.text.SpreadsheetCsv;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
@@ -8,11 +9,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * The result of a batch as a CSV that Excel in Spanish opens without its import wizard: UTF-8 with a BOM, cells
- * separated by semicolons. A cell that a spreadsheet would read as a formula is written as text (OWASP CSV
- * injection), since references and DIAN messages come from outside.
- */
+/** The result of a batch as a {@link SpreadsheetCsv}. */
 public final class BatchResultCsv {
 
     static final List<String> HEADER =
@@ -26,11 +23,11 @@ public final class BatchResultCsv {
 
     public static void write(List<Row> rows, OutputStream out) throws IOException {
         Writer writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
-        writer.write('﻿');
-        line(writer, HEADER);
+        SpreadsheetCsv.bom(writer);
+        SpreadsheetCsv.line(writer, HEADER);
         for (Row row : rows) {
             boolean created = row.status() != null;
-            line(
+            SpreadsheetCsv.line(
                     writer,
                     List.of(
                             row.reference(),
@@ -42,27 +39,6 @@ public final class BatchResultCsv {
                             created ? "Sí" : "No"));
         }
         writer.flush();
-    }
-
-    private static void line(Writer writer, List<String> cells) throws IOException {
-        for (int i = 0; i < cells.size(); i++) {
-            if (i > 0) {
-                writer.write(';');
-            }
-            writer.write(cell(cells.get(i)));
-        }
-        writer.write("\r\n");
-    }
-
-    static String cell(String value) {
-        String text = value;
-        if (!text.isEmpty() && "=+-@\t\r".indexOf(text.charAt(0)) >= 0) {
-            text = "'" + text;
-        }
-        if (text.contains(";") || text.contains("\"") || text.contains("\n") || text.contains("\r")) {
-            return "\"" + text.replace("\"", "\"\"") + "\"";
-        }
-        return text;
     }
 
     private static String status(DocumentStatus status) {

@@ -2,6 +2,7 @@ package com.cantte.cetus.api.isolation;
 
 import com.cantte.cetus.api.support.ConsoleFixtures;
 import com.cantte.cetus.api.support.TwoAccounts.Tenant;
+import com.cantte.cetus.domain.dian.DianTime;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -298,6 +299,26 @@ final class CrossAccountMatrix {
                         "/console/document-batches/senders/" + target.user().userId()),
                 new Expect(204, null),
                 "It forgets the user on the caller's own batches; the footprint shows B's stay");
+
+        console.add(
+                "POST /console/document-exports",
+                (self, target) -> Call.to("/console/document-exports")
+                        .body(Map.of(
+                                "environment", "TEST",
+                                "from", LocalDate.now(DianTime.ZONE).toString(),
+                                "to", LocalDate.now(DianTime.ZONE).toString(),
+                                "issuerId", target.issuerId().toString())),
+                NOT_FOUND);
+        console.add(
+                "GET /console/document-exports/{id}/files/{file}",
+                (self, target) -> Call.to("/console/document-exports/" + target.exportId() + "/files/csv"),
+                NOT_FOUND);
+        console.addFilter(
+                "DELETE /console/document-exports/requesters/{userId}",
+                (self, target) -> Call.to(
+                        "/console/document-exports/requesters/" + target.user().userId()),
+                new Expect(204, null),
+                "It forgets the user on the caller's own exports; the footprint shows B's stay");
 
         console.add(
                 "GET /console/metrics",

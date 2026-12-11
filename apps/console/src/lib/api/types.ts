@@ -213,6 +213,7 @@ export const auditActions = [
   "WEBHOOK_DELIVERY_RETRIED",
   "INVOICE_ISSUED",
   "DOCUMENT_BATCH_RECEIVED",
+  "DOCUMENT_EXPORT_REQUESTED",
   "CREDIT_NOTE_ISSUED",
   "DEBIT_NOTE_ISSUED",
   "DOCUMENT_RESENT",
@@ -358,6 +359,12 @@ export type BatchCreated = Schemas["BatchCreated"];
 export type BatchView = Schemas["BatchView"];
 
 export type BatchStatus = Schemas["BatchStatus"];
+
+export type ExportView = Schemas["ExportView"];
+
+export type ExportPage = Schemas["ExportPage"];
+
+export type ExportStatus = Schemas["ExportStatus"];
 
 export type BatchPage = Schemas["BatchPage"];
 
