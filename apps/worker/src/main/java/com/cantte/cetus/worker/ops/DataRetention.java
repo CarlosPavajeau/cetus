@@ -2,12 +2,14 @@ package com.cantte.cetus.worker.ops;
 
 import com.cantte.cetus.aws.DocumentStorage;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity;
+import com.cantte.cetus.worker.exports.BuildDocumentExportHandler;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -57,6 +59,19 @@ public class DataRetention {
                     + 1);
 
     /** What refers to a document, in the order the foreign keys let it go, and the document last. */
+    private static final String STUCK_EXPORTS = """
+            SELECT id FROM billing.document_exports WHERE status = 'PENDING' AND created_at < :before
+            """;
+
+    /** Ready ones by the deadline their requester was given; failed ones, with no files to download, by age. */
+    private static final String EXPIRED_EXPORTS = """
+            SELECT id, csv_key, zip_key, account_id, issued_from::text, issued_to::text
+            FROM billing.document_exports
+            WHERE (status = 'READY' AND expires_at < now()) OR (status = 'FAILED' AND completed_at < :before)
+            LIMIT :limit
+            FOR UPDATE SKIP LOCKED
+            """;
+
     private static final List<String> SANDBOX_DOCUMENT_ROWS = List.of(
             "DELETE FROM billing.jobs WHERE reference_id IN (SELECT d.id FROM billing.webhook_deliveries d "
                     + "JOIN billing.webhook_events e ON e.id = d.event_id WHERE e.document_id IN (:ids))",
@@ -79,6 +94,9 @@ public class DataRetention {
 
     /** The most keys one S3 DeleteObjects request takes. */
     static final int S3_DELETE_MAX = 1000;
+
+    @Inject
+    BuildDocumentExportHandler exportHandler;
 
     @Inject
     EntityManager em;
@@ -320,16 +338,15 @@ public class DataRetention {
      * it would keep the account from asking for another. It fails, and goes like any other failed one later.
      */
     private void failStuckExports(OffsetDateTime before) {
-        int failed = QuarkusTransaction.requiringNew()
-                .call(() ->
-                        em.createNativeQuery("""
-                                UPDATE billing.document_exports
-                                SET status = 'FAILED', failure_reason = 'Stuck in progress', completed_at = now(),
-                                    updated_at = now()
-                                WHERE status = 'PENDING' AND created_at < :before
-                                """).setParameter("before", before).executeUpdate());
-        if (failed > 0) {
-            LOG.warnf("Data retention failed %d document exports stuck in progress", failed);
+        @SuppressWarnings("unchecked")
+        List<UUID> stuck = QuarkusTransaction.requiringNew()
+                .call(() -> em.createNativeQuery(STUCK_EXPORTS, UUID.class)
+                        .setParameter("before", before)
+                        .getResultList());
+        // As the job's end would: its requester is told, and what an attempt uploaded goes.
+        stuck.forEach(id -> exportHandler.fail(id, "Stuck in progress"));
+        if (!stuck.isEmpty()) {
+            LOG.warnf("Data retention failed %d document exports stuck in progress", stuck.size());
         }
     }
 
@@ -345,21 +362,25 @@ public class DataRetention {
             try {
                 batch = QuarkusTransaction.requiringNew().call(() -> {
                     @SuppressWarnings("unchecked")
-                    List<Object[]> rows = em.createNativeQuery("""
-                                    SELECT id, csv_key, zip_key FROM billing.document_exports
-                                    WHERE completed_at < :before
-                                    LIMIT :limit
-                                    FOR UPDATE SKIP LOCKED
-                                    """)
+                    List<Object[]> rows = em.createNativeQuery(EXPIRED_EXPORTS)
                             .setParameter("before", before)
                             .setParameter("limit", limit)
                             .getResultList();
                     if (rows.isEmpty()) {
                         return 0;
                     }
+                    // Also the keys an attempt may have uploaded without recording them.
                     storage.delete(rows.stream()
-                            .flatMap(row -> Stream.of((String) row[1], (String) row[2]))
+                            .flatMap(row -> Stream.concat(
+                                    Stream.of((String) row[1], (String) row[2]),
+                                    BuildDocumentExportHandler.fileKeys(
+                                            (UUID) row[3],
+                                            (UUID) row[0],
+                                            LocalDate.parse((String) row[4]),
+                                            LocalDate.parse((String) row[5]))
+                                            .stream()))
                             .filter(Objects::nonNull)
+                            .distinct()
                             .toList());
                     em.createNativeQuery("DELETE FROM billing.document_exports WHERE id IN (:ids)")
                             .setParameter(

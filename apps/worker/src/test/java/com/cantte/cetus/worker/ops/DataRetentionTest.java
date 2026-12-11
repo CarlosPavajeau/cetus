@@ -5,15 +5,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.cantte.cetus.aws.DocumentStorage;
 import com.cantte.cetus.domain.Ids;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.notifications.NotificationKind;
 import com.cantte.cetus.persistence.entity.AccountEntity;
 import com.cantte.cetus.persistence.entity.DocumentArtifactEntity;
 import com.cantte.cetus.persistence.entity.DocumentBatchEntity;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.DocumentExportEntity;
+import com.cantte.cetus.persistence.entity.NotificationEntity;
 import com.cantte.cetus.persistence.entity.SupportAttachmentEntity;
 import com.cantte.cetus.persistence.entity.SupportTicketEntity;
 import com.cantte.cetus.persistence.entity.WebhookEventEntity;
 import com.cantte.cetus.webhooks.WebhookPublisher;
+import com.cantte.cetus.worker.exports.BuildDocumentExportHandler;
 import com.cantte.cetus.worker.handlers.DeliverDocumentHandler;
 import com.cantte.cetus.worker.handlers.ProcessDocumentHandler;
 import com.cantte.cetus.worker.support.FakeDocumentStorage;
@@ -162,6 +165,38 @@ class DataRetentionTest {
     }
 
     @Test
+    void aReadyExportGoesByTheDeadlineItsRequesterWasGiven() {
+        UUID account = account();
+        UUID due = export(
+                account, DocumentExportEntity.Status.READY, OffsetDateTime.now().minusDays(2));
+        QuarkusTransaction.requiringNew()
+                .run(() -> DocumentExportEntity.<DocumentExportEntity>findById(due).expiresAt =
+                        OffsetDateTime.now().minusMinutes(1));
+
+        retention.run();
+
+        assertThat(existing("document_exports", List.of(due))).isEmpty();
+        assertThat(storage.exists("exports/" + due + ".csv")).isFalse();
+    }
+
+    @Test
+    void aFailedExportTakesTheFilesItsAttemptsLeftUnrecorded() {
+        UUID account = account();
+        UUID failed = export(
+                account,
+                DocumentExportEntity.Status.FAILED,
+                OffsetDateTime.now().minusDays(8));
+        DocumentExportEntity row = QuarkusTransaction.requiringNew().call(() -> DocumentExportEntity.findById(failed));
+        List<String> keys = BuildDocumentExportHandler.fileKeys(account, failed, row.issuedFrom, row.issuedTo);
+        keys.forEach(key -> storage.put(key, new byte[] {1}, "text/csv"));
+
+        retention.run();
+
+        assertThat(existing("document_exports", List.of(failed))).isEmpty();
+        keys.forEach(key -> assertThat(storage.exists(key)).isFalse());
+    }
+
+    @Test
     void anExportStuckInProgressFailsSoTheAccountCanAskForAnother() {
         UUID account = account();
         UUID stuck = export(account, DocumentExportEntity.Status.PENDING, null);
@@ -183,6 +218,12 @@ class DataRetentionTest {
         assertThat(rows)
                 .extracting(row -> row[0] + ":" + row[1])
                 .containsExactlyInAnyOrder(stuck + ":FAILED", running + ":PENDING");
+        long notices = QuarkusTransaction.requiringNew()
+                .call(() -> NotificationEntity.count(
+                        "kind = ?1 and dedupKey = ?2",
+                        NotificationKind.EXPORT_FINISHED.name(),
+                        "export_finished:" + stuck));
+        assertThat(notices).isEqualTo(1);
     }
 
     @Test
@@ -444,6 +485,7 @@ class DataRetentionTest {
             export.issuedFrom = LocalDate.now().minusDays(30);
             export.issuedTo = LocalDate.now();
             export.includeFiles = true;
+            export.createdByEmail = "exporta@cetus.test";
             switch (status) {
                 case READY -> export.ready(1, "exports/" + id + ".csv", "exports/" + id + ".zip", Duration.ofDays(7));
                 case FAILED -> export.fail("Prueba");

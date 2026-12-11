@@ -1,6 +1,7 @@
 package com.cantte.cetus.worker.exports;
 
 import com.cantte.cetus.aws.DocumentStorage;
+import com.cantte.cetus.domain.model.DocumentStatus;
 import com.cantte.cetus.jobs.JobTypes;
 import com.cantte.cetus.notifications.NotificationKind;
 import com.cantte.cetus.notifications.Notifications;
@@ -14,6 +15,7 @@ import com.cantte.cetus.worker.exports.DocumentExportCsv.Issuer;
 import com.cantte.cetus.worker.notifications.Dates;
 import com.cantte.cetus.worker.runner.JobContext;
 import com.cantte.cetus.worker.runner.JobHandler;
+import com.cantte.cetus.worker.runner.RetryLater;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -28,8 +30,10 @@ import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,6 +55,8 @@ public class BuildDocumentExportHandler implements JobHandler {
 
     private static final FileAttribute<Set<PosixFilePermission>> OWNER_ONLY =
             PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
+
+    private static final Duration DELIVERY_WAIT = Duration.ofMinutes(1);
 
     private static final Logger LOG = Logger.getLogger(BuildDocumentExportHandler.class);
 
@@ -107,14 +113,15 @@ public class BuildDocumentExportHandler implements JobHandler {
         Path csv = dir.resolve("documentos.csv");
         Path zip = dir.resolve("documentos.zip");
         Map<UUID, Issuer> issuers = new HashMap<>();
+        Set<String> folders = new HashSet<>();
         int count = 0;
         try (Writer writer =
                         new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(csv), StandardCharsets.UTF_8));
                 ZipOutputStream files = export.includeFiles ? new ZipOutputStream(Files.newOutputStream(zip)) : null) {
             DocumentExportCsv.start(writer);
-            // Ids are UUID v7: starting below the export's own id leaves out the documents created after it was
-            // asked for, so it holds what the API counted against the limit.
-            UUID before = export.id;
+            // Leaves out the documents created after the export was asked for, so it holds what the API counted
+            // against the limit.
+            UUID before = createdUpTo(export.id);
             while (true) {
                 jobContext.ensureOwned();
                 UUID after = before;
@@ -122,7 +129,7 @@ public class BuildDocumentExportHandler implements JobHandler {
                 for (Line line : page.lines()) {
                     DocumentExportCsv.line(writer, line.doc(), line.issuer(), line.referenced());
                     if (files != null) {
-                        add(files, line);
+                        add(files, line, folders);
                     }
                 }
                 count += page.lines().size();
@@ -142,33 +149,57 @@ public class BuildDocumentExportHandler implements JobHandler {
         }
         int documents = count;
         String zipStored = zipKey;
-        boolean recorded = QuarkusTransaction.requiringNew()
+        DocumentExportEntity.Status status = QuarkusTransaction.requiringNew()
                 .call(() -> DocumentExportEntity.lock(export.id)
-                        .filter(locked -> locked.status == DocumentExportEntity.Status.PENDING)
                         .map(locked -> {
-                            locked.ready(documents, csvKey, zipStored, retention);
-                            notice(locked);
-                            return true;
+                            if (locked.status == DocumentExportEntity.Status.PENDING) {
+                                locked.ready(documents, csvKey, zipStored, retention);
+                                notice(locked);
+                            }
+                            return locked.status;
                         })
-                        .orElse(false));
-        if (!recorded) {
-            // Data retention failed the export meanwhile, so no row will ever point at these files.
+                        .orElse(DocumentExportEntity.Status.FAILED));
+        if (status != DocumentExportEntity.Status.READY) {
+            // Data retention failed the export meanwhile, so no row will ever point at these files. When another
+            // attempt recorded it READY instead, the files under these keys are that attempt's: they stay.
             deleteFiles(export);
             return;
         }
         LOG.infof("Export %s built with %d documents", export.id, documents);
     }
 
-    /** Where its files go, without the extension; the same on every attempt, so a failed one can be cleaned. */
-    static String base(DocumentExportEntity export) {
-        return "exports/%s/%s/%s".formatted(export.accountId, export.id, fileName(export));
+    /**
+     * Above every id created in the same millisecond as {@code id}, and below every later one: UUID v7 ids are ordered
+     * by their millisecond only, with random bits after it.
+     */
+    static UUID createdUpTo(UUID id) {
+        long millis = id.getMostSignificantBits() >>> 16;
+        return new UUID((millis + 1) << 16, 0);
     }
 
-    /** Files an attempt may have uploaded before it failed; deleting a missing key is not an error in S3. */
+    /** Where its files go, without the extension; the same on every attempt, so a failed one can be cleaned. */
+    static String base(DocumentExportEntity export) {
+        return base(export.accountId, export.id, export.issuedFrom, export.issuedTo);
+    }
+
+    /** As {@link #base(DocumentExportEntity)}, from the export's columns. */
+    public static String base(UUID accountId, UUID id, LocalDate from, LocalDate to) {
+        return "exports/%s/%s/%s".formatted(accountId, id, fileName(from, to));
+    }
+
+    /** The CSV and the ZIP an attempt may have uploaded, whether or not the export recorded them. */
+    public static List<String> fileKeys(UUID accountId, UUID id, LocalDate from, LocalDate to) {
+        String base = base(accountId, id, from, to);
+        return List.of(base + ".csv", base + ".zip");
+    }
+
+    /**
+     * Files an attempt may have uploaded before it failed; deleting a missing key is not an error in S3. If it fails,
+     * data retention deletes them with the export's row.
+     */
     private void deleteFiles(DocumentExportEntity export) {
-        String base = base(export);
         try {
-            storage.delete(List.of(base + ".csv", base + ".zip"));
+            storage.delete(fileKeys(export.accountId, export.id, export.issuedFrom, export.issuedTo));
         } catch (RuntimeException e) {
             LOG.warnf(e, "Could not delete the files of export %s", export.id);
         }
@@ -176,7 +207,11 @@ public class BuildDocumentExportHandler implements JobHandler {
 
     /** "documentos-2026-01-01-a-2026-03-31": the name the browser saves the files with. */
     public static String fileName(DocumentExportEntity export) {
-        return "documentos-%s-a-%s".formatted(export.issuedFrom, export.issuedTo);
+        return fileName(export.issuedFrom, export.issuedTo);
+    }
+
+    private static String fileName(LocalDate from, LocalDate to) {
+        return "documentos-%s-a-%s".formatted(from, to);
     }
 
     /** Newest first, as {@link DocumentEntity#pageForAccount} goes; {@code last} is null on the last page. */
@@ -184,6 +219,9 @@ public class BuildDocumentExportHandler implements JobHandler {
         List<DocumentEntity> docs = DocumentEntity.pageForAccount(export.accountId, export.search(), before, size + 1);
         List<DocumentEntity> page = docs.subList(0, Math.min(size, docs.size()));
         Map<UUID, String> referenced = referencedNumbers(export.accountId, page);
+        if (export.includeFiles) {
+            awaitDelivery(page);
+        }
         List<Line> lines = new ArrayList<>(page.size());
         for (DocumentEntity doc : page) {
             Issuer issuer = issuers.computeIfAbsent(
@@ -196,6 +234,29 @@ public class BuildDocumentExportHandler implements JobHandler {
             lines.add(new Line(doc, issuer, invoice, keys));
         }
         return new Page(lines, docs.size() > size ? page.getLast().id : null);
+    }
+
+    /**
+     * A document is ACCEPTED before its delivery builds the AttachedDocument and the PDF: while that delivery is still
+     * to run, the export waits for it rather than leave the document out of the ZIP. One whose delivery died has no
+     * files, and goes only in the CSV.
+     */
+    private static void awaitDelivery(List<DocumentEntity> page) {
+        List<UUID> accepted = page.stream()
+                .filter(doc -> doc.status == DocumentStatus.ACCEPTED)
+                .map(doc -> doc.id)
+                .toList();
+        if (accepted.isEmpty()) {
+            return;
+        }
+        long delivering = JobEntity.count(
+                "jobType = ?1 and referenceId in ?2 and status in ?3",
+                JobTypes.DELIVER_DOCUMENT,
+                accepted,
+                List.of("PENDING", "RUNNING"));
+        if (delivering > 0) {
+            throw new RetryLater(DELIVERY_WAIT, delivering + " documents are still being delivered");
+        }
     }
 
     /** The numbers of the invoices the page's notes correct. */
@@ -223,9 +284,17 @@ public class BuildDocumentExportHandler implements JobHandler {
         return keys;
     }
 
-    private void add(ZipOutputStream zip, Line line) throws IOException {
+    private void add(ZipOutputStream zip, Line line, Set<String> folders) throws IOException {
+        if (line.fileKeys().isEmpty()) {
+            return;
+        }
+        String folder = folder(line);
+        // Prefix and number are separate, but the name joins them: "A1" + "23" and "A" + "123" are both "A123".
+        for (int copy = 2; !folders.add(folder); copy++) {
+            folder = folder(line) + "-" + copy;
+        }
         for (String key : line.fileKeys()) {
-            zip.putNextEntry(new ZipEntry(folder(line) + "/" + key.substring(key.lastIndexOf('/') + 1)));
+            zip.putNextEntry(new ZipEntry(folder + "/" + key.substring(key.lastIndexOf('/') + 1)));
             zip.write(storage.get(key));
             zip.closeEntry();
         }
@@ -246,8 +315,13 @@ public class BuildDocumentExportHandler implements JobHandler {
 
     @Override
     public void onDead(JobEntity job, String reason) {
+        fail(job.referenceId, reason);
+    }
+
+    /** An export still in progress fails: its requester is told, and the files an attempt left go. */
+    public void fail(UUID exportId, String reason) {
         DocumentExportEntity failed = QuarkusTransaction.requiringNew()
-                .call(() -> DocumentExportEntity.lock(job.referenceId)
+                .call(() -> DocumentExportEntity.lock(exportId)
                         .filter(export -> export.status == DocumentExportEntity.Status.PENDING)
                         .map(export -> {
                             export.fail(reason);

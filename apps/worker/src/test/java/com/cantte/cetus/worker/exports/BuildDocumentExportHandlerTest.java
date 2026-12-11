@@ -1,18 +1,23 @@
 package com.cantte.cetus.worker.exports;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.cantte.cetus.aws.DocumentStorage;
 import com.cantte.cetus.domain.Ids;
+import com.cantte.cetus.domain.dian.DianTime;
 import com.cantte.cetus.domain.model.DocumentStatus;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.jobs.JobQueue;
+import com.cantte.cetus.jobs.JobTypes;
 import com.cantte.cetus.notifications.NotificationKind;
 import com.cantte.cetus.persistence.entity.DocumentArtifactEntity;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.DocumentExportEntity;
 import com.cantte.cetus.persistence.entity.JobEntity;
 import com.cantte.cetus.persistence.entity.NotificationEntity;
+import com.cantte.cetus.worker.runner.RetryLater;
 import com.cantte.cetus.worker.support.FakeDocumentStorage;
 import com.cantte.cetus.worker.support.NotificationRecorder;
 import com.cantte.cetus.worker.support.WorkerFixtures;
@@ -35,7 +40,8 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 class BuildDocumentExportHandlerTest {
 
-    private static final LocalDate TODAY = LocalDate.now();
+    // The date documents are issued on (Bogotá), whatever the JVM zone.
+    private static final LocalDate TODAY = LocalDate.now(DianTime.ZONE);
 
     @Inject
     BuildDocumentExportHandler handler;
@@ -48,6 +54,9 @@ class BuildDocumentExportHandlerTest {
 
     @Inject
     NotificationRecorder notifications;
+
+    @Inject
+    JobQueue jobs;
 
     @Test
     void theCsvHoldsEveryMatchingDocumentOfTheAccountAcrossPages() throws Exception {
@@ -203,6 +212,72 @@ class BuildDocumentExportHandlerTest {
     }
 
     @Test
+    void aDocumentCreatedInTheMillisecondOfTheRequestIsIn() throws Exception {
+        UUID invoice = fixtures.invoice();
+        UUID accountId = document(invoice).accountId;
+        // Same millisecond as the invoice, with the smallest random bits: a plain "id < export" would leave it out.
+        UUID id = new UUID(invoice.getMostSignificantBits() & ~0xFFFL, 0x8000000000000000L);
+        UUID export = export(id, accountId, TODAY, TODAY, false, null);
+
+        handler.handle(job(export));
+
+        assertThat(find(export).documents).isEqualTo(1);
+    }
+
+    @Test
+    void createdUpToSitsBetweenItsMillisecondAndTheNext() {
+        long millis = 1_765_000_000_000L;
+        UUID highest = new UUID((millis << 16) | 0x7FFFL, 0xBFFFFFFFFFFFFFFFL);
+        UUID next = new UUID(((millis + 1) << 16) | 0x7000L, 0x8000000000000000L);
+
+        UUID bound = BuildDocumentExportHandler.createdUpTo(new UUID((millis << 16) | 0x7000L, 0x8000000000000000L));
+
+        // Postgres orders uuids by their bytes: as their hex text.
+        assertThat(highest.toString()).isLessThan(bound.toString());
+        assertThat(bound.toString()).isLessThan(next.toString());
+    }
+
+    @Test
+    void theZipWaitsForTheFilesOfAnAcceptedDocumentStillBeingDelivered() throws Exception {
+        UUID invoice = fixtures.invoice();
+        UUID accountId = document(invoice).accountId;
+        QuarkusTransaction.requiringNew()
+                .run(() -> DocumentEntity.<DocumentEntity>findById(invoice).status = DocumentStatus.ACCEPTED);
+        UUID delivery = QuarkusTransaction.requiringNew()
+                .call(() -> jobs.enqueue(JobTypes.DELIVER_DOCUMENT, invoice, accountId));
+        UUID export = export(accountId, TODAY, TODAY, true, null);
+
+        assertThatThrownBy(() -> handler.handle(job(export))).isInstanceOf(RetryLater.class);
+        assertThat(find(export).status).isEqualTo(DocumentExportEntity.Status.PENDING);
+
+        QuarkusTransaction.requiringNew().run(() -> JobEntity.<JobEntity>findById(delivery).status = "DONE");
+        handler.handle(job(export));
+        assertThat(find(export).status).isEqualTo(DocumentExportEntity.Status.READY);
+    }
+
+    @Test
+    void numbersThatReadTheSameKeepTheirFilesApart() throws Exception {
+        UUID first = fixtures.invoice();
+        UUID accountId = document(first).accountId;
+        UUID second = fixtures.invoiceFor(accountId);
+        QuarkusTransaction.requiringNew().run(() -> {
+            DocumentEntity a = DocumentEntity.findById(first);
+            a.prefix = "A1";
+            a.number = 23;
+            DocumentEntity b = DocumentEntity.findById(second);
+            b.prefix = "A";
+            b.number = 123;
+        });
+        artifact(first, DocumentArtifactEntity.Kind.PDF, "A123.pdf", "primera");
+        artifact(second, DocumentArtifactEntity.Kind.PDF, "A123.pdf", "segunda");
+        UUID export = export(accountId, TODAY, TODAY, true, null);
+
+        handler.handle(job(export));
+
+        assertThat(entries(storage.get(find(export).zipKey)).values()).containsExactlyInAnyOrder("primera", "segunda");
+    }
+
+    @Test
     void theRequesterIsEmailedWhenTheExportIsReadyOrFails() throws Exception {
         UUID accountId = document(fixtures.invoice()).accountId;
         UUID ready = export(accountId, TODAY, TODAY, false, null);
@@ -243,6 +318,10 @@ class BuildDocumentExportHandlerTest {
     }
 
     private UUID export(UUID accountId, LocalDate from, LocalDate to, boolean files, DocumentType type) {
+        return export(Ids.newId(), accountId, from, to, files, type);
+    }
+
+    private UUID export(UUID id, UUID accountId, LocalDate from, LocalDate to, boolean files, DocumentType type) {
         return QuarkusTransaction.requiringNew().call(() -> {
             // One export in progress per account: earlier ones of the test are done.
             DocumentExportEntity.<DocumentExportEntity>list(
@@ -250,7 +329,7 @@ class BuildDocumentExportHandlerTest {
                     .forEach(open -> open.fail("Prueba"));
             DocumentExportEntity.flush();
             DocumentExportEntity export = new DocumentExportEntity();
-            export.id = Ids.newId();
+            export.id = id;
             export.accountId = accountId;
             export.environment = Environment.TEST;
             export.issuedFrom = from;
