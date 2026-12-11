@@ -24,6 +24,16 @@ services:
     volumes:
       - ./infra/localstack:/etc/localstack/init/ready.d:ro
 
+  # The API's shared rate limits, as in production. Opt-in: docker compose --profile valkey up -d valkey, then start
+  # the API with CETUS_VALKEY_URL=redis://localhost:6379; without it each process counts in its memory.
+  valkey:
+    image: valkey/valkey:8.1-alpine
+    profiles: [valkey]
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    ports:
+      # Without a password, so only this machine reaches it.
+      - "127.0.0.1:6379:6379"
+
   # Collector, Prometheus, Loki, Tempo and Grafana (:3002) in one container, to try telemetry without spending the
   # Grafana Cloud quota. Opt-in (about 1 GB of memory): mise run infra-otel.
   otel-lgtm:

@@ -36,7 +36,8 @@ variable que exista en Railway y no esté ahí.
 | Servicio | Variables |
 |---|---|
 | api y worker | `CETUS_DB_URL`, `CETUS_DB_USER`, `CETUS_DB_PASSWORD`, `CETUS_KMS_KEY_ID`, `CETUS_DOCUMENTS_BUCKET`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (cada servicio con su propio usuario IAM) |
-| api | `CETUS_DB_MIGRATION_URL` (la misma base en el puerto 5432, para Flyway), `CETUS_AUTH_JWKS_URL` (URL privada de la consola), `CETUS_AUTH_ISSUER` (igual a `BETTER_AUTH_URL`), `RESEND_WEBHOOK_SECRET` |
+| api | `CETUS_DB_MIGRATION_URL` (la misma base en el puerto 5432, para Flyway), `CETUS_AUTH_JWKS_URL` (URL privada de la consola), `CETUS_AUTH_ISSUER` (igual a `BETTER_AUTH_URL`), `RESEND_WEBHOOK_SECRET`, `CETUS_VALKEY_URL` (URL privada de Valkey) |
+| valkey | `VALKEY_PASSWORD` (aleatorio en hexadecimal, p. ej. `openssl rand -hex 32`, *sealed*: va sin codificar en la URL de la API) |
 | worker | `CETUS_JOBS_LISTEN_URL` (la misma base en el puerto 5432, para el `LISTEN` de la cola), `RESEND_API_KEY`, `CETUS_EMAIL_FROM`, `CETUS_EMAIL_TEST_RECIPIENT`, `CETUS_OPS_ALERT_EMAIL` |
 | console | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `CETUS_API_URL` (URL privada de la API), `CETUS_EDGE_SECRET`, `RESEND_API_KEY`, `CETUS_AUTH_EMAIL_FROM` |
 
@@ -78,6 +79,29 @@ desarrollo `localhost:3001`.
   llaves rechazadas por IP (`CETUS_UNAUTHORIZED_RATE_LIMIT_PER_MINUTE`/`_BURST`, 20 y 20 por defecto: después
   responde 429 sin consultar la BD). Sin el secreto la API ve la IP del proxy de Railway, así que ese límite no
   se aplica.
+
+### Rate limits compartidos
+
+Los límites deben valer igual con una réplica que con varias:
+
+- **API:** sus limitadores (por llave, por cuenta, llaves rechazadas por IP y lotes) toman de buckets en
+  Valkey (`SharedRateLimiter`), un servicio de Railway solo en la red privada, sin volumen: un reinicio deja los
+  buckets llenos. La API lo encuentra en `CETUS_VALKEY_URL`. La excepción es un bucket que no se rellena (tasa 0):
+  queda en la memoria de cada réplica, así que con N réplicas admite N veces su ráfaga. Ninguna configuración
+  actual usa tasa 0.
+  - Sin `CETUS_VALKEY_URL`, cada réplica cuenta en su memoria siempre.
+  - Si Valkey falla o no responde en `CETUS_VALKEY_TIMEOUT` (100 ms por defecto), la réplica cuenta en su memoria
+    y deja de preguntarle durante 10 s. Pasados los 10 s, una sola petición vuelve a probar Valkey: si responde,
+    se vuelve a compartir; si falla, empieza otra pausa de 10 s. No hay un plazo fijo de recuperación.
+  - La caída de Valkey por sí sola nunca da 429 ni 500, pero el bucket local sí puede agotarse y dar 429, como
+    cualquier límite.
+  - `cetus.rate-limit.fallbacks` suma 1 por cada llamada a Valkey que falla, sondeos incluidos. No cuenta las
+    peticiones atendidas en memoria durante la pausa ni las de una réplica sin `CETUS_VALKEY_URL`.
+- **Consola:** Better Auth guarda sus contadores en `auth.rate_limit` (`storage: "database"`), solo en
+  producción. Los topes de correo por dirección ya estaban en `auth.email_quota`.
+- Quedan por réplica, a propósito: el bloqueo de una IP que ya pasó su límite (cuesta una búsqueda por réplica), las
+  cachés de llaves y el límite de `isResetTokenValid` en la consola (10 por minuto por IP, para no escribir en la
+  BD en cada consulta).
 
 ### Cloudflare para la API
 

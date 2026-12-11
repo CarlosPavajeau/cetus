@@ -1,7 +1,7 @@
 // Railway infrastructure for Cetus (production): three services from this repository, each built from its
-// own Dockerfile at the repository root. Autodeploy is off in each service's settings (the IaC has no field
-// for it): .github/workflows/deploy.yml deploys them in order (api, then worker and console), so the console
-// never goes live before the API it calls. Applied with the Railway CLI, never on push:
+// own Dockerfile at the repository root, and Valkey from its public image. Autodeploy is off in each service's
+// settings (the IaC has no field for it): .github/workflows/deploy.yml deploys them in order (api, then worker
+// and console), so the console never goes live before the API it calls. Applied with the Railway CLI, never on push:
 //   railway config plan    (preview)
 //   railway config apply   (asks for confirmation)
 // The restart policy is Railway's default (ON_FAILURE, 10 retries), so it is not set here: Railway reports
@@ -10,12 +10,13 @@
 // file never holds a password or key. Every variable a service uses must be listed here: plan shows
 // any variable that exists in Railway but not here as a removal. Custom domains (cetus.cantte.com for the
 // console, cetus-api.cantte.com for the API) are added in the dashboard: the CLI cannot register them.
-import { defineRailway, github, preserve, project, service } from "railway/iac";
+import { defineRailway, github, image, preserve, project, service } from "railway/iac";
 
 const repo = "CarlosPavajeau/cetus";
 
 /** One replica in Virginia, next to PlanetScale (AWS us-east-1), S3 and KMS. */
-const replicas = { "us-east4-eqdc4a": 1 };
+const region = "us-east4-eqdc4a";
+const replicas = { [region]: 1 };
 
 const MB = 1024 * 1024;
 /**
@@ -61,6 +62,19 @@ const telemetry = {
   CETUS_COMMIT_SHA: preserve(),
   QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: preserve(),
   QUARKUS_OTEL_EXPORTER_OTLP_HEADERS: preserve(),
+};
+
+/**
+ * Wompi (Cetus' own billing) and the plan prices' tax values, shared by the API and the worker. Their values
+ * live only in Railway.
+ */
+const billing = {
+  WOMPI_PUBLIC_KEY: preserve(),
+  WOMPI_PRIVATE_KEY: preserve(),
+  WOMPI_EVENTS_SECRET: preserve(),
+  WOMPI_INTEGRITY_SECRET: preserve(),
+  CETUS_BILLING_UVT_VALUE_COP: preserve(),
+  CETUS_BILLING_VAT_THRESHOLD_UVT: preserve(),
 };
 
 const billingDatabase = {
@@ -110,6 +124,28 @@ export default defineRailway((ctx) => {
       SENTRY_ORG: preserve(),
       SENTRY_PROJECT: preserve(),
       SENTRY_AUTH_TOKEN: preserve(),
+      // PostHog's project key (cookieless analytics) and the sales WhatsApp number shown on the site.
+      CETUS_POSTHOG_KEY: preserve(),
+      CETUS_WHATSAPP_NUMBER: preserve(),
+    },
+  });
+
+  // Valkey: the API's rate limits, shared by its replicas (SharedRateLimiter). Only on the private network, so the
+  // API reaches it in about a millisecond. Counters only, which expire within minutes: no volume and no snapshots,
+  // and a restart just starts the buckets over full. VALKEY_PASSWORD is a random hex secret set in the dashboard
+  // (hex, since it goes unencoded into the API's URL).
+  const valkey = service("valkey", {
+    source: image("valkey/valkey:8.1-alpine"),
+    deploy: {
+      // Through a shell, so the password comes from the environment rather than this file.
+      startCommand:
+        '/bin/sh -c \'exec valkey-server --requirepass "$VALKEY_PASSWORD" --save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru\'',
+      limitOverride: limits(1, 256),
+    },
+    // Always one, whatever the others run: more instances would not share their buckets, and the limits would split.
+    replicas: { [region]: 1 },
+    env: {
+      VALKEY_PASSWORD: preserve(),
     },
   });
 
@@ -143,6 +179,11 @@ export default defineRailway((ctx) => {
       RESEND_WEBHOOK_SECRET: preserve(),
       // Set only after Cloudflare's Transform Rule sends X-Cetus-Edge-Secret to the API (docs/deploy.md).
       CETUS_EDGE_SECRET: preserve(),
+      ...billing,
+      CETUS_CREDITS_ENFORCE: preserve(),
+      // The rate limits in Valkey, over the private network; without it each replica counts in its memory.
+      CETUS_VALKEY_URL:
+        "redis://default:${{valkey.VALKEY_PASSWORD}}@${{valkey.RAILWAY_PRIVATE_DOMAIN}}:6379",
     },
   });
 
@@ -181,10 +222,13 @@ export default defineRailway((ctx) => {
       // Notices to the accounts' contacts: their sender and the console their links point to.
       CETUS_NOTIFICATIONS_FROM: "Notificaciones <notificaciones@cetus.cantte.com>",
       CETUS_CONSOLE_URL: "https://cetus.cantte.com",
+      ...billing,
+      // The issuer that invoices Cetus' own sales.
+      CETUS_BILLING_INVOICE_ISSUER_ID: preserve(),
     },
   });
 
   return project(ctx.projectName ?? "cetus", {
-    resources: [consoleApp, api, worker],
+    resources: [consoleApp, valkey, api, worker],
   });
 });

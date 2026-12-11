@@ -15,6 +15,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  * {@code per-minute}. Past it, the address gets 429 with Retry-After before its key is looked up, so a flood of
  * random keys from one address stops costing queries. It needs the client's real address, which the API knows only
  * while EdgeGuard enforces its secret; until then every caller would share the proxy's bucket, so it does nothing.
+ * The bucket is shared by the replicas (SharedRateLimiter); the block is not: another replica pays one lookup before
+ * its own refusal finds the bucket empty and blocks the address there too.
  */
 @ApplicationScoped
 public class UnauthorizedLimiter {

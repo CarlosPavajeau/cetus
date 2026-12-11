@@ -33,12 +33,15 @@ dependencies {
     implementation(libs.quarkus.smallrye.health)
     implementation(libs.quarkus.logging.json)
     implementation(libs.quarkus.micrometer.opentelemetry)
+    // Valkey, shared by the replicas for the rate limits (SharedRateLimiter).
+    implementation(libs.quarkus.redis.client)
 
     testImplementation(libs.quarkus.junit)
     testImplementation(project(":lint:telemetry"))
     testImplementation(libs.quarkus.smallrye.jwt.build)
     testImplementation(libs.rest.assured)
     testImplementation(libs.assertj)
+    testImplementation(libs.testcontainers)
 
     nativeTestImplementation(libs.testcontainers.postgresql)
     nativeTestImplementation(libs.testcontainers.localstack)
