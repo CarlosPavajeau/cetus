@@ -282,6 +282,10 @@ export const auth = betterAuth({
           await forgetBatchSender(removedFrom.id, member.userId).catch((error: unknown) =>
             console.error("Could not stop the batch emails of a removed member", error),
           );
+          const { forgetExportRequester } = await import("~/features/members/exportRequesters");
+          await forgetExportRequester(removedFrom.id, member.userId).catch((error: unknown) =>
+            console.error("Could not stop the export emails of a removed member", error),
+          );
         },
       },
     }),
