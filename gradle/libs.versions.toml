@@ -45,12 +45,14 @@ quarkus-logging-json = { module = "io.quarkus:quarkus-logging-json" }
 # OpenTelemetry traces and logs, and Micrometer metrics exported through it (OTLP).
 quarkus-micrometer-opentelemetry = { module = "io.quarkus:quarkus-micrometer-opentelemetry" }
 quarkus-scheduler = { module = "io.quarkus:quarkus-scheduler" }
+quarkus-redis-client = { module = "io.quarkus:quarkus-redis-client" }
 micrometer-core = { module = "io.micrometer:micrometer-core" }
 quarkus-jaxb = { module = "io.quarkus:quarkus-jaxb" }
 quarkus-junit = { module = "io.quarkus:quarkus-junit" }
 quarkus-smallrye-jwt-build = { module = "io.quarkus:quarkus-smallrye-jwt-build" }
 rest-assured = { module = "io.rest-assured:rest-assured" }
 flyway-core = { module = "org.flywaydb:flyway-core" }
+testcontainers = { module = "org.testcontainers:testcontainers" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 testcontainers-localstack = { module = "org.testcontainers:testcontainers-localstack" }
