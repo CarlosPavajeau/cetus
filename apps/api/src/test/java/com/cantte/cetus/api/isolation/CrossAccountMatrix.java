@@ -300,6 +300,26 @@ final class CrossAccountMatrix {
                 "It forgets the user on the caller's own batches; the footprint shows B's stay");
 
         console.add(
+                "POST /console/document-exports",
+                (self, target) -> Call.to("/console/document-exports")
+                        .body(Map.of(
+                                "environment", "TEST",
+                                "from", LocalDate.now().toString(),
+                                "to", LocalDate.now().toString(),
+                                "issuerId", target.issuerId().toString())),
+                NOT_FOUND);
+        console.add(
+                "GET /console/document-exports/{id}/files/{file}",
+                (self, target) -> Call.to("/console/document-exports/" + target.exportId() + "/files/csv"),
+                NOT_FOUND);
+        console.addFilter(
+                "DELETE /console/document-exports/requesters/{userId}",
+                (self, target) -> Call.to(
+                        "/console/document-exports/requesters/" + target.user().userId()),
+                new Expect(204, null),
+                "It forgets the user on the caller's own exports; the footprint shows B's stay");
+
+        console.add(
                 "GET /console/metrics",
                 (self, target) -> Call.to("/console/metrics")
                         .query("issuerId", target.issuerId())

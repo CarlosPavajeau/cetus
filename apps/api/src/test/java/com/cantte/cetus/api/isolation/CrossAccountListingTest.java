@@ -79,6 +79,8 @@ class CrossAccountListingTest {
                 Listing.console(
                         "/console/document-batches", tenant -> tenant.batchId().toString()),
                 Listing.console(
+                        "/console/document-exports", tenant -> tenant.exportId().toString()),
+                Listing.console(
                         "/console/document-batches/" + a.batchId() + "/documents",
                         tenant -> tenant.invoiceId().toString()),
                 Listing.console(
@@ -129,6 +131,7 @@ class CrossAccountListingTest {
                 Listing.console("/console/documents", tenant -> Map.of("before", cursor), null),
                 Listing.console("/console/documents", tenant -> Map.of("before", tenant.debitNoteId()), null),
                 Listing.console("/console/document-batches", tenant -> Map.of("before", tenant.batchId()), null),
+                Listing.console("/console/document-exports", tenant -> Map.of("before", tenant.exportId()), null),
                 Listing.console("/console/customers", tenant -> Map.of("before", tenant.customerId()), null),
                 Listing.console("/console/products", tenant -> Map.of("before", tenant.productId()), null),
                 Listing.console("/console/audit-log", tenant -> Map.of("before", tenant.auditEntryId() + 1), null),
