@@ -101,3 +101,32 @@ test("on a narrow phone the header fits and the theme switch moves to the sideba
     .click();
   await expect(page.locator("html")).toHaveClass(/dark/);
 });
+
+test("a full load brings the shell's data with the page, without asking the server again", async ({
+  page,
+  organization: _,
+}) => {
+  const calls: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/_serverFn/")) {
+      calls.push(request.url());
+    }
+  });
+  await open(page, "/overview");
+
+  await expect(page.getByLabel("Principal").getByRole("link", { name: "Resumen" })).toBeVisible();
+  await expect(page.getByText("Pruebas SAS").first()).toBeVisible();
+  expect(calls).toEqual([]);
+});
+
+test("the catalog link opens its first tab directly and stays marked on the other", async ({
+  page,
+  organization: _,
+}) => {
+  await open(page, "/overview");
+  const catalog = page.getByLabel("Principal").getByRole("link", { name: "Catálogo" });
+  await expect(catalog).toHaveAttribute("href", "/catalog/customers");
+
+  await open(page, "/catalog/products");
+  await expect(catalog).toHaveAttribute("data-active");
+});

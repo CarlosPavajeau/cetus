@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/tanstackstart-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { noop, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Link,
   Outlet,
@@ -62,6 +62,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { accountQuery } from "~/features/account/queries";
 import { ImpersonationBanner } from "~/features/admin/ImpersonationBanner";
+import { creditsQuery } from "~/features/billing/queries";
 import { EnvironmentSelect } from "~/features/environment/EnvironmentSelect";
 import { activeEnvironmentQuery } from "~/features/environment/queries";
 import { SandboxBanner } from "~/features/environment/SandboxBanner";
@@ -70,6 +71,7 @@ import { EmailVerificationBanner } from "~/features/session/EmailVerificationBan
 import { requireMembership } from "~/features/session/guard";
 import { OrganizationSwitcher } from "~/features/session/OrganizationSwitcher";
 import { IncidentBanner } from "~/features/status/IncidentBanner";
+import { platformStatusQuery } from "~/features/status/queries";
 import { ThemeSwitch } from "~/features/theme/ThemeSwitch";
 import { authClient } from "~/lib/auth/client";
 import { docsUrl } from "~/lib/docs";
@@ -79,6 +81,11 @@ import { cn, crumbOf } from "~/lib/utils";
 export const Route = createFileRoute("/_app")({
   beforeLoad: requireMembership,
   loader: async ({ context: { queryClient } }) => {
+    // The shell's own data, started now instead of after the first render: on a full load the server streams it
+    // with the page, so the browser does not ask for it once more after hydration.
+    void queryClient.query(accountQuery).catch(noop);
+    void queryClient.query(creditsQuery).catch(noop);
+    void queryClient.query(platformStatusQuery).catch(noop);
     await queryClient.query({ ...activeEnvironmentQuery, staleTime: "static" });
     return { sidebarOpen: isSidebarOpen() };
   },
@@ -91,6 +98,8 @@ type NavigationItem = {
   label: string;
   icon: typeof LayoutDashboardIcon;
   staffOnly?: boolean;
+  /** Where the link goes when it is not `to`, which still decides when the item is active. */
+  link?: string;
 };
 
 /** `breadcrumb`: whether the header names the group before the page. */
@@ -101,7 +110,8 @@ const navigation = [
     items: [
       { to: "/overview", label: "Resumen", icon: LayoutDashboardIcon },
       { to: "/documents", label: "Documentos", icon: FileTextIcon },
-      { to: "/catalog", label: "Catálogo", icon: BookUserIcon },
+      // Straight to the first tab: /catalog only redirects, which costs one more session round trip.
+      { to: "/catalog", link: "/catalog/customers", label: "Catálogo", icon: BookUserIcon },
       { to: "/issuers", label: "Emisores", icon: BuildingIcon },
     ],
   },
@@ -223,7 +233,7 @@ function AppLayout() {
                       .map((item) => (
                         <SidebarMenuItem key={item.to}>
                           <SidebarMenuButton
-                            render={<Link to={item.to} />}
+                            render={<Link to={"link" in item ? item.link : item.to} />}
                             isActive={Boolean(matchRoute({ to: item.to, fuzzy: true }))}
                             tooltip={item.label}
                           >
