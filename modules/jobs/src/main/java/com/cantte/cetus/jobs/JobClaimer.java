@@ -32,6 +32,11 @@ public class JobClaimer {
     @Inject
     EntityManager em;
 
+    /** The advisory lock that claims of a type shared among accounts take, one at a time (hashtextextended). */
+    public static String claimLockKey(String type) {
+        return "cetus.jobs.claim:" + type;
+    }
+
     /** {@link #claim(String, Map, int, Duration, Map)} with no type shared among accounts. */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public List<JobEntity> claim(String workerId, Map<String, Integer> limits, int total, Duration lease) {
@@ -46,9 +51,9 @@ public class JobClaimer {
      * the jobs of the accounts with the fewest of the type running, so an account's backlog cannot hold back
      * another's job, yet an account alone still takes every slot. No account runs more than
      * {@code accountLimits.get(type)} of the type at once; jobs without an account are never held back. The cap
-     * also holds with several workers: a job's place in its account's queue counts with the running ones, and the
-     * ones another worker holds are skipped, not replaced by the next. It reads only the first jobs of each account
-     * waiting, so its cost follows the number of those accounts, not the length of their queues.
+     * holds with several workers too: claims of a shared type run one at a time, so each counts the jobs the previous
+     * one took. A claim reads only the first jobs of each account waiting, so its cost follows the number of those
+     * accounts, not the length of their queues.
      *
      * <p>When {@code total} cuts, it keeps the oldest jobs across types; within a shared type, the first in its
      * fair order.
@@ -66,6 +71,17 @@ public class JobClaimer {
         if (wanted.isEmpty() || total <= 0) {
             return List.of();
         }
+        // A claim of a shared type counts the jobs each account runs: the claims of other workers must have
+        // committed, or two of them would each see room under an account's limit and both take it. Claims of the
+        // type wait for each other, in type order so two never wait on each other; each lock is held until commit,
+        // and the claim's statement below then reads what the previous claim did.
+        wanted.stream()
+                .map(Map.Entry::getKey)
+                .filter(type -> accountLimits.getOrDefault(type, 0) > 0)
+                .sorted()
+                .forEach(type -> em.createNativeQuery("SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:key, 0))")
+                        .setParameter("key", claimLockKey(type))
+                        .getSingleResult());
         // One row per type: (:type0, :limit0, :account0)...; per_account 0 is a type not shared among accounts.
         String values = IntStream.range(0, wanted.size())
                 .mapToObj(i ->
@@ -154,17 +170,18 @@ public class JobClaimer {
                         -- the cut by the total then ranks the types by age as before, and keeps the fair order
                         -- within each.
                         ranked AS (
-                            SELECT f.id, t.run_at
+                            SELECT f.id, t.run_at, f.k
                             FROM (SELECT id, job_type,
                                          row_number() OVER (PARTITION BY job_type ORDER BY load, run_at, id) AS k
                                   FROM fair) f
                             JOIN (SELECT job_type, run_at,
                                          row_number() OVER (PARTITION BY job_type ORDER BY run_at, id) AS k
                                   FROM fair) t USING (job_type, k)),
+                        -- k breaks a tie on run_at: within a shared type, the fair order.
                         picked AS (
                             SELECT ready.id
-                            FROM (SELECT id, run_at FROM plain UNION ALL SELECT id, run_at FROM ranked) ready
-                            ORDER BY ready.run_at
+                            FROM (SELECT id, run_at, 0 AS k FROM plain UNION ALL SELECT id, run_at, k FROM ranked) ready
+                            ORDER BY ready.run_at, ready.k, ready.id
                             LIMIT :total)
                         UPDATE billing.jobs
                         SET status = 'RUNNING', attempts = attempts + 1, locked_by = :worker,

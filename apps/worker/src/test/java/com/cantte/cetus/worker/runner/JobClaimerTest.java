@@ -231,6 +231,68 @@ class JobClaimerTest {
     }
 
     @Test
+    void jobsOfATypeWithTheSameTimeKeepTheirFairOrderWhenTheTotalCuts() {
+        String type = "TEST_Q_" + Ids.newId();
+        UUID busy = Ids.newId();
+        UUID quiet = Ids.newId();
+        pending(type, busy, 600);
+        claimer.claim("worker-test", Map.of(type, 1), 1, Duration.ofMinutes(5), Map.of(type, 4));
+        OffsetDateTime same = OffsetDateTime.now().minusSeconds(30);
+        for (int i = 0; i < 10; i++) {
+            pending(type, busy, same);
+        }
+        UUID single = pending(type, quiet, same);
+
+        // Both are due at the same instant: the quiet account's job goes first, as it would without the cut.
+        assertThat(claimer.claim("worker-test", Map.of(type, 4), 1, Duration.ofMinutes(5), Map.of(type, 4)))
+                .extracting(job -> job.id)
+                .containsExactly(single);
+    }
+
+    @Test
+    void aClaimWaitsForTheOneInFlightSoAnAccountNeverRunsPastItsLimit() throws Exception {
+        String type = "TEST_R_" + Ids.newId();
+        UUID account = Ids.newId();
+        UUID first = pending(type, account, 60);
+        UUID second = pending(type, account, 50);
+        java.util.concurrent.CountDownLatch claimed = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            // A claim in flight: it took the type's claim lock and its two jobs, and has not committed yet.
+            var inFlight =
+                    executor.submit(() -> QuarkusTransaction.requiringNew().run(() -> {
+                        JobEntity.getEntityManager()
+                                .createNativeQuery("SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:key, 0))")
+                                .setParameter("key", JobClaimer.claimLockKey(type))
+                                .getSingleResult();
+                        JobEntity.update(
+                                "status = 'RUNNING', lockedUntil = ?1 where id in ?2",
+                                OffsetDateTime.now().plusMinutes(5),
+                                List.of(first, second));
+                        claimed.countDown();
+                        try {
+                            release.await();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }));
+            claimed.await();
+            // Enqueued before the claim began, committed while it runs: due before the jobs it took.
+            pending(type, account, 120);
+            pending(type, account, 110);
+
+            var next = executor.submit(
+                    () -> claimer.claim("worker-b", Map.of(type, 4), 4, Duration.ofMinutes(5), Map.of(type, 2)));
+            Thread.sleep(500);
+            release.countDown();
+            inFlight.get();
+
+            assertThat(next.get()).isEmpty();
+        }
+    }
+
+    @Test
     void concurrentClaimsNeverTakeTheSameJob() throws Exception {
         String type = "TEST_N_" + Ids.newId();
         List<UUID> accounts = List.of(Ids.newId(), Ids.newId(), Ids.newId());
@@ -272,12 +334,16 @@ class JobClaimerTest {
     }
 
     private static UUID pending(String type, UUID accountId, int secondsAgo) {
+        return pending(type, accountId, OffsetDateTime.now().minusSeconds(secondsAgo));
+    }
+
+    private static UUID pending(String type, UUID accountId, OffsetDateTime runAt) {
         return QuarkusTransaction.requiringNew().call(() -> {
             JobEntity job = new JobEntity();
             job.id = Ids.newId();
             job.jobType = type;
             job.accountId = accountId;
-            job.runAt = OffsetDateTime.now().minusSeconds(secondsAgo);
+            job.runAt = runAt;
             job.updatedAt = OffsetDateTime.now();
             job.persist();
             return job.id;
