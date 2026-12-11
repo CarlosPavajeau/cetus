@@ -47,7 +47,8 @@ public class JobClaimer {
      * another's job, yet an account alone still takes every slot. No account runs more than
      * {@code accountLimits.get(type)} of the type at once; jobs without an account are never held back. The cap
      * also holds with several workers: a job's place in its account's queue counts with the running ones, and the
-     * ones another worker holds are skipped, not replaced by the next.
+     * ones another worker holds are skipped, not replaced by the next. It reads only the first jobs of each account
+     * waiting, so its cost follows the number of those accounts, not the length of their queues.
      *
      * <p>When {@code total} cuts, it keeps the oldest jobs across types; within a shared type, the first in its
      * fair order.
@@ -71,7 +72,7 @@ public class JobClaimer {
                         "(CAST(:type" + i + " AS text), CAST(:limit" + i + " AS int), CAST(:account" + i + " AS int))")
                 .collect(Collectors.joining(", "));
         Query query = em.createNativeQuery("""
-                        WITH limits(job_type, max_jobs, per_account) AS (VALUES %s),
+                        WITH RECURSIVE limits(job_type, max_jobs, per_account) AS (VALUES %s),
                         plain AS (
                             SELECT ready.id, ready.run_at
                             FROM limits
@@ -87,15 +88,55 @@ public class JobClaimer {
                             WHERE b.status = 'RUNNING' AND b.locked_until >= now() AND b.account_id IS NOT NULL
                               AND b.job_type IN (SELECT job_type FROM limits WHERE per_account > 0)
                             GROUP BY b.job_type, b.account_id),
-                        -- load: the jobs the account would have running with this one, its place in the fair order.
+                        -- The accounts with jobs of each shared type, read by jumping from one to the next in
+                        -- idx_jobs_waiting_account: one index probe per account, however long its queue.
+                        accounts AS (
+                            SELECT limits.job_type, first.account_id
+                            FROM limits
+                            CROSS JOIN LATERAL (
+                                SELECT j.account_id FROM billing.jobs j
+                                WHERE j.job_type = limits.job_type AND j.status IN ('PENDING', 'RUNNING')
+                                  AND j.account_id IS NOT NULL
+                                ORDER BY j.account_id
+                                LIMIT 1) first
+                            WHERE limits.per_account > 0
+                            UNION ALL
+                            SELECT accounts.job_type, next.account_id
+                            FROM accounts
+                            CROSS JOIN LATERAL (
+                                SELECT j.account_id FROM billing.jobs j
+                                WHERE j.job_type = accounts.job_type AND j.status IN ('PENDING', 'RUNNING')
+                                  AND j.account_id > accounts.account_id
+                                ORDER BY j.account_id
+                                LIMIT 1) next),
+                        -- The jobs that can still run, a few per account: only the first ones in its queue fit
+                        -- under its limit, so the rest are never read. load: the jobs the account would have
+                        -- running with this one, its place in the fair order. Jobs without an account count 1.
                         waiting AS MATERIALIZED (
-                            SELECT j.id, j.job_type, j.run_at,
-                                   CASE WHEN j.account_id IS NULL THEN 1
-                                        ELSE coalesce(busy.running, 0) + row_number() OVER (
-                                            PARTITION BY j.job_type, j.account_id ORDER BY j.run_at, j.id) END AS load
-                            FROM billing.jobs j
-                            LEFT JOIN busy ON busy.job_type = j.job_type AND busy.account_id = j.account_id
-                            WHERE j.job_type IN (SELECT job_type FROM limits WHERE per_account > 0) AND %s),
+                            SELECT queued.id, accounts.job_type, queued.run_at,
+                                   coalesce(busy.running, 0)
+                                       + row_number() OVER (
+                                           PARTITION BY accounts.job_type, accounts.account_id
+                                           ORDER BY queued.run_at, queued.id) AS load
+                            FROM accounts
+                            JOIN limits ON limits.job_type = accounts.job_type
+                            LEFT JOIN busy ON busy.job_type = accounts.job_type AND busy.account_id = accounts.account_id
+                            CROSS JOIN LATERAL (
+                                SELECT j.id, j.run_at FROM billing.jobs j
+                                WHERE j.job_type = accounts.job_type AND j.account_id = accounts.account_id AND %s
+                                ORDER BY j.run_at, j.id
+                                LIMIT greatest(least(limits.per_account - coalesce(busy.running, 0), limits.max_jobs), 0)) queued
+                            UNION ALL
+                            SELECT queued.id, limits.job_type, queued.run_at, 1
+                            FROM limits
+                            CROSS JOIN LATERAL (
+                                SELECT j.id, j.run_at FROM billing.jobs j
+                                WHERE j.job_type = limits.job_type AND j.account_id IS NULL AND %s
+                                -- account_id first, though always null, so the planner walks idx_jobs_waiting_account
+                                -- instead of filtering every job of the type in run_at order.
+                                ORDER BY j.account_id, j.run_at, j.id
+                                LIMIT limits.max_jobs) queued
+                            WHERE limits.per_account > 0),
                         fair AS (
                             SELECT chosen.id, chosen.job_type, chosen.load, chosen.run_at
                             FROM limits
@@ -130,7 +171,7 @@ public class JobClaimer {
                             claim_id = gen_random_uuid(), locked_until = now() + make_interval(secs => :lease), updated_at = now()
                         WHERE id IN (SELECT id FROM picked)
                         RETURNING *
-                        """.formatted(values, READY, READY, READY), JobEntity.class)
+                        """.formatted(values, READY, READY, READY, READY), JobEntity.class)
                 .setParameter("worker", workerId)
                 .setParameter("lease", (double) lease.toSeconds())
                 .setParameter("total", total);

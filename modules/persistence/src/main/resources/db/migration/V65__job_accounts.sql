@@ -13,3 +13,6 @@ WHERE j.job_type = 'DELIVER_WEBHOOK' AND j.status IN ('PENDING', 'RUNNING') AND 
 
 -- The jobs each account has running, counted on every claim of those types.
 CREATE INDEX idx_jobs_running_account ON jobs(job_type, account_id) WHERE status = 'RUNNING';
+-- The claim jumps from account to account and reads only the first jobs of each, so its cost follows the number of
+-- accounts waiting, not the length of their queues.
+CREATE INDEX idx_jobs_waiting_account ON jobs(job_type, account_id, run_at) WHERE status IN ('PENDING', 'RUNNING');

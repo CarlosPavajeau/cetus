@@ -213,6 +213,24 @@ class JobClaimerTest {
     }
 
     @Test
+    void anAccountOverALoweredLimitGetsNothingAndOthersStillDo() {
+        String type = "TEST_P_" + Ids.newId();
+        UUID over = Ids.newId();
+        UUID other = Ids.newId();
+        for (int i = 0; i < 5; i++) {
+            pending(type, over, 600 - i);
+        }
+        assertThat(claimer.claim("worker-test", Map.of(type, 3), 3, Duration.ofMinutes(5), Map.of(type, 3)))
+                .hasSize(3);
+        UUID waiting = pending(type, other, 1);
+
+        // The limit drops to 1 while the account runs 3.
+        assertThat(claimer.claim("worker-test", Map.of(type, 4), 4, Duration.ofMinutes(5), Map.of(type, 1)))
+                .extracting(job -> job.id)
+                .containsExactly(waiting);
+    }
+
+    @Test
     void concurrentClaimsNeverTakeTheSameJob() throws Exception {
         String type = "TEST_N_" + Ids.newId();
         List<UUID> accounts = List.of(Ids.newId(), Ids.newId(), Ids.newId());
