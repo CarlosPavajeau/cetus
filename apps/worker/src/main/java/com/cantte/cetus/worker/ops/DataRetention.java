@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -102,6 +104,9 @@ public class DataRetention {
     @ConfigProperty(name = "cetus.retention.leads")
     Duration leads;
 
+    @ConfigProperty(name = "cetus.exports.retention")
+    Duration exports;
+
     @ConfigProperty(name = "cetus.retention.batch-size")
     int batchSize;
 
@@ -162,6 +167,7 @@ public class DataRetention {
         deleted.put("sandbox_documents", deleteSandboxDocuments(now.minus(sandboxDocuments)));
         deleted.put("sandbox_batch_events", deleteSandboxBatchEvents(now.minus(sandboxDocuments)));
         deleted.put("support_attachments", deleteUnsentAttachments(now.minus(supportAttachments)));
+        deleted.put("document_exports", deleteExpiredExports(now.minus(exports)));
         LOG.infof("Data retention deleted %s", deleted);
         return deleted;
     }
@@ -298,6 +304,50 @@ public class DataRetention {
                 });
             } catch (RuntimeException e) {
                 LOG.warnf(e, "Could not delete the files of unsent support attachments; the next run retries");
+                return total;
+            }
+            total += batch;
+        } while (batch > 0);
+        return total;
+    }
+
+    /**
+     * Exports whose files expired, and failed ones as old. Like the support attachments, the files go first and the
+     * rows only once S3 confirms; an export has up to two files, so a batch of half the S3 limit fits one delete.
+     */
+    private long deleteExpiredExports(OffsetDateTime before) {
+        int limit = Math.min(batchSize, S3_DELETE_MAX / 2);
+        long total = 0;
+        int batch;
+        do {
+            try {
+                batch = QuarkusTransaction.requiringNew().call(() -> {
+                    @SuppressWarnings("unchecked")
+                    List<Object[]> rows = em.createNativeQuery("""
+                                    SELECT id, csv_key, zip_key FROM billing.document_exports
+                                    WHERE completed_at < :before
+                                    LIMIT :limit
+                                    FOR UPDATE SKIP LOCKED
+                                    """)
+                            .setParameter("before", before)
+                            .setParameter("limit", limit)
+                            .getResultList();
+                    if (rows.isEmpty()) {
+                        return 0;
+                    }
+                    storage.delete(rows.stream()
+                            .flatMap(row -> Stream.of((String) row[1], (String) row[2]))
+                            .filter(Objects::nonNull)
+                            .toList());
+                    em.createNativeQuery("DELETE FROM billing.document_exports WHERE id IN (:ids)")
+                            .setParameter(
+                                    "ids",
+                                    rows.stream().map(row -> (UUID) row[0]).toList())
+                            .executeUpdate();
+                    return rows.size();
+                });
+            } catch (RuntimeException e) {
+                LOG.warnf(e, "Could not delete the files of expired document exports; the next run retries");
                 return total;
             }
             total += batch;

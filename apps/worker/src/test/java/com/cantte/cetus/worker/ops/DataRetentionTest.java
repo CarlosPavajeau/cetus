@@ -9,6 +9,7 @@ import com.cantte.cetus.persistence.entity.AccountEntity;
 import com.cantte.cetus.persistence.entity.DocumentArtifactEntity;
 import com.cantte.cetus.persistence.entity.DocumentBatchEntity;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
+import com.cantte.cetus.persistence.entity.DocumentExportEntity;
 import com.cantte.cetus.persistence.entity.SupportAttachmentEntity;
 import com.cantte.cetus.persistence.entity.SupportTicketEntity;
 import com.cantte.cetus.persistence.entity.WebhookEventEntity;
@@ -22,6 +23,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -134,6 +136,29 @@ class DataRetentionTest {
                 .containsExactlyInAnyOrder(recent, sent);
         assertThat(storage.exists("support/" + account + "/" + unsent)).isFalse();
         assertThat(storage.exists("support/" + account + "/" + recent)).isTrue();
+    }
+
+    @Test
+    void documentExportsGoWithTheirFilesOnceTheyExpire() {
+        UUID account = account();
+        UUID expired = export(
+                account, DocumentExportEntity.Status.READY, OffsetDateTime.now().minusDays(8));
+        UUID failedLongAgo = export(
+                account,
+                DocumentExportEntity.Status.FAILED,
+                OffsetDateTime.now().minusDays(8));
+        UUID current = export(
+                account, DocumentExportEntity.Status.READY, OffsetDateTime.now().minusDays(6));
+        UUID pending = export(account, DocumentExportEntity.Status.PENDING, null);
+
+        retention.run();
+
+        assertThat(existing("document_exports", List.of(expired, failedLongAgo, current, pending)))
+                .containsExactlyInAnyOrder(current, pending);
+        assertThat(storage.exists("exports/" + expired + ".csv")).isFalse();
+        assertThat(storage.exists("exports/" + expired + ".zip")).isFalse();
+        assertThat(storage.exists("exports/" + current + ".csv")).isTrue();
+        assertThat(storage.exists("exports/" + current + ".zip")).isTrue();
     }
 
     @Test
@@ -378,6 +403,34 @@ class DataRetentionTest {
                         .setParameter("key", key)
                         .setParameter("at", at)
                         .executeUpdate());
+        return id;
+    }
+
+    private UUID export(UUID account, DocumentExportEntity.Status status, OffsetDateTime completedAt) {
+        UUID id = Ids.newId();
+        if (status == DocumentExportEntity.Status.READY) {
+            storage.put("exports/" + id + ".csv", new byte[] {1}, "text/csv");
+            storage.put("exports/" + id + ".zip", new byte[] {1}, "application/zip");
+        }
+        QuarkusTransaction.requiringNew().run(() -> {
+            DocumentExportEntity export = new DocumentExportEntity();
+            export.id = id;
+            export.accountId = account;
+            export.environment = Environment.TEST;
+            export.issuedFrom = LocalDate.now().minusDays(30);
+            export.issuedTo = LocalDate.now();
+            export.includeFiles = true;
+            switch (status) {
+                case READY -> export.ready(1, "exports/" + id + ".csv", "exports/" + id + ".zip", Duration.ofDays(7));
+                case FAILED -> export.fail("Prueba");
+                case PENDING -> {}
+            }
+            export.completedAt = completedAt;
+            if (export.expiresAt != null) {
+                export.expiresAt = completedAt.plusDays(7);
+            }
+            export.persist();
+        });
         return id;
     }
 

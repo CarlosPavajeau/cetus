@@ -1,0 +1,232 @@
+package com.cantte.cetus.worker.exports;
+
+import com.cantte.cetus.aws.DocumentStorage;
+import com.cantte.cetus.jobs.JobTypes;
+import com.cantte.cetus.notifications.NotificationKind;
+import com.cantte.cetus.notifications.Notifications;
+import com.cantte.cetus.persistence.entity.DocumentArtifactEntity;
+import com.cantte.cetus.persistence.entity.DocumentArtifactEntity.Kind;
+import com.cantte.cetus.persistence.entity.DocumentEntity;
+import com.cantte.cetus.persistence.entity.DocumentExportEntity;
+import com.cantte.cetus.persistence.entity.IssuerEntity;
+import com.cantte.cetus.persistence.entity.JobEntity;
+import com.cantte.cetus.worker.exports.DocumentExportCsv.Issuer;
+import com.cantte.cetus.worker.notifications.Dates;
+import com.cantte.cetus.worker.runner.JobContext;
+import com.cantte.cetus.worker.runner.JobHandler;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
+
+/**
+ * Builds the files of a document export: the CSV and, if asked, a ZIP with each document's AttachedDocument and PDF
+ * under a folder named by its number. Both are written to disk a page of documents at a time and uploaded from
+ * there, so a year of documents never sits in memory. Then the export is READY and its requester gets an email.
+ */
+@ApplicationScoped
+public class BuildDocumentExportHandler implements JobHandler {
+
+    private static final Logger LOG = Logger.getLogger(BuildDocumentExportHandler.class);
+
+    @Inject
+    DocumentStorage storage;
+
+    @Inject
+    Notifications notifications;
+
+    @Inject
+    JobContext jobContext;
+
+    @ConfigProperty(name = "cetus.exports.retention")
+    Duration retention;
+
+    /** Documents read per transaction. */
+    @ConfigProperty(name = "cetus.exports.page-size", defaultValue = "200")
+    int pageSize;
+
+    /** What a page of documents puts in the files, read in one transaction. */
+    private record Page(List<Line> lines, UUID last) {}
+
+    private record Line(DocumentEntity doc, Issuer issuer, String referenced, List<String> fileKeys) {}
+
+    @Override
+    public String type() {
+        return JobTypes.BUILD_DOCUMENT_EXPORT;
+    }
+
+    @Override
+    public void handle(JobEntity job) throws IOException {
+        DocumentExportEntity export = QuarkusTransaction.requiringNew()
+                .call(() -> DocumentExportEntity.<DocumentExportEntity>findByIdOptional(job.referenceId)
+                        .filter(found -> found.status == DocumentExportEntity.Status.PENDING)
+                        .orElse(null));
+        if (export == null) {
+            return;
+        }
+        Path dir = Files.createTempDirectory("cetus-export-");
+        try {
+            build(export, dir);
+        } finally {
+            try (Stream<Path> files = Files.list(dir)) {
+                for (Path file : files.toList()) {
+                    Files.deleteIfExists(file);
+                }
+            }
+            Files.deleteIfExists(dir);
+        }
+    }
+
+    private void build(DocumentExportEntity export, Path dir) throws IOException {
+        Path csv = dir.resolve("documentos.csv");
+        Path zip = dir.resolve("documentos.zip");
+        Map<UUID, Issuer> issuers = new HashMap<>();
+        int count = 0;
+        try (Writer writer =
+                        new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(csv), StandardCharsets.UTF_8));
+                ZipOutputStream files = export.includeFiles ? new ZipOutputStream(Files.newOutputStream(zip)) : null) {
+            DocumentExportCsv.header(writer);
+            UUID before = null;
+            while (true) {
+                jobContext.ensureOwned();
+                UUID after = before;
+                Page page = QuarkusTransaction.requiringNew().call(() -> page(export, after, pageSize, issuers));
+                for (Line line : page.lines()) {
+                    DocumentExportCsv.line(writer, line.doc(), line.issuer(), line.referenced());
+                    if (files != null) {
+                        add(files, line);
+                    }
+                }
+                count += page.lines().size();
+                if (page.last() == null) {
+                    break;
+                }
+                before = page.last();
+            }
+        }
+        String base = "exports/%s/%s/%s".formatted(export.accountId, export.id, fileName(export));
+        String csvKey = base + ".csv";
+        storage.putFile(csvKey, csv, "text/csv; charset=utf-8");
+        String zipKey = null;
+        if (export.includeFiles) {
+            zipKey = base + ".zip";
+            storage.putFile(zipKey, zip, "application/zip");
+        }
+        int documents = count;
+        String zipStored = zipKey;
+        QuarkusTransaction.requiringNew()
+                .run(() -> DocumentExportEntity.lock(export.id)
+                        .filter(locked -> locked.status == DocumentExportEntity.Status.PENDING)
+                        .ifPresent(locked -> {
+                            locked.ready(documents, csvKey, zipStored, retention);
+                            notice(locked);
+                        }));
+        LOG.infof("Export %s built with %d documents", export.id, documents);
+    }
+
+    /** "documentos-2026-01-01-a-2026-03-31": the name the browser saves the files with. */
+    public static String fileName(DocumentExportEntity export) {
+        return "documentos-%s-a-%s".formatted(export.issuedFrom, export.issuedTo);
+    }
+
+    /** Newest first, as {@link DocumentEntity#pageForAccount} goes; {@code last} is null on the last page. */
+    private static Page page(DocumentExportEntity export, UUID before, int size, Map<UUID, Issuer> issuers) {
+        List<DocumentEntity> docs = DocumentEntity.pageForAccount(export.accountId, export.search(), before, size + 1);
+        List<DocumentEntity> page = docs.subList(0, Math.min(size, docs.size()));
+        Map<UUID, String> referenced = referencedNumbers(export.accountId, page);
+        List<Line> lines = new ArrayList<>(page.size());
+        for (DocumentEntity doc : page) {
+            Issuer issuer = issuers.computeIfAbsent(
+                    doc.issuerId,
+                    id -> IssuerEntity.findForAccount(export.accountId, id)
+                            .map(found -> new Issuer(found.nit, found.legalName))
+                            .orElse(new Issuer("", "")));
+            List<String> keys = export.includeFiles ? fileKeys(doc.id) : List.of();
+            String invoice = doc.referencedDocumentId == null ? null : referenced.get(doc.referencedDocumentId);
+            lines.add(new Line(doc, issuer, invoice, keys));
+        }
+        return new Page(lines, docs.size() > size ? page.getLast().id : null);
+    }
+
+    /** The numbers of the invoices the page's notes correct. */
+    private static Map<UUID, String> referencedNumbers(UUID accountId, List<DocumentEntity> page) {
+        List<UUID> ids = page.stream()
+                .map(doc -> doc.referencedDocumentId)
+                .filter(id -> id != null)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, String> numbers = new HashMap<>();
+        DocumentEntity.<DocumentEntity>list("accountId = ?1 and id in ?2", accountId, ids)
+                .forEach(doc -> numbers.put(doc.id, doc.fullNumber()));
+        return numbers;
+    }
+
+    /** The AttachedDocument and the PDF, when the document has them (only an accepted one does). */
+    private static List<String> fileKeys(UUID documentId) {
+        List<String> keys = new ArrayList<>(2);
+        for (Kind kind : List.of(Kind.ATTACHED_DOCUMENT, Kind.PDF)) {
+            DocumentArtifactEntity.findLatest(documentId, kind).ifPresent(artifact -> keys.add(artifact.s3Key));
+        }
+        return keys;
+    }
+
+    private void add(ZipOutputStream zip, Line line) throws IOException {
+        for (String key : line.fileKeys()) {
+            zip.putNextEntry(new ZipEntry(line.doc().fullNumber() + "/" + key.substring(key.lastIndexOf('/') + 1)));
+            zip.write(storage.get(key));
+            zip.closeEntry();
+        }
+    }
+
+    @Override
+    public void onDead(JobEntity job, String reason) {
+        QuarkusTransaction.requiringNew()
+                .run(() -> DocumentExportEntity.lock(job.referenceId)
+                        .filter(export -> export.status == DocumentExportEntity.Status.PENDING)
+                        .ifPresent(export -> {
+                            export.fail(reason);
+                            notice(export);
+                        }));
+    }
+
+    /** Must run in a transaction. */
+    private void notice(DocumentExportEntity export) {
+        if (export.createdByEmail == null) {
+            return;
+        }
+        Map<String, String> data = new HashMap<>();
+        data.put("exportId", export.id.toString());
+        data.put("environment", export.environment.name());
+        data.put("status", export.status.name());
+        data.put("from", export.issuedFrom.toString());
+        data.put("to", export.issuedTo.toString());
+        data.put("files", Boolean.toString(export.includeFiles));
+        Optional.ofNullable(export.documents).ifPresent(count -> data.put("documents", count.toString()));
+        Optional.ofNullable(export.expiresAt)
+                .ifPresent(until -> data.put(
+                        "availableUntil",
+                        until.atZoneSameInstant(Dates.BOGOTA).toLocalDate().toString()));
+        notifications.request(export.accountId, NotificationKind.EXPORT_FINISHED, "export_finished:" + export.id, data);
+    }
+}
