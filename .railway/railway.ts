@@ -64,6 +64,19 @@ const telemetry = {
   QUARKUS_OTEL_EXPORTER_OTLP_HEADERS: preserve(),
 };
 
+/**
+ * Wompi (Cetus' own billing) and the plan prices' tax values, shared by the API and the worker. Their values
+ * live only in Railway.
+ */
+const billing = {
+  WOMPI_PUBLIC_KEY: preserve(),
+  WOMPI_PRIVATE_KEY: preserve(),
+  WOMPI_EVENTS_SECRET: preserve(),
+  WOMPI_INTEGRITY_SECRET: preserve(),
+  CETUS_BILLING_UVT_VALUE_COP: preserve(),
+  CETUS_BILLING_VAT_THRESHOLD_UVT: preserve(),
+};
+
 const billingDatabase = {
   CETUS_DB_URL: preserve(),
   CETUS_DB_USER: preserve(),
@@ -111,6 +124,9 @@ export default defineRailway((ctx) => {
       SENTRY_ORG: preserve(),
       SENTRY_PROJECT: preserve(),
       SENTRY_AUTH_TOKEN: preserve(),
+      // PostHog's project key (cookieless analytics) and the sales WhatsApp number shown on the site.
+      CETUS_POSTHOG_KEY: preserve(),
+      CETUS_WHATSAPP_NUMBER: preserve(),
     },
   });
 
@@ -163,6 +179,8 @@ export default defineRailway((ctx) => {
       RESEND_WEBHOOK_SECRET: preserve(),
       // Set only after Cloudflare's Transform Rule sends X-Cetus-Edge-Secret to the API (docs/deploy.md).
       CETUS_EDGE_SECRET: preserve(),
+      ...billing,
+      CETUS_CREDITS_ENFORCE: preserve(),
       // The rate limits in Valkey, over the private network; without it each replica counts in its memory.
       CETUS_VALKEY_URL:
         "redis://default:${{valkey.VALKEY_PASSWORD}}@${{valkey.RAILWAY_PRIVATE_DOMAIN}}:6379",
@@ -204,6 +222,9 @@ export default defineRailway((ctx) => {
       // Notices to the accounts' contacts: their sender and the console their links point to.
       CETUS_NOTIFICATIONS_FROM: "Notificaciones <notificaciones@cetus.cantte.com>",
       CETUS_CONSOLE_URL: "https://cetus.cantte.com",
+      ...billing,
+      // The issuer that invoices Cetus' own sales.
+      CETUS_BILLING_INVOICE_ISSUER_ID: preserve(),
     },
   });
 
