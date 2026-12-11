@@ -1,7 +1,9 @@
 # Despliegue
 
 Producción corre en Railway, con AWS (KMS y S3) para secretos y documentos, Cloudflare delante de la consola y
-Resend para el correo. `.github/workflows/deploy.yml` despliega desde `main` con `scripts/railway-deploy.sh`.
+Resend para el correo. `.github/workflows/deploy.yml` despliega desde `main` con `scripts/railway-deploy.sh`, un servicio tras otro: la API
+(que aplica las migraciones), después el worker y por último la consola, para que la consola no ofrezca algo que
+el worker todavía no procesa.
 La documentación es un sitio estático en Cloudflare Pages.
 
 ## Railway

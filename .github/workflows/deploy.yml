@@ -91,8 +91,13 @@ jobs:
   console:
     env:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-    needs: [changes, api]
-    if: always() && needs.changes.outputs.console == 'true' && needs.api.result != 'failure' && needs.api.result != 'cancelled'
+    # After the worker too: a new console page can queue a job type only the new worker handles, and the old one
+    # leaves it waiting. Runs when the API or the worker was skipped, never after either failed.
+    needs: [changes, api, worker]
+    if: >-
+      always() && needs.changes.outputs.console == 'true'
+      && needs.api.result != 'failure' && needs.api.result != 'cancelled'
+      && needs.worker.result != 'failure' && needs.worker.result != 'cancelled'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
