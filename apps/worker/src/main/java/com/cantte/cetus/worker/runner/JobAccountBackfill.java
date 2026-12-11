@@ -1,19 +1,22 @@
 package com.cantte.cetus.worker.runner;
 
 import com.cantte.cetus.jobs.JobTypes;
-import io.quarkus.runtime.StartupEvent;
+import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import org.jboss.logging.Logger;
 
 /**
- * Gives an account to the waiting jobs of the types shared among accounts that have none, when the worker starts.
- * A worker from before jobs had accounts keeps enqueuing them without one until it is replaced, after the API has
- * already migrated (V65 backfills only what existed then); unset, they would run outside their account's limit
+ * Gives an account to the waiting jobs of the types shared among accounts that have none. A worker from before jobs
+ * had accounts keeps enqueuing them without one until it is replaced, after the API has already migrated (V65
+ * backfills only what existed then, and the API deploys first); unset, they would run outside their account's limit
  * (JobClaimer), retries included.
+ *
+ * <p>Scheduled, not run at startup: the API owns the migrations, so on a fresh database the worker can start before
+ * the jobs table exists, and a failure here must never stop the worker. Repeating also covers the old worker still
+ * running while the new one starts. With nothing to fill, each run is two index probes.
  */
 @ApplicationScoped
 public class JobAccountBackfill {
@@ -23,7 +26,8 @@ public class JobAccountBackfill {
     @Inject
     EntityManager em;
 
-    void onStart(@Observes StartupEvent event) {
+    @Scheduled(every = "5m", delayed = "1m", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
+    void run() {
         int filled = backfill();
         if (filled > 0) {
             LOG.infof("Gave an account to %d waiting jobs enqueued without one", filled);
