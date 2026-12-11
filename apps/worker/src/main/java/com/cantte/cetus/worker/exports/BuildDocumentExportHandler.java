@@ -141,6 +141,8 @@ public class BuildDocumentExportHandler implements JobHandler {
         }
         String base = base(export);
         String csvKey = base + ".csv";
+        // A run whose lease went to another attempt stops before it overwrites that attempt's files.
+        jobContext.ensureOwned();
         storage.putFile(csvKey, csv, "text/csv; charset=utf-8");
         String zipKey = null;
         if (export.includeFiles) {
