@@ -155,7 +155,9 @@ public class JobRunner {
             config.getOptionalValue("cetus.jobs.deadline." + type, Duration.class)
                     .ifPresent(deadline -> deadlines.put(type, deadline));
             typeSlots.put(type, new Semaphore(limit));
+            // A type limit of 0 pauses the type: it is not claimed, so it needs no account limit.
             config.getOptionalValue("cetus.jobs.account-limit." + type, Integer.class)
+                    .filter(perAccount -> limit > 0)
                     .ifPresent(perAccount -> accountLimits.put(type, Math.clamp(perAccount, 1, limit)));
             // From zero: a counter whose first sample is already 1 shows no increase, and the first dead job
             // would raise no alert. The OpenTelemetry bridge exports a counter only once something is added.
