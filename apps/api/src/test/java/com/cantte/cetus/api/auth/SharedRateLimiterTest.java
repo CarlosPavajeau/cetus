@@ -199,6 +199,31 @@ class SharedRateLimiterTest {
     }
 
     @Test
+    void aSuccessThatStartedBeforeAFailureDoesNotEndItsPause() {
+        var calls = new AtomicInteger();
+        var limiter = new AtomicReference<SharedRateLimiter>();
+        limiter.set(new SharedRateLimiter(
+                new LocalRateLimiter(),
+                (key, limits) -> {
+                    int call = calls.incrementAndGet();
+                    if (call == 1) {
+                        // While this call is in flight, another one fails and pauses Valkey.
+                        limiter.get().acquire(bucket(), LIMITS);
+                        return Uni.createFrom().item(0L);
+                    }
+                    return Uni.createFrom().failure(new IllegalStateException("Valkey is down"));
+                },
+                TIMEOUT,
+                PAUSE,
+                new SimpleMeterRegistry()));
+
+        limiter.get().acquire(bucket(), LIMITS);
+        limiter.get().acquire(bucket(), LIMITS);
+
+        assertThat(calls.get()).isEqualTo(2);
+    }
+
+    @Test
     void aBucketThatNeverRefillsStaysInMemory() {
         var calls = new AtomicInteger();
         var limiter = new SharedRateLimiter(

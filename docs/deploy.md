@@ -84,11 +84,19 @@ desarrollo `localhost:3001`.
 
 Los límites deben valer igual con una réplica que con varias:
 
-- **API:** todos sus limitadores (por llave, por cuenta, llaves rechazadas por IP y lotes) toman de buckets en
+- **API:** sus limitadores (por llave, por cuenta, llaves rechazadas por IP y lotes) toman de buckets en
   Valkey (`SharedRateLimiter`), un servicio de Railway solo en la red privada, sin volumen: un reinicio deja los
-  buckets llenos. La API lo encuentra en `CETUS_VALKEY_URL`. Sin esa variable, o si Valkey no responde en
-  `CETUS_VALKEY_TIMEOUT` (100 ms por defecto), cada réplica cuenta en su memoria durante 10 s y la petición sigue:
-  Valkey caído nunca da 429 ni 500. Cada caída suma 1 a la métrica `cetus.rate-limit.fallbacks`.
+  buckets llenos. La API lo encuentra en `CETUS_VALKEY_URL`. La excepción es un bucket que no se rellena (tasa 0):
+  queda en la memoria de cada réplica, así que con N réplicas admite N veces su ráfaga. Ninguna configuración
+  actual usa tasa 0.
+  - Sin `CETUS_VALKEY_URL`, cada réplica cuenta en su memoria siempre.
+  - Si Valkey falla o no responde en `CETUS_VALKEY_TIMEOUT` (100 ms por defecto), la réplica cuenta en su memoria
+    y deja de preguntarle durante 10 s. Pasados los 10 s, una sola petición vuelve a probar Valkey: si responde,
+    se vuelve a compartir; si falla, empieza otra pausa de 10 s. No hay un plazo fijo de recuperación.
+  - La caída de Valkey por sí sola nunca da 429 ni 500, pero el bucket local sí puede agotarse y dar 429, como
+    cualquier límite.
+  - `cetus.rate-limit.fallbacks` suma 1 por cada llamada a Valkey que falla, sondeos incluidos. No cuenta las
+    peticiones atendidas en memoria durante la pausa ni las de una réplica sin `CETUS_VALKEY_URL`.
 - **Consola:** Better Auth guarda sus contadores en `auth.rate_limit` (`storage: "database"`), solo en
   producción. Los topes de correo por dirección ya estaban en `auth.email_quota`.
 - Quedan por réplica, a propósito: el bloqueo de una IP que ya pasó su límite (cuesta una búsqueda por réplica), las
