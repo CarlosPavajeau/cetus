@@ -55,6 +55,9 @@ import org.jboss.logging.MDC;
  * webhooks keep going, CPU-heavy deliveries (PDFs) leave room for the documents customers wait for, and no
  * type pushes a provider past its rate limit.
  *
+ * <p>A type with {@code cetus.jobs.account-limit.<TYPE>} shares its slots among accounts (JobClaimer): the account
+ * with the fewest of the type running goes first, and none runs more than that limit at once.
+ *
  * <p>Each job runs on a virtual thread of its own. Since Java 24 (JEP 491) one that waits inside a
  * {@code synchronized} block no longer pins its carrier thread, the only one with one vCPU. The semaphores,
  * not the threads, set how many jobs run at once, so raising the limits needs no pool to resize.
@@ -120,6 +123,8 @@ public class JobRunner {
     private Semaphore slots;
     /** Free slots of each job type; only types with a handler are claimed. */
     private final Map<String, Semaphore> typeSlots = new HashMap<>();
+    /** The most jobs of a type one account runs at once, for the types shared among accounts. */
+    private final Map<String, Integer> accountLimits = new HashMap<>();
 
     private ExecutorService executor;
     private ScheduledExecutorService heartbeats;
@@ -150,12 +155,16 @@ public class JobRunner {
             config.getOptionalValue("cetus.jobs.deadline." + type, Duration.class)
                     .ifPresent(deadline -> deadlines.put(type, deadline));
             typeSlots.put(type, new Semaphore(limit));
+            config.getOptionalValue("cetus.jobs.account-limit." + type, Integer.class)
+                    .ifPresent(perAccount -> accountLimits.put(type, Math.clamp(perAccount, 1, limit)));
             // From zero: a counter whose first sample is already 1 shows no increase, and the first dead job
             // would raise no alert. The OpenTelemetry bridge exports a counter only once something is added.
             OUTCOMES.forEach(outcome -> completed(type, outcome).increment(0));
             expired(type).increment(0);
         }
-        LOG.infof("Running up to %d jobs at once; per type: %s", concurrency, limits);
+        LOG.infof(
+                "Running up to %d jobs at once; per type: %s; per account: %s",
+                concurrency, limits, new TreeMap<>(accountLimits));
     }
 
     @Scheduled(every = "${cetus.jobs.poll-interval}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
@@ -198,7 +207,7 @@ public class JobRunner {
         typeSlots.forEach((type, typeFree) -> wanted.put(type, Math.min(free, typeFree.availablePermits())));
         List<JobEntity> jobs;
         try {
-            jobs = claimer.claim(workerId, wanted, free, lease);
+            jobs = claimer.claim(workerId, wanted, free, lease, accountLimits);
         } catch (RuntimeException e) {
             LOG.warnf(e, "Could not claim jobs");
             // Whatever woke this claim is still waiting: the next poll tries again instead of the old idle window.

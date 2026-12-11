@@ -78,6 +78,13 @@ class WebhookEventsTest {
         assertThat(deliveries).extracting(d -> d.endpointId).containsExactlyInAnyOrder(all.id(), accepted.id());
         assertThat(deliveries).allSatisfy(d -> assertThat(d.status).isEqualTo(WebhookDeliveryEntity.Status.PENDING));
         assertThat(webhookJobs()).containsAll(deliveries.stream().map(d -> d.id).toList());
+        assertThat(QuarkusTransaction.requiringNew()
+                        .call(() -> JobEntity.<JobEntity>list(
+                                "jobType = ?1 and referenceId in ?2",
+                                JobTypes.DELIVER_WEBHOOK,
+                                deliveries.stream().map(d -> d.id).toList())))
+                .extracting(job -> job.accountId)
+                .containsOnly(document(id).accountId);
 
         DocumentEntity doc = document(id);
         JsonNode payload = JSON.readTree(event.payload);

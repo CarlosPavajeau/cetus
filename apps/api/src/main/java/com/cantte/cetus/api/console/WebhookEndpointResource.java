@@ -257,7 +257,7 @@ public class WebhookEndpointResource {
         }
         delivery.status = WebhookDeliveryEntity.Status.PENDING;
         delivery.lastError = null;
-        jobs.enqueue(JobTypes.DELIVER_WEBHOOK, delivery.id);
+        jobs.enqueue(JobTypes.DELIVER_WEBHOOK, delivery.id, endpoint.accountId);
         audit(AuditAction.WEBHOOK_DELIVERY_RETRIED, endpoint, Map.of("deliveryId", delivery.id));
         return WebhookDeliveryView.from(
                 delivery,

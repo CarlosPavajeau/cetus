@@ -15,7 +15,7 @@ import java.util.UUID;
 /**
  * A hash of every row of an account in the "billing" schema, per table, to tell whether a request wrote any of
  * them. An account's rows are those with its {@code account_id}, those whose foreign keys lead to one of them, and
- * the jobs that reference one.
+ * the jobs that work for it or reference one.
  */
 final class AccountFootprint {
 
@@ -73,7 +73,7 @@ final class AccountFootprint {
         Map<String, String> owned = new LinkedHashMap<>();
         for (String table : columns.keySet()) {
             String predicate = predicate(table, columns, parents, 0);
-            if (predicate != null) {
+            if (predicate != null && !table.equals("jobs")) {
                 owned.put(table, predicate);
             }
         }
@@ -86,9 +86,12 @@ final class AccountFootprint {
                 ids.add("SELECT t.id FROM billing.%s t WHERE %s".formatted(table, predicate));
             }
         });
-        if (columns.containsKey("jobs") && !owned.containsKey("jobs")) {
+        if (columns.containsKey("jobs")) {
+            // Most jobs carry no account: they belong to it through the row they reference.
+            String predicate = "t.reference_id IN (" + String.join(" UNION ", ids) + ")";
+            String own = predicate("jobs", columns, parents, 0);
             parts.add("SELECT 'jobs', md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), ''))"
-                    + " FROM billing.jobs t WHERE t.reference_id IN (" + String.join(" UNION ", ids) + ")");
+                    + " FROM billing.jobs t WHERE " + (own == null ? predicate : own + " OR " + predicate));
         }
         return String.join(" UNION ALL ", parts);
     }

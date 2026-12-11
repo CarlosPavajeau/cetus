@@ -20,10 +20,25 @@ public class JobQueue {
 
     @Transactional(Transactional.TxType.MANDATORY)
     public UUID enqueue(String type, UUID referenceId, Duration delay) {
+        return enqueue(type, referenceId, null, delay);
+    }
+
+    @Transactional(Transactional.TxType.MANDATORY)
+    public UUID enqueue(String type, UUID referenceId, UUID accountId) {
+        return enqueue(type, referenceId, accountId, Duration.ZERO);
+    }
+
+    /**
+     * A job that works for {@code accountId}: the claim shares the slots of a type in
+     * {@code cetus.jobs.account-limit.<TYPE>} among the accounts of its jobs (JobClaimer).
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public UUID enqueue(String type, UUID referenceId, UUID accountId, Duration delay) {
         JobEntity job = new JobEntity();
         job.id = Ids.newId();
         job.jobType = type;
         job.referenceId = referenceId;
+        job.accountId = accountId;
         job.runAt = OffsetDateTime.now().plus(delay);
         job.updatedAt = OffsetDateTime.now();
         job.traceContext = JobTraces.traceparent(Context.current());

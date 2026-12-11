@@ -13,6 +13,7 @@ Todas son opcionales; sin ellas rigen los valores por defecto.
 | `CETUS_STORAGE_RETENTION_DAYS` | worker | Días de bloqueo (Object Lock) de cada documento. En `prod`, 1826 |
 | `CETUS_RETENTION_*` | worker | Retención de datos: `API_KEY_REQUESTS` (30 días), `DONE_JOBS` (7), `NOTIFICATIONS` (365), `SANDBOX_DOCUMENTS` (10), `SUPPORT_ATTACHMENTS` (1, adjuntos de casos nunca enviados) |
 | `CETUS_JOBS_CONCURRENCY`, `CETUS_JOBS_LIMIT_*` | worker | Trabajos simultáneos en total (12) y por tipo |
+| `CETUS_JOBS_ACCOUNT_LIMIT_DELIVER_WEBHOOK` | worker | Webhooks simultáneos por cuenta (2); los lotes y los webhooks se reparten entre cuentas, primero la que menos tiene en curso |
 | `CETUS_RATE_LIMIT_REQUESTS_PER_SECOND`, `CETUS_RATE_LIMIT_BURST` | api | Límite por llave de API en `/v1/**` (10 y 20) |
 | `CETUS_SANDBOX_*` | api, worker | Límites del sandbox (ver abajo) |
 

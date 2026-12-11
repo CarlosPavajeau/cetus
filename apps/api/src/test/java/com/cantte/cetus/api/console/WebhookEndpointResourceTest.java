@@ -264,7 +264,9 @@ class WebhookEndpointResourceTest {
         user.request().post(retry).then().statusCode(200).body("status", equalTo("PENDING"));
         assertThat(QuarkusTransaction.requiringNew()
                         .call(() -> JobEntity.count(
-                                "jobType = ?1 and referenceId = ?2 and status = 'PENDING'",
+                                "jobType = ?1 and referenceId = ?2 and status = 'PENDING' and accountId = "
+                                        + "(select e.accountId from WebhookEndpointEntity e, WebhookDeliveryEntity d "
+                                        + "where d.id = ?2 and e.id = d.endpointId)",
                                 JobTypes.DELIVER_WEBHOOK,
                                 UUID.fromString(deliveryId))))
                 .isEqualTo(1);
@@ -369,9 +371,11 @@ class WebhookEndpointResourceTest {
         for (WebhookDeliveryEntity delivery : deliveries) {
             long jobs = QuarkusTransaction.requiringNew()
                     .call(() -> JobEntity.count(
-                            "jobType = ?1 and referenceId = ?2 and status = 'PENDING'",
+                            "jobType = ?1 and referenceId = ?2 and status = 'PENDING' and accountId = "
+                                    + "(select e.accountId from WebhookEndpointEntity e where e.id = ?3)",
                             JobTypes.DELIVER_WEBHOOK,
-                            delivery.id));
+                            delivery.id,
+                            endpointId));
             assertThat(jobs).isEqualTo(delivery.status == WebhookDeliveryEntity.Status.PENDING ? 1 : 0);
         }
         user.request()

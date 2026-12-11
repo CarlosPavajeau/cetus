@@ -161,7 +161,7 @@ public class WebhookPublisher {
             created.eventId = eventId;
             created.endpointId = endpoint.id;
             created.persist();
-            jobs.enqueue(JobTypes.DELIVER_WEBHOOK, created.id);
+            jobs.enqueue(JobTypes.DELIVER_WEBHOOK, created.id, accountId);
         }
         return true;
     }

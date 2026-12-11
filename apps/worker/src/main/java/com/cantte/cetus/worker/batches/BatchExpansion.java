@@ -129,7 +129,7 @@ public class BatchExpansion {
             if (batch.environment == Environment.LIVE) {
                 credits.reserve(batch.accountId, doc.id, DocumentType.INVOICE, now.toOffsetDateTime());
             }
-            jobs.enqueue(JobTypes.PROCESS_BATCH_DOCUMENT, doc.id, delay(batch.environment));
+            jobs.enqueue(JobTypes.PROCESS_BATCH_DOCUMENT, doc.id, batch.accountId, delay(batch.environment));
             item.payload = null;
             created++;
         }
