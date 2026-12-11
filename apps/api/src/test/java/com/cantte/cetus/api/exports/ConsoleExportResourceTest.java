@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.nullValue;
 
 import com.cantte.cetus.api.support.ConsoleUser;
 import com.cantte.cetus.api.support.IssuedDocuments;
+import com.cantte.cetus.domain.dian.DianTime;
 import com.cantte.cetus.jobs.JobTypes;
 import com.cantte.cetus.persistence.entity.DocumentExportEntity;
 import com.cantte.cetus.persistence.entity.JobEntity;
@@ -24,7 +25,8 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 class ConsoleExportResourceTest {
 
-    private static final LocalDate TODAY = LocalDate.now();
+    // The date documents are issued on (Bogotá), whatever the JVM zone.
+    private static final LocalDate TODAY = LocalDate.now(DianTime.ZONE);
 
     @Test
     void anExportIsQueuedForTheWorkerWithItsCriteriaAndRequester() {
@@ -161,6 +163,14 @@ class ConsoleExportResourceTest {
         file(user, id, "csv").then().statusCode(200).body("url", containsString("documentos-a.csv"));
         file(user, id, "zip").then().statusCode(200).body("url", containsString("documentos-a.zip"));
         file(user, id, "pdf").then().statusCode(404);
+
+        // A link asked for a minute before the export expires lives that minute, not the usual five.
+        OffsetDateTime deadline = OffsetDateTime.now().plusMinutes(1);
+        QuarkusTransaction.requiringNew()
+                .run(() -> DocumentExportEntity.<DocumentExportEntity>findById(id).expiresAt = deadline);
+        String linkExpires =
+                file(user, id, "csv").then().statusCode(200).extract().path("expiresAt");
+        assertThat(OffsetDateTime.parse(linkExpires)).isBeforeOrEqualTo(deadline.plusSeconds(1));
 
         QuarkusTransaction.requiringNew()
                 .run(() -> DocumentExportEntity.<DocumentExportEntity>findById(id).expiresAt =

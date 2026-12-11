@@ -1,6 +1,7 @@
 import { useMutation, useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { DownloadIcon, FileArchiveIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { PageHeader } from "~/components/PageHeader";
 import { StatusBadge } from "~/components/ui/badge";
@@ -40,7 +41,12 @@ export const Route = createFileRoute("/_app/documents/exports/")({
   component: Exports,
 });
 
-const dateTime = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" });
+// Bogotá, not the runtime's zone: the server and the browser render the same time.
+const dateTime = new Intl.DateTimeFormat("es-CO", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "America/Bogota",
+});
 
 function Exports() {
   const environment = useActiveEnvironment();
@@ -54,7 +60,7 @@ function Exports() {
       <PageHeader
         title="Exportaciones"
         lead={`Tus documentos de ${environmentLabel[environment].toLowerCase()} en archivos, para tu contador o tu ERP. Se pueden descargar durante 7 días.`}
-        action={<RequestExport environment={environment} />}
+        action={<RequestExport key={environment} environment={environment} />}
       />
       {exports.length === 0 ? (
         <Empty>
@@ -68,7 +74,7 @@ function Exports() {
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <RequestExport environment={environment} />
+            <RequestExport key={environment} environment={environment} />
           </EmptyContent>
         </Empty>
       ) : (
@@ -109,6 +115,24 @@ function Exports() {
 }
 
 /** "Facturas · Aceptado · Acme SAS": the filters the export was asked with, if any. */
+/** Whether a ready export expired, turning true when its deadline passes while the page stays open. */
+function useExpired(item: ExportView) {
+  const [, setNow] = useState(0);
+  const expired = isExpired(item);
+  useEffect(() => {
+    if (expired || item.status !== "READY" || item.expiresAt === null) {
+      return undefined;
+    }
+    // setTimeout takes at most ~24.8 days; an export lives far less.
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      new Date(item.expiresAt).getTime() - Date.now() + 1000,
+    );
+    return () => clearTimeout(timer);
+  }, [expired, item.status, item.expiresAt]);
+  return expired;
+}
+
 function filtersOf(item: ExportView) {
   return [
     item.type ? documentTypeLabel[item.type] : null,
@@ -120,7 +144,7 @@ function filtersOf(item: ExportView) {
 }
 
 function ExportRow({ item }: { item: ExportView }) {
-  const expired = isExpired(item);
+  const expired = useExpired(item);
   const filters = filtersOf(item);
   return (
     <TableRow>

@@ -3,6 +3,7 @@ package com.cantte.cetus.api.support;
 import static com.cantte.cetus.api.support.IssuedDocuments.api;
 
 import com.cantte.cetus.api.admin.PlatformRoles;
+import com.cantte.cetus.domain.dian.DianTime;
 import com.cantte.cetus.persistence.audit.Actor;
 import com.cantte.cetus.persistence.entity.BillingOrderEntity;
 import com.cantte.cetus.persistence.entity.DocumentArtifactEntity;
@@ -148,8 +149,8 @@ public record TwoAccounts(Tenant a, Tenant b) {
         UUID exportId = UUID.fromString(user.request()
                 .body(Map.of(
                         "environment", "TEST",
-                        "from", LocalDate.now().toString(),
-                        "to", LocalDate.now().toString(),
+                        "from", LocalDate.now(DianTime.ZONE).toString(),
+                        "to", LocalDate.now(DianTime.ZONE).toString(),
                         "issuerId", issuerId.toString()))
                 .post("/console/document-exports")
                 .then()

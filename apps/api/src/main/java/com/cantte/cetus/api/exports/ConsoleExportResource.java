@@ -216,13 +216,15 @@ public class ConsoleExportResource {
             case "zip" -> export.zipKey;
             default -> throw new NotFoundException("Unknown file " + file + "; use csv or zip");
         };
-        boolean ready =
-                export.status == DocumentExportEntity.Status.READY && export.expiresAt.isAfter(OffsetDateTime.now());
-        if (!ready || key == null) {
+        // The link never outlives the export: its files go once it expires.
+        Duration left = export.status == DocumentExportEntity.Status.READY
+                ? Duration.between(OffsetDateTime.now(), export.expiresAt)
+                : Duration.ZERO;
+        if (!left.isPositive() || key == null) {
             throw problem(404, "file_not_available", "The " + file + " file of this export is not available");
         }
-        DocumentStorage.PresignedUrl url =
-                storage.presignGet(key, downloadTtl, key.substring(key.lastIndexOf('/') + 1));
+        Duration ttl = left.compareTo(downloadTtl) < 0 ? left : downloadTtl;
+        DocumentStorage.PresignedUrl url = storage.presignGet(key, ttl, key.substring(key.lastIndexOf('/') + 1));
         return new ExportFileUrl(url.url(), url.expiresAt().atOffset(ZoneOffset.UTC));
     }
 

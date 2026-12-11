@@ -2,6 +2,7 @@ package com.cantte.cetus.api.isolation;
 
 import com.cantte.cetus.api.support.ConsoleFixtures;
 import com.cantte.cetus.api.support.TwoAccounts.Tenant;
+import com.cantte.cetus.domain.dian.DianTime;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -304,8 +305,8 @@ final class CrossAccountMatrix {
                 (self, target) -> Call.to("/console/document-exports")
                         .body(Map.of(
                                 "environment", "TEST",
-                                "from", LocalDate.now().toString(),
-                                "to", LocalDate.now().toString(),
+                                "from", LocalDate.now(DianTime.ZONE).toString(),
+                                "to", LocalDate.now(DianTime.ZONE).toString(),
                                 "issuerId", target.issuerId().toString())),
                 NOT_FOUND);
         console.add(
