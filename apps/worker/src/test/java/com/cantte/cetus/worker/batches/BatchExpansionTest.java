@@ -418,8 +418,9 @@ class BatchExpansionTest {
     private static long jobs(String type, List<DocumentEntity> documents) {
         return QuarkusTransaction.requiringNew()
                 .call(() -> JobEntity.count(
-                        "jobType = ?1 and referenceId in ?2",
+                        "jobType = ?1 and referenceId in ?2 and accountId = ?3",
                         type,
-                        documents.stream().map(doc -> doc.id).toList()));
+                        documents.stream().map(doc -> doc.id).toList(),
+                        documents.getFirst().accountId));
     }
 }

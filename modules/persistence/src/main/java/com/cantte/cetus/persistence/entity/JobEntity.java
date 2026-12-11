@@ -23,6 +23,10 @@ public class JobEntity extends PanacheEntityBase {
     @Column(name = "reference_id")
     public UUID referenceId;
 
+    /** The account the job works for, for the types the claim shares fairly among accounts; null otherwise. */
+    @Column(name = "account_id")
+    public UUID accountId;
+
     @JdbcTypeCode(SqlTypes.JSON)
     public String payload = "{}";
 

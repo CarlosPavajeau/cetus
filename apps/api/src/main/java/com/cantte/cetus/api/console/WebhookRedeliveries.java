@@ -89,8 +89,8 @@ public class WebhookRedeliveries {
                     RETURNING id, event_id),
                 queued AS (
                     SELECT id, event_id FROM again UNION ALL SELECT id, event_id FROM created)
-                INSERT INTO billing.jobs (id, job_type, reference_id, run_at)
-                SELECT uuidv7(), :type, queued.id,
+                INSERT INTO billing.jobs (id, job_type, reference_id, account_id, run_at)
+                SELECT uuidv7(), :type, queued.id, :account,
                        now() + make_interval(secs => (row_number() OVER (ORDER BY e.created_at, e.id)) / 1000000.0)
                 FROM queued JOIN billing.webhook_events e ON e.id = queued.event_id
                 """.formatted(FAILED, UNDELIVERED)), endpoint, since)
