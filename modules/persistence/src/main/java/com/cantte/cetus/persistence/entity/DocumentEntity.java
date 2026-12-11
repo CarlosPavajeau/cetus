@@ -435,7 +435,32 @@ public class DocumentEntity extends PanacheEntityBase {
      */
     @SuppressWarnings("unchecked")
     public static List<DocumentEntity> pageForAccount(UUID accountId, Search search, UUID beforeId, int limit) {
-        StringBuilder sql = new StringBuilder("SELECT d.* FROM billing.documents d WHERE d.account_id = :account");
+        StringBuilder sql = new StringBuilder("SELECT d.* FROM billing.documents d WHERE ");
+        sql.append(where(search));
+        if (beforeId != null) {
+            sql.append(" AND d.id < :before");
+        }
+        sql.append(" ORDER BY d.id DESC LIMIT :limit");
+        Query query = getEntityManager()
+                .createNativeQuery(sql.toString(), DocumentEntity.class)
+                .setParameter("limit", limit);
+        bind(query, accountId, search);
+        if (beforeId != null) {
+            query.setParameter("before", beforeId);
+        }
+        return query.getResultList();
+    }
+
+    /** How many documents {@link #pageForAccount} would go through for the same criteria. */
+    public static long countForAccount(UUID accountId, Search search) {
+        Query query = getEntityManager()
+                .createNativeQuery("SELECT count(*) FROM billing.documents d WHERE " + where(search), Long.class);
+        bind(query, accountId, search);
+        return (Long) query.getSingleResult();
+    }
+
+    private static String where(Search search) {
+        StringBuilder sql = new StringBuilder("d.account_id = :account");
         if (search.environment() != null) {
             sql.append(" AND d.environment = :environment");
         }
@@ -457,19 +482,14 @@ public class DocumentEntity extends PanacheEntityBase {
         if (search.issuedTo() != null) {
             sql.append(" AND d.issue_date <= :to");
         }
-        String text = search.text() == null ? "" : search.text().strip();
-        if (!text.isEmpty()) {
+        if (!text(search).isEmpty()) {
             sql.append(" AND ").append(SEARCH_TEXT).append(" ILIKE :text");
         }
-        if (beforeId != null) {
-            sql.append(" AND d.id < :before");
-        }
-        sql.append(" ORDER BY d.id DESC LIMIT :limit");
+        return sql.toString();
+    }
 
-        Query query = getEntityManager()
-                .createNativeQuery(sql.toString(), DocumentEntity.class)
-                .setParameter("account", accountId)
-                .setParameter("limit", limit);
+    private static void bind(Query query, UUID accountId, Search search) {
+        query.setParameter("account", accountId);
         if (search.environment() != null) {
             query.setParameter("environment", search.environment().name());
         }
@@ -491,13 +511,14 @@ public class DocumentEntity extends PanacheEntityBase {
         if (search.issuedTo() != null) {
             query.setParameter("to", search.issuedTo());
         }
+        String text = text(search);
         if (!text.isEmpty()) {
             query.setParameter(
                     "text", "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
         }
-        if (beforeId != null) {
-            query.setParameter("before", beforeId);
-        }
-        return query.getResultList();
+    }
+
+    private static String text(Search search) {
+        return search.text() == null ? "" : search.text().strip();
     }
 }

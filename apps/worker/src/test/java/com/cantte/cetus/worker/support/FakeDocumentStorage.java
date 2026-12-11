@@ -4,6 +4,10 @@ import com.cantte.cetus.aws.DocumentStorage;
 import com.cantte.cetus.domain.dian.Hashing;
 import io.quarkus.test.Mock;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +40,15 @@ public class FakeDocumentStorage extends DocumentStorage {
     /** Lets a retained object be deleted again, as when its retention ends. */
     public void release(String key) {
         retained.remove(key);
+    }
+
+    @Override
+    public void putFile(String key, Path file, String contentType) {
+        try {
+            objects.put(key, Files.readAllBytes(file));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override

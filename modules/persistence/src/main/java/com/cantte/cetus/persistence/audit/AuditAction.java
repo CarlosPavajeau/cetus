@@ -22,6 +22,8 @@ public enum AuditAction {
     INVOICE_ISSUED,
     /** Invoices received from a file, to issue in the background. */
     DOCUMENT_BATCH_RECEIVED,
+    /** Documents of a period exported to files, built in the background. */
+    DOCUMENT_EXPORT_REQUESTED,
     CREDIT_NOTE_ISSUED,
     DEBIT_NOTE_ISSUED,
     /** An accepted document emailed again from the console. */

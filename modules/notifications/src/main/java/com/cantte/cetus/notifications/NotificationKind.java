@@ -50,7 +50,9 @@ public enum NotificationKind {
     /** The account owes what it consumed and did not pay; new purchases wait until it is paid. */
     ACCOUNT_DEBT(Set.of(Category.BILLING)),
     /** A batch of invoices finished; it goes to the person who sent it ({@code email} in its data), not to a category. */
-    BATCH_FINISHED(Set.of());
+    BATCH_FINISHED(Set.of()),
+    /** A document export is ready or failed; it goes to the person who asked for it ({@code exportId} in its data). */
+    EXPORT_FINISHED(Set.of());
 
     private final Set<Category> categories;
 
