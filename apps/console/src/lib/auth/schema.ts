@@ -1,5 +1,5 @@
 import { defineRelations } from "drizzle-orm";
-import { pgSchema, text, timestamp, boolean, integer, index, unique } from "drizzle-orm/pg-core";
+import { pgSchema, text, timestamp, boolean, integer, bigint, index, unique } from "drizzle-orm/pg-core";
 
 
 export const authSchema = pgSchema("auth");
@@ -192,6 +192,21 @@ export const emailQuota = authSchema.table("email_quota", {
   windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
   count: integer("count").notNull(),
 });
+
+/**
+ * Better Auth's rate limit counters (rateLimit.storage "database"), one per IP and path, so every replica counts
+ * the same. Better Auth deletes the expired ones when a window starts over, by last_request.
+ */
+export const rateLimit = authSchema.table(
+  "rate_limit",
+  {
+    id: text("id").primaryKey(),
+    key: text("key").notNull().unique(),
+    count: integer("count").notNull(),
+    lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+  },
+  (table) => [index("rate_limit_last_request_idx").on(table.lastRequest)],
+);
 
 export const relations = defineRelations(
   { user, session, account, verification, organization, member, invitation, twoFactor, jwks, consent },

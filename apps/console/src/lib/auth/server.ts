@@ -101,6 +101,11 @@ export const auth = betterAuth({
     },
   },
   rateLimit: {
+    // Explicit rather than Better Auth's default, which is the same. Off outside production: local and e2e requests
+    // carry no CF-Connecting-IP, so they would all share one bucket per path.
+    enabled: process.env.NODE_ENV === "production",
+    // In the auth schema (rate_limit), so every replica counts the same instead of each one in its memory.
+    storage: "database",
     customRules: {
       "/request-password-reset": { window: 10 * 60, max: 3 },
       "/send-verification-email": { window: 10 * 60, max: 3 },
