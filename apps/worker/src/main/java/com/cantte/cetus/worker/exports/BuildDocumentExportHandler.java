@@ -104,7 +104,9 @@ public class BuildDocumentExportHandler implements JobHandler {
                         new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(csv), StandardCharsets.UTF_8));
                 ZipOutputStream files = export.includeFiles ? new ZipOutputStream(Files.newOutputStream(zip)) : null) {
             DocumentExportCsv.header(writer);
-            UUID before = null;
+            // Ids are UUID v7: starting below the export's own id leaves out the documents created after it was
+            // asked for, so it holds what the API counted against the limit.
+            UUID before = export.id;
             while (true) {
                 jobContext.ensureOwned();
                 UUID after = before;
@@ -122,7 +124,7 @@ public class BuildDocumentExportHandler implements JobHandler {
                 before = page.last();
             }
         }
-        String base = "exports/%s/%s/%s".formatted(export.accountId, export.id, fileName(export));
+        String base = base(export);
         String csvKey = base + ".csv";
         storage.putFile(csvKey, csv, "text/csv; charset=utf-8");
         String zipKey = null;
@@ -132,14 +134,36 @@ public class BuildDocumentExportHandler implements JobHandler {
         }
         int documents = count;
         String zipStored = zipKey;
-        QuarkusTransaction.requiringNew()
-                .run(() -> DocumentExportEntity.lock(export.id)
+        boolean recorded = QuarkusTransaction.requiringNew()
+                .call(() -> DocumentExportEntity.lock(export.id)
                         .filter(locked -> locked.status == DocumentExportEntity.Status.PENDING)
-                        .ifPresent(locked -> {
+                        .map(locked -> {
                             locked.ready(documents, csvKey, zipStored, retention);
                             notice(locked);
-                        }));
+                            return true;
+                        })
+                        .orElse(false));
+        if (!recorded) {
+            // The export ended meanwhile (failed by data retention): no row will ever point at these files.
+            deleteFiles(export);
+            return;
+        }
         LOG.infof("Export %s built with %d documents", export.id, documents);
+    }
+
+    /** Where its files go, without the extension; the same on every attempt, so a failed one can be cleaned. */
+    static String base(DocumentExportEntity export) {
+        return "exports/%s/%s/%s".formatted(export.accountId, export.id, fileName(export));
+    }
+
+    /** Files an attempt may have uploaded before it failed; deleting a missing key is not an error in S3. */
+    private void deleteFiles(DocumentExportEntity export) {
+        String base = base(export);
+        try {
+            storage.delete(List.of(base + ".csv", base + ".zip"));
+        } catch (RuntimeException e) {
+            LOG.warnf(e, "Could not delete the files of export %s", export.id);
+        }
     }
 
     /** "documentos-2026-01-01-a-2026-03-31": the name the browser saves the files with. */
@@ -193,21 +217,39 @@ public class BuildDocumentExportHandler implements JobHandler {
 
     private void add(ZipOutputStream zip, Line line) throws IOException {
         for (String key : line.fileKeys()) {
-            zip.putNextEntry(new ZipEntry(line.doc().fullNumber() + "/" + key.substring(key.lastIndexOf('/') + 1)));
+            zip.putNextEntry(new ZipEntry(folder(line) + "/" + key.substring(key.lastIndexOf('/') + 1)));
             zip.write(storage.get(key));
             zip.closeEntry();
         }
     }
 
+    /**
+     * "900123456/facturas/SETP990000001": a number is unique only per issuer and type (the PDF is named by it),
+     * and a NIT per account and environment.
+     */
+    private static String folder(Line line) {
+        String type = switch (line.doc().documentType) {
+            case INVOICE -> "facturas";
+            case CREDIT_NOTE -> "notas-credito";
+            case DEBIT_NOTE -> "notas-debito";
+        };
+        return line.issuer().nit() + "/" + type + "/" + line.doc().fullNumber();
+    }
+
     @Override
     public void onDead(JobEntity job, String reason) {
-        QuarkusTransaction.requiringNew()
-                .run(() -> DocumentExportEntity.lock(job.referenceId)
+        DocumentExportEntity failed = QuarkusTransaction.requiringNew()
+                .call(() -> DocumentExportEntity.lock(job.referenceId)
                         .filter(export -> export.status == DocumentExportEntity.Status.PENDING)
-                        .ifPresent(export -> {
+                        .map(export -> {
                             export.fail(reason);
                             notice(export);
-                        }));
+                            return export;
+                        })
+                        .orElse(null));
+        if (failed != null) {
+            deleteFiles(failed);
+        }
     }
 
     /** Must run in a transaction. */

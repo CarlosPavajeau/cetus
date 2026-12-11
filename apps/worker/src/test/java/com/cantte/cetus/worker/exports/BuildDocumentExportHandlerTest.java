@@ -13,6 +13,7 @@ import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.DocumentExportEntity;
 import com.cantte.cetus.persistence.entity.JobEntity;
 import com.cantte.cetus.persistence.entity.NotificationEntity;
+import com.cantte.cetus.worker.support.FakeDocumentStorage;
 import com.cantte.cetus.worker.support.NotificationRecorder;
 import com.cantte.cetus.worker.support.WorkerFixtures;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -132,13 +133,73 @@ class BuildDocumentExportHandlerTest {
 
         DocumentExportEntity ready = find(export);
         assertThat(ready.documents).isEqualTo(2);
-        String folder = document(invoice).fullNumber();
+        String folder = "900123456/facturas/" + document(invoice).fullNumber();
         assertThat(entries(storage.get(ready.zipKey)))
                 .containsExactlyInAnyOrderEntriesOf(Map.of(
                         folder + "/ad0900123456.xml", "<AttachedDocument/>",
                         folder + "/fv0900123456.pdf", "%PDF-1.7"));
         assertThat(new String(storage.get(ready.csvKey), StandardCharsets.UTF_8))
                 .contains(document(pending).fullNumber());
+    }
+
+    @Test
+    void documentsWithTheSameNumberKeepTheirFilesApartInTheZip() throws Exception {
+        UUID invoice = fixtures.invoice();
+        UUID accountId = document(invoice).accountId;
+        UUID note = fixtures.creditNote(invoice);
+        // A note range may share the invoices' prefix: both documents then have the same full number.
+        QuarkusTransaction.requiringNew().run(() -> {
+            DocumentEntity source = DocumentEntity.findById(invoice);
+            DocumentEntity copy = DocumentEntity.findById(note);
+            copy.prefix = source.prefix;
+            copy.number = source.number;
+        });
+        String number = document(invoice).fullNumber();
+        artifact(invoice, DocumentArtifactEntity.Kind.PDF, number + ".pdf", "factura");
+        artifact(note, DocumentArtifactEntity.Kind.PDF, number + ".pdf", "nota");
+        UUID export = export(accountId, TODAY, TODAY, true, null);
+
+        handler.handle(job(export));
+
+        DocumentExportEntity ready = find(export);
+        assertThat(ready.status).isEqualTo(DocumentExportEntity.Status.READY);
+        assertThat(entries(storage.get(ready.zipKey)))
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
+                        "900123456/facturas/" + number + "/" + number + ".pdf", "factura",
+                        "900123456/notas-credito/" + number + "/" + number + ".pdf", "nota"));
+    }
+
+    @Test
+    void documentsCreatedAfterTheRequestAreLeftOut() throws Exception {
+        UUID invoice = fixtures.invoice();
+        UUID accountId = document(invoice).accountId;
+        UUID export = export(accountId, TODAY, TODAY, false, null);
+        UUID later = fixtures.invoiceFor(accountId);
+
+        handler.handle(job(export));
+
+        DocumentExportEntity ready = find(export);
+        assertThat(ready.documents).isEqualTo(1);
+        assertThat(new String(storage.get(ready.csvKey), StandardCharsets.UTF_8))
+                .contains(document(invoice).fullNumber())
+                .doesNotContain(document(later).fullNumber());
+    }
+
+    @Test
+    void aDeadExportLeavesNoFilesBehind() {
+        UUID accountId = document(fixtures.invoice()).accountId;
+        UUID id = export(accountId, TODAY, TODAY, true, null);
+        DocumentExportEntity export = find(id);
+        String base = "exports/%s/%s/%s".formatted(accountId, id, BuildDocumentExportHandler.fileName(export));
+        // As an attempt that uploaded its files and died before recording them.
+        storage.put(base + ".csv", new byte[] {1}, "text/csv");
+        storage.put(base + ".zip", new byte[] {1}, "application/zip");
+
+        handler.onDead(job(id), "Prueba");
+
+        assertThat(find(id).status).isEqualTo(DocumentExportEntity.Status.FAILED);
+        assertThat(((FakeDocumentStorage) storage).exists(base + ".csv")).isFalse();
+        assertThat(((FakeDocumentStorage) storage).exists(base + ".zip")).isFalse();
     }
 
     @Test

@@ -162,6 +162,30 @@ class DataRetentionTest {
     }
 
     @Test
+    void anExportStuckInProgressFailsSoTheAccountCanAskForAnother() {
+        UUID account = account();
+        UUID stuck = export(account, DocumentExportEntity.Status.PENDING, null);
+        // One export in progress per account: the recent one is of another account.
+        UUID running = export(account(), DocumentExportEntity.Status.PENDING, null);
+        QuarkusTransaction.requiringNew()
+                .run(() -> em.createNativeQuery(
+                                "UPDATE billing.document_exports SET created_at = now() - interval '2 days' WHERE id = :id")
+                        .setParameter("id", stuck)
+                        .executeUpdate());
+
+        retention.run();
+
+        List<Object[]> rows = QuarkusTransaction.requiringNew()
+                .call(() -> em.createNativeQuery(
+                                "SELECT id, status FROM billing.document_exports WHERE id IN (:ids)", Object[].class)
+                        .setParameter("ids", List.of(stuck, running))
+                        .getResultList());
+        assertThat(rows)
+                .extracting(row -> row[0] + ":" + row[1])
+                .containsExactlyInAnyOrder(stuck + ":FAILED", running + ":PENDING");
+    }
+
+    @Test
     void anAttachmentWhoseFileCouldNotBeDeletedStaysForTheNextRun() {
         UUID account = account();
         UUID stuck = attachment(account, null, OffsetDateTime.now().minusDays(2));

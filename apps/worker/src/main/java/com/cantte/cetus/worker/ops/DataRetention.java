@@ -107,6 +107,9 @@ public class DataRetention {
     @ConfigProperty(name = "cetus.exports.retention")
     Duration exports;
 
+    @ConfigProperty(name = "cetus.exports.pending-max")
+    Duration exportsPendingMax;
+
     @ConfigProperty(name = "cetus.retention.batch-size")
     int batchSize;
 
@@ -167,6 +170,7 @@ public class DataRetention {
         deleted.put("sandbox_documents", deleteSandboxDocuments(now.minus(sandboxDocuments)));
         deleted.put("sandbox_batch_events", deleteSandboxBatchEvents(now.minus(sandboxDocuments)));
         deleted.put("support_attachments", deleteUnsentAttachments(now.minus(supportAttachments)));
+        failStuckExports(now.minus(exportsPendingMax));
         deleted.put("document_exports", deleteExpiredExports(now.minus(exports)));
         LOG.infof("Data retention deleted %s", deleted);
         return deleted;
@@ -309,6 +313,24 @@ public class DataRetention {
             total += batch;
         } while (batch > 0);
         return total;
+    }
+
+    /**
+     * An export still in progress long after it was asked for lost its job (only the job's end moves it on), and
+     * it would keep the account from asking for another. It fails, and goes like any other failed one later.
+     */
+    private void failStuckExports(OffsetDateTime before) {
+        int failed = QuarkusTransaction.requiringNew()
+                .call(() ->
+                        em.createNativeQuery("""
+                                UPDATE billing.document_exports
+                                SET status = 'FAILED', failure_reason = 'Stuck in progress', completed_at = now(),
+                                    updated_at = now()
+                                WHERE status = 'PENDING' AND created_at < :before
+                                """).setParameter("before", before).executeUpdate());
+        if (failed > 0) {
+            LOG.warnf("Data retention failed %d document exports stuck in progress", failed);
+        }
     }
 
     /**

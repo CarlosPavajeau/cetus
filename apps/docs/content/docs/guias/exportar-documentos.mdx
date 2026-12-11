@@ -14,9 +14,11 @@ Elige qué documentos van:
 - **Emisor**, **tipo** (facturas, notas crédito o notas débito) y **estado**: opcionales. Sin ellos van
   todos los documentos del ambiente en el que estás.
 - **Incluir el XML y el PDF de cada documento**: además del CSV, un ZIP con el AttachedDocument y el PDF de
-  cada documento aceptado por la DIAN, en una carpeta con su número. Los rechazados y los que siguen en
-  proceso no tienen esos archivos: solo aparecen en el CSV.
+  cada documento aceptado por la DIAN, en carpetas por NIT del emisor, tipo y número (por ejemplo
+  `900123456/facturas/FE1024/`). Los rechazados y los que siguen en proceso no tienen esos archivos: solo
+  aparecen en el CSV.
 
+La exportación incluye los documentos que existían cuando la pediste; los que emitas después no entran.
 Cetus genera los archivos en segundo plano y te escribe al correo con el que entraste a la consola cuando
 están listos (o si no se pudieron generar).
 
