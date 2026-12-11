@@ -44,7 +44,7 @@ final class DocumentExportCsv {
 
     private DocumentExportCsv() {}
 
-    static void header(Writer writer) throws IOException {
+    static void start(Writer writer) throws IOException {
         SpreadsheetCsv.bom(writer);
         SpreadsheetCsv.line(writer, HEADER);
     }

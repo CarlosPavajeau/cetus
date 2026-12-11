@@ -24,12 +24,16 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -44,6 +48,9 @@ import org.jboss.logging.Logger;
  */
 @ApplicationScoped
 public class BuildDocumentExportHandler implements JobHandler {
+
+    private static final FileAttribute<Set<PosixFilePermission>> OWNER_ONLY =
+            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
 
     private static final Logger LOG = Logger.getLogger(BuildDocumentExportHandler.class);
 
@@ -82,7 +89,8 @@ public class BuildDocumentExportHandler implements JobHandler {
         if (export == null) {
             return;
         }
-        Path dir = Files.createTempDirectory("cetus-export-");
+        // Only this process may read them: the files hold the account's documents.
+        Path dir = Files.createTempDirectory("cetus-export-", OWNER_ONLY);
         try {
             build(export, dir);
         } finally {
@@ -103,7 +111,7 @@ public class BuildDocumentExportHandler implements JobHandler {
         try (Writer writer =
                         new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(csv), StandardCharsets.UTF_8));
                 ZipOutputStream files = export.includeFiles ? new ZipOutputStream(Files.newOutputStream(zip)) : null) {
-            DocumentExportCsv.header(writer);
+            DocumentExportCsv.start(writer);
             // Ids are UUID v7: starting below the export's own id leaves out the documents created after it was
             // asked for, so it holds what the API counted against the limit.
             UUID before = export.id;
@@ -144,7 +152,7 @@ public class BuildDocumentExportHandler implements JobHandler {
                         })
                         .orElse(false));
         if (!recorded) {
-            // The export ended meanwhile (failed by data retention): no row will ever point at these files.
+            // Data retention failed the export meanwhile, so no row will ever point at these files.
             deleteFiles(export);
             return;
         }

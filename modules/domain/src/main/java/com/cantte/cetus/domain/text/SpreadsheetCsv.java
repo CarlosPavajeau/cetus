@@ -15,7 +15,7 @@ public final class SpreadsheetCsv {
 
     /** Starts the file; call it once, before the first line, on a UTF-8 writer. */
     public static void bom(Writer writer) throws IOException {
-        writer.write('﻿');
+        writer.write('\uFEFF');
     }
 
     public static void line(Writer writer, List<String> cells) throws IOException {

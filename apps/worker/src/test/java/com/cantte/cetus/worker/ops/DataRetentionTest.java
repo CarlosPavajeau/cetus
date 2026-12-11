@@ -447,7 +447,9 @@ class DataRetentionTest {
             switch (status) {
                 case READY -> export.ready(1, "exports/" + id + ".csv", "exports/" + id + ".zip", Duration.ofDays(7));
                 case FAILED -> export.fail("Prueba");
-                case PENDING -> {}
+                case PENDING -> {
+                    // Still in progress: nothing to record.
+                }
             }
             export.completedAt = completedAt;
             if (export.expiresAt != null) {
