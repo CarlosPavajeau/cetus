@@ -186,11 +186,12 @@ class SharedRateLimiterTest {
                     return Uni.createFrom().failure(new IllegalStateException("Valkey is down"));
                 },
                 TIMEOUT,
-                Duration.ofMillis(50),
+                // Long enough that the nested request lands inside the new pause even on a slow runner.
+                Duration.ofMillis(500),
                 new SimpleMeterRegistry()));
 
         limiter.get().acquire(bucket(), LIMITS);
-        Thread.sleep(60);
+        Thread.sleep(510);
         limiter.get().acquire(bucket(), LIMITS);
 
         assertThat(calls.get()).isEqualTo(2);

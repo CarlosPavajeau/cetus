@@ -15,7 +15,8 @@ import { defineRailway, github, image, preserve, project, service } from "railwa
 const repo = "CarlosPavajeau/cetus";
 
 /** One replica in Virginia, next to PlanetScale (AWS us-east-1), S3 and KMS. */
-const replicas = { "us-east4-eqdc4a": 1 };
+const region = "us-east4-eqdc4a";
+const replicas = { [region]: 1 };
 
 const MB = 1024 * 1024;
 /**
@@ -126,7 +127,7 @@ export default defineRailway((ctx) => {
       limitOverride: limits(1, 256),
     },
     // Always one, whatever the others run: more instances would not share their buckets, and the limits would split.
-    replicas: { "us-east4-eqdc4a": 1 },
+    replicas: { [region]: 1 },
     env: {
       VALKEY_PASSWORD: preserve(),
     },
