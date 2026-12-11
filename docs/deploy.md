@@ -37,7 +37,7 @@ variable que exista en Railway y no esté ahí.
 |---|---|
 | api y worker | `CETUS_DB_URL`, `CETUS_DB_USER`, `CETUS_DB_PASSWORD`, `CETUS_KMS_KEY_ID`, `CETUS_DOCUMENTS_BUCKET`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (cada servicio con su propio usuario IAM) |
 | api | `CETUS_DB_MIGRATION_URL` (la misma base en el puerto 5432, para Flyway), `CETUS_AUTH_JWKS_URL` (URL privada de la consola), `CETUS_AUTH_ISSUER` (igual a `BETTER_AUTH_URL`), `RESEND_WEBHOOK_SECRET`, `CETUS_VALKEY_URL` (URL privada de Valkey) |
-| valkey | `VALKEY_PASSWORD` (aleatorio, *sealed*) |
+| valkey | `VALKEY_PASSWORD` (aleatorio en hexadecimal, p. ej. `openssl rand -hex 32`, *sealed*: va sin codificar en la URL de la API) |
 | worker | `CETUS_JOBS_LISTEN_URL` (la misma base en el puerto 5432, para el `LISTEN` de la cola), `RESEND_API_KEY`, `CETUS_EMAIL_FROM`, `CETUS_EMAIL_TEST_RECIPIENT`, `CETUS_OPS_ALERT_EMAIL` |
 | console | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `CETUS_API_URL` (URL privada de la API), `CETUS_EDGE_SECRET`, `RESEND_API_KEY`, `CETUS_AUTH_EMAIL_FROM` |
 

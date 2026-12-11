@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 /** The rate limits in Valkey: every replica takes from the same buckets. */
@@ -168,6 +169,52 @@ class SharedRateLimiterTest {
         flaky.acquire(bucket(), LIMITS);
 
         assertThat(calls.get()).isEqualTo(2);
+    }
+
+    @Test
+    void afterThePauseOnlyOneRequestAsksValkeyWhileItIsDown() throws InterruptedException {
+        var calls = new AtomicInteger();
+        var concurrent = new AtomicReference<Optional<Duration>>();
+        var limiter = new AtomicReference<SharedRateLimiter>();
+        limiter.set(new SharedRateLimiter(
+                new LocalRateLimiter(),
+                (key, limits) -> {
+                    if (calls.incrementAndGet() == 2) {
+                        // Another request arrives while this one is probing Valkey.
+                        concurrent.set(limiter.get().acquire(bucket(), LIMITS));
+                    }
+                    return Uni.createFrom().failure(new IllegalStateException("Valkey is down"));
+                },
+                TIMEOUT,
+                Duration.ofMillis(50),
+                new SimpleMeterRegistry()));
+
+        limiter.get().acquire(bucket(), LIMITS);
+        Thread.sleep(60);
+        limiter.get().acquire(bucket(), LIMITS);
+
+        assertThat(calls.get()).isEqualTo(2);
+        assertThat(concurrent.get()).isEmpty();
+    }
+
+    @Test
+    void aBucketThatNeverRefillsStaysInMemory() {
+        var calls = new AtomicInteger();
+        var limiter = new SharedRateLimiter(
+                new LocalRateLimiter(),
+                (key, limits) -> {
+                    calls.incrementAndGet();
+                    return Uni.createFrom().item(0L);
+                },
+                TIMEOUT,
+                PAUSE,
+                new SimpleMeterRegistry());
+        String bucket = bucket();
+        Limits once = new Limits(0, 1);
+
+        assertThat(limiter.acquire(bucket, once)).isEmpty();
+        assertThat(limiter.acquire(bucket, once)).isPresent();
+        assertThat(calls.get()).isZero();
     }
 
     private SharedRateLimiter replica() {

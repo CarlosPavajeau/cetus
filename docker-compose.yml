@@ -31,7 +31,8 @@ services:
     profiles: [valkey]
     command: ["valkey-server", "--save", "", "--appendonly", "no"]
     ports:
-      - "6379:6379"
+      # Without a password, so only this machine reaches it.
+      - "127.0.0.1:6379:6379"
 
   # Collector, Prometheus, Loki, Tempo and Grafana (:3002) in one container, to try telemetry without spending the
   # Grafana Cloud quota. Opt-in (about 1 GB of memory): mise run infra-otel.

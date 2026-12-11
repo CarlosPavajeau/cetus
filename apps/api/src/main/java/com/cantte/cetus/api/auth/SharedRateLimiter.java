@@ -13,6 +13,7 @@ import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
@@ -20,7 +21,8 @@ import org.jboss.logging.Logger;
 /**
  * The API's rate limits, in Valkey when it is configured so every replica takes from the same buckets. Without it,
  * or while it fails, each replica counts in its own memory: requests are never refused because Valkey is down, and
- * a failure pauses Valkey for a while so requests do not wait for its timeout one after another.
+ * a failure pauses Valkey for a while so requests do not wait for its timeout one after another. After the pause a
+ * single request probes Valkey; the others keep counting in memory until it answers.
  */
 @Alternative
 @Priority(1)
@@ -70,8 +72,10 @@ public class SharedRateLimiter implements RateLimiter {
     private final Duration pause;
     private final Counter fallbacks;
 
-    /** Until when (System.nanoTime) Valkey is skipped after a failure. */
-    private final AtomicLong pausedUntil = new AtomicLong(System.nanoTime());
+    private final AtomicBoolean answering = new AtomicBoolean(true);
+
+    /** While Valkey is not answering: until when (System.nanoTime) it is skipped. */
+    private final AtomicLong pausedUntil = new AtomicLong();
 
     @Inject
     public SharedRateLimiter(
@@ -112,17 +116,30 @@ public class SharedRateLimiter implements RateLimiter {
 
     @Override
     public Optional<Duration> acquire(String bucket, Limits limits) {
-        if (store == null || System.nanoTime() - pausedUntil.get() < 0) {
+        // A bucket that never refills never expires either: it stays in memory, as in LocalRateLimiter.
+        if (store == null || limits.ratePerSecond() <= 0 || !mayAskValkey()) {
             return local.acquire(bucket, limits);
         }
         try {
             long waitMicros = store.take(KEY_PREFIX + bucket, limits).await().atMost(timeout);
+            answering.set(true);
             return waitMicros > 0 ? Optional.of(Duration.ofNanos(waitMicros * 1_000)) : Optional.empty();
         } catch (RuntimeException e) {
             pausedUntil.set(System.nanoTime() + pause.toNanos());
+            answering.set(false);
             fallbacks.increment();
             LOG.warnf(e, "Valkey failed; the rate limits count in this replica's memory for %s", pause);
             return local.acquire(bucket, limits);
         }
+    }
+
+    /** While Valkey is not answering, only the first request after each pause asks it, and pauses it again meanwhile. */
+    private boolean mayAskValkey() {
+        if (answering.get()) {
+            return true;
+        }
+        long until = pausedUntil.get();
+        long now = System.nanoTime();
+        return now - until >= 0 && pausedUntil.compareAndSet(until, now + pause.toNanos());
     }
 }

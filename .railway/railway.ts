@@ -115,7 +115,8 @@ export default defineRailway((ctx) => {
 
   // Valkey: the API's rate limits, shared by its replicas (SharedRateLimiter). Only on the private network, so the
   // API reaches it in about a millisecond. Counters only, which expire within minutes: no volume and no snapshots,
-  // and a restart just starts the buckets over full. VALKEY_PASSWORD is a random secret set in the dashboard.
+  // and a restart just starts the buckets over full. VALKEY_PASSWORD is a random hex secret set in the dashboard
+  // (hex, since it goes unencoded into the API's URL).
   const valkey = service("valkey", {
     source: image("valkey/valkey:8.1-alpine"),
     deploy: {
@@ -124,7 +125,8 @@ export default defineRailway((ctx) => {
         '/bin/sh -c \'exec valkey-server --requirepass "$VALKEY_PASSWORD" --save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru\'',
       limitOverride: limits(1, 256),
     },
-    replicas,
+    // Always one, whatever the others run: more instances would not share their buckets, and the limits would split.
+    replicas: { "us-east4-eqdc4a": 1 },
     env: {
       VALKEY_PASSWORD: preserve(),
     },
