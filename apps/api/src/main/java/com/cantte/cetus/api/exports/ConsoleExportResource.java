@@ -197,7 +197,8 @@ public class ConsoleExportResource {
         List<DocumentExportEntity> page = rows.subList(0, Math.min(size, rows.size()));
         Map<UUID, String> issuerNames = issuerNames(accountId, page);
         List<ExportView> items = page.stream()
-                .map(export -> ExportView.from(export, issuerNames.get(export.issuerId)))
+                .map(export ->
+                        ExportView.from(export, export.issuerId == null ? null : issuerNames.get(export.issuerId)))
                 .toList();
         return new ExportPage(items, rows.size() > size ? page.getLast().id : null);
     }

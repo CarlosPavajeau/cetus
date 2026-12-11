@@ -63,6 +63,26 @@ class ConsoleExportResourceTest {
     }
 
     @Test
+    void exportsWithoutAnIssuerAreListed() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        IssuedDocuments.invoice(IssuedDocuments.issuer(user, "Sin Emisor SAS"));
+        String id = request(user, body(TODAY, TODAY, Map.of()))
+                .then()
+                .statusCode(202)
+                .body("issuerName", nullValue())
+                .extract()
+                .path("id");
+
+        user.request()
+                .queryParam("environment", "TEST")
+                .get("/console/document-exports")
+                .then()
+                .statusCode(200)
+                .body("items.id", org.hamcrest.Matchers.contains(id))
+                .body("items[0].issuerName", nullValue());
+    }
+
+    @Test
     void anAccountHasOneExportInProgressAtATime() {
         ConsoleUser user = ConsoleUser.newOrganization();
         IssuedDocuments.invoice(IssuedDocuments.issuer(user, "Una A La Vez SAS"));
