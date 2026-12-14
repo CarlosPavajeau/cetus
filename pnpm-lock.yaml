@@ -294,6 +294,25 @@ importers:
         specifier: 4.151.1
         version: 4.151.1(@types/node@22.20.5)
 
+  sdks/typescript:
+    dependencies:
+      openapi-fetch:
+        specifier: 0.17.0
+        version: 0.17.0
+      openapi-typescript-helpers:
+        specifier: 0.1.0
+        version: 0.1.0
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.5
+        version: 22.20.5
+      openapi-typescript:
+        specifier: 7.13.0
+        version: 7.13.0(typescript@5.9.3)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
 packages:
 
   '@ai-sdk/gateway@3.0.139':
