@@ -39,7 +39,7 @@ Opciones de `createClient`: `apiKey`, `baseUrl` (por defecto `https://cetus-api.
 ## Desarrollo
 
 ```sh
-pnpm generate   # src/schema.ts desde apps/docs/public/openapi.public.json
+pnpm generate   # src/schema.ts desde apps/docs/public/openapi.public.json (mise run sdks regenera los dos SDK)
 pnpm test       # pruebas con un fetch simulado
 pnpm typecheck
 CETUS_API_URL=http://localhost:8080 CETUS_API_KEY=cetus_sandbox_… pnpm smoke   # contra una API real
