@@ -1,0 +1,68 @@
+# Keeps the SDKs in sdks/ in sync with the public spec they are generated from, and runs their checks: types, lint
+# and tests (against fakes; the smoke tests need a running API and run by hand).
+name: SDKs
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Filtered here rather than with `paths:` so the job always reports: a skipped job passes as a required check.
+  changes:
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    outputs:
+      sdks: ${{ steps.filter.outputs.sdks }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            sdks:
+              - "sdks/**"
+              - "apps/docs/public/openapi.public.json"
+              - "pnpm-lock.yaml"
+              - "pnpm-workspace.yaml"
+              - "mise.toml"
+              - ".github/workflows/sdks.yml"
+
+  check:
+    needs: changes
+    if: needs.changes.outputs.sdks == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+
+      # mise-action caches the tools, not pnpm's store.
+      - name: Locate the pnpm store
+        run: echo "PNPM_STORE=$(pnpm store path)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.PNPM_STORE }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check that the SDKs match the public spec
+        run: |
+          mise run sdks
+          if [ -n "$(git status --porcelain sdks)" ]; then
+            git status --porcelain sdks
+            echo "::error file=apps/docs/public/openapi.public.json::The SDKs do not match openapi.public.json. Run 'mise run sdks', then commit the result."
+            exit 1
+          fi
+
+      - name: Typecheck, lint and test the SDKs
+        run: mise run sdks-check

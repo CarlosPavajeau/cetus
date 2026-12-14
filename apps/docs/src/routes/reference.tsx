@@ -36,6 +36,9 @@ function ReferencePage() {
           <a href="/cetus.postman_collection.json" download className="font-medium underline">
             Colección de Postman
           </a>
+          <a href="/cetus.bruno_collection.json" download className="font-medium underline">
+            Colección de Bruno
+          </a>
           <a href="/openapi.public.json" download className="font-medium underline">
             OpenAPI
           </a>

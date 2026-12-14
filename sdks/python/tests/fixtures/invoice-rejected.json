@@ -1,0 +1,54 @@
+{
+  "id": "01a27631-f0ed-7010-ac5d-20d2f27e46ab",
+  "environment": "TEST",
+  "issuerId": "01a2423c-906d-7f35-9e36-b82c0036d386",
+  "number": "SETP3",
+  "status": "REJECTED",
+  "cufe": "f08035e8938effee26af2a35e0135cee1e1569141b2a572172fa5d5237e448e72cc9dc5ed9244eb44432841769516129",
+  "issueDate": "2026-12-14",
+  "currency": "COP",
+  "totals": {
+    "lineExtension": 100000.0,
+    "taxExclusive": 100000.0,
+    "taxInclusive": 119000.0,
+    "payable": 119000.0
+  },
+  "dian": {
+    "statusCode": "99",
+    "statusMessage": "Validación contiene errores en campos mandatorios.",
+    "errors": [
+      "Regla: FAK26, Rechazo: Responsabilidad informada para receptor no valida según lista."
+    ],
+    "rules": [
+      {
+        "code": "FAK26",
+        "kind": "REJECTION",
+        "message": "Responsabilidad informada para receptor no valida según lista.",
+        "fixHint": {
+          "cause": "Una responsabilidad tributaria del cliente no está en la lista de la DIAN.",
+          "action": "Revisa las responsabilidades del cliente contra su RUT. Si no las conoces, deja solo R-99-PN (no responsable).",
+          "field": "customer.taxLevelCodes",
+          "fixIn": "CUSTOMER",
+          "docsUrl": "https://cetus-docs.cantte.com/errores#fak26"
+        }
+      }
+    ],
+    "validatedAt": "2026-12-14T20:15:14.223076Z"
+  },
+  "externalReference": null,
+  "createdAt": "2026-12-14T20:15:14.155175Z",
+  "creditNotes": [],
+  "debitNotes": [],
+  "balance": 119000.0,
+  "deliveries": [
+    {
+      "id": "01a27631-f149-70df-ab8c-f0818f621da3",
+      "channel": "EMAIL",
+      "recipient": null,
+      "status": "SKIPPED",
+      "error": "Email delivery is not configured",
+      "sentAt": null,
+      "lastEventAt": null
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "01a27631-f0a6-7e60-bbb1-1ac217e4a548",
+  "environment": "TEST",
+  "personType": "NATURAL_PERSON",
+  "identificationType": "CITIZEN_ID",
+  "identificationNumber": "9988776655",
+  "checkDigit": null,
+  "legalName": "Cliente Fixture",
+  "tradeName": null,
+  "taxLevelCodes": [
+    "R-99-PN"
+  ],
+  "taxScheme": "NOT_APPLICABLE",
+  "address": null,
+  "email": null,
+  "phone": null,
+  "createdAt": "2026-12-14T20:15:14.085605Z",
+  "updatedAt": "2026-12-14T20:15:14.086382Z"
+}

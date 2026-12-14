@@ -1,0 +1,29 @@
+{
+  "id": "01a27631-f0ed-7010-ac5d-20d2f27e46ab",
+  "environment": "TEST",
+  "issuerId": "01a2423c-906d-7f35-9e36-b82c0036d386",
+  "number": "SETP3",
+  "status": "RECEIVED",
+  "cufe": null,
+  "issueDate": "2026-12-14",
+  "currency": "COP",
+  "totals": {
+    "lineExtension": 100000.0,
+    "taxExclusive": 100000.0,
+    "taxInclusive": 119000.0,
+    "payable": 119000.0
+  },
+  "dian": {
+    "statusCode": null,
+    "statusMessage": null,
+    "errors": [],
+    "validatedAt": null,
+    "rules": []
+  },
+  "externalReference": null,
+  "createdAt": "2026-12-14T20:15:14.155175Z",
+  "creditNotes": [],
+  "debitNotes": [],
+  "balance": 119000.0,
+  "deliveries": []
+}
