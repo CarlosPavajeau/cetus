@@ -1,6 +1,6 @@
 """Regenerates the generated part of the cetus package (GENERATED) from the public OpenAPI spec.
 
-    uv run --no-project --python 3.13 --with openapi-python-client==0.29.1 --with ruff==0.17.6 scripts/generate.py
+    uv run --locked --group generate scripts/generate.py   (or mise run sdks from the repository root)
 
 The spec's tags (Spanish, for the docs) and operation ids (ClassName_method) are rewritten first, so the modules read
 `cetus.api.invoices.create` instead of `cetus.api.facturas.invoice_resource_create`. A new resource class must be added

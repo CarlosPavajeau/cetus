@@ -15,6 +15,11 @@ dev = [
   "pytest==9.2.0",
   "ruff==0.17.6",
 ]
+# The generator behind scripts/generate.py, locked with the rest so a regeneration always gives the same code.
+generate = [
+  "openapi-python-client==0.29.1",
+  "ruff==0.17.6",
+]
 
 [build-system]
 requires = ["hatchling==1.33.0"]

@@ -136,7 +136,7 @@ tools = { uv = "0.13.7" }
 run = """
 pnpm --filter @cetus/sdk generate
 cd sdks/python
-uv run --no-project --python 3.13 --with openapi-python-client==0.29.1 --with ruff==0.17.6 scripts/generate.py
+uv run --locked --group generate scripts/generate.py
 """
 
 [tasks.sdks-check]
