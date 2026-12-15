@@ -106,6 +106,10 @@ final class CrossAccountMatrix {
                 "POST /v1/invoices",
                 (self, target) -> Call.to("/v1/invoices").body(invoice(target.issuerId())),
                 new Expect(422, "issuer_not_found"));
+        api.add(
+                "POST /v1/invoices/validate",
+                (self, target) -> Call.to("/v1/invoices/validate").body(invoice(target.issuerId())),
+                new Expect(200, null, Map.of("findings[0].code", "issuer_not_found", "valid", false)));
         api.add("GET /v1/invoices/{id}", (self, target) -> Call.to("/v1/invoices/" + target.invoiceId()), NOT_FOUND);
         api.add(
                 "GET /v1/invoices/{id}/files/{file}",

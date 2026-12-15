@@ -108,6 +108,14 @@ public final class InvoiceCalculator {
         return new CalculationResult(List.copyOf(lines), taxTotals, totals);
     }
 
+    /**
+     * The checks {@link #calculate} runs on the line numbered {@code lineNumber}, DIAN lists included, so a caller can
+     * find every invalid line instead of the first.
+     */
+    public static void validateLine(LineInput input, int lineNumber) {
+        validate(input, lineNumber, true);
+    }
+
     private static void validate(LineInput input, int lineNumber, boolean dianLists) {
         if (input.description() == null || input.description().isBlank()) {
             throw new DomainException("line_description_required", "Line " + lineNumber + " needs a description");

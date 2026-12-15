@@ -6,6 +6,13 @@ description: Los cambios de la API, del más reciente al más antiguo.
 Los cambios de la API `/v1`, del más reciente al más antiguo. Ver [Versionado](/versionado) para saber
 cuáles pueden llegar sin aviso.
 
+## 2026-12-15
+
+- `POST /v1/invoices/validate`: revisa una factura sin emitirla, sin tomar número ni consumir créditos, y
+  responde con todos los hallazgos, cada uno con el código de error de la emisión, el campo, la regla de la DIAN
+  que evita y su `fixHint`. También revisa que el emisor esté listo para emitir. Ver
+  [Validar antes de emitir](/guias/errores-de-rechazo#validar-antes-de-emitir).
+
 ## 2026-12-09
 
 - `dian.rules` en facturas, notas crédito y notas débito: cada regla de `dian.errors` con su `code`, su `kind`

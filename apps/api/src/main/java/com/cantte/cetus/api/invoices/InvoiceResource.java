@@ -50,6 +50,9 @@ public class InvoiceResource {
     InvoiceService service;
 
     @Inject
+    InvoicePrevalidation prevalidation;
+
+    @Inject
     IdempotentCreation idempotentCreation;
 
     @Inject
@@ -103,6 +106,40 @@ public class InvoiceResource {
                 request,
                 rawJson -> InvoiceResponse.created(
                         service.create(principal.accountId(), principal.environment(), request, rawJson)));
+    }
+
+    @POST
+    @Path("/validate")
+    @Transactional
+    @Operation(
+            summary = "Validar una factura sin emitirla",
+            description = "Revisa la factura como lo haría `POST /v1/invoices`, pero sin asignarle número, sin "
+                    + "consumir créditos y sin guardarla, y responde con todo lo que encuentra, no solo con lo "
+                    + "primero. Cada hallazgo trae el código de error que respondería la emisión y, cuando evita "
+                    + "un rechazo de la DIAN, la regla y la pista para corregirlo. Las reglas son las que Cetus "
+                    + "revisa antes de enviar: la DIAN no ofrece un servicio para validar sin emitir, así que una "
+                    + "factura válida aquí todavía puede tener rechazos que solo la DIAN detecta.")
+    @APIResponse(
+            responseCode = "200",
+            description = "El resultado de la revisión. `valid` es falso si algún hallazgo es `ERROR`.",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_JSON,
+                            schema = @Schema(implementation = InvoiceValidation.class)))
+    @APIResponse(responseCode = "400", ref = "BadRequest")
+    public InvoiceValidation validate(
+            @RequestBody(
+                            content =
+                                    @Content(
+                                            mediaType = MediaType.APPLICATION_JSON,
+                                            examples = {
+                                                @ExampleObject(name = "minima", ref = "MinimalInvoice"),
+                                                @ExampleObject(name = "empresa", ref = "CompanyCreditInvoice")
+                                            }))
+                    @Valid
+                    @NotNull
+                    InvoiceRequest request) {
+        return prevalidation.validate(principal.accountId(), principal.environment(), request);
     }
 
     @GET

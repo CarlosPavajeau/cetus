@@ -40,4 +40,11 @@ class DianCodeListsTest {
         assertThat(DianCodeLists.isMunicipality("05001", "11")).isFalse();
         assertThat(DianCodeLists.isMunicipality("99999", "99")).isFalse();
     }
+
+    @Test
+    void aMunicipalityIsInTheListWhateverTheDepartmentSent() {
+        assertThat(DianCodeLists.isMunicipality("05001")).isTrue();
+        assertThat(DianCodeLists.isMunicipality("99999")).isFalse();
+        assertThat(DianCodeLists.isMunicipality(null)).isFalse();
+    }
 }
