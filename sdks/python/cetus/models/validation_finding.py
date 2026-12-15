@@ -17,12 +17,12 @@ T = TypeVar("T", bound="ValidationFinding")
 
 @_attrs_define
 class ValidationFinding:
-    """Algo que impediría emitir la factura o que conviene corregir.
+    """Algo que impediría emitir el documento o que conviene corregir.
 
     Attributes:
-        code (str): Código de error que respondería `POST /v1/invoices`, o el de la regla de la DIAN si la DIAN solo
-            avisa.
-        severity (ValidationSeverity): `ERROR` impide emitir la factura; `WARNING` no.
+        code (str): Código de error que respondería la emisión del documento, o el de la regla de la DIAN si la DIAN
+            solo avisa.
+        severity (ValidationSeverity): `ERROR` impide emitir el documento; `WARNING` no.
         message (str): Qué está mal.
         field (None | str): Campo de la petición afectado. Nulo si el dato no viaja en la petición.
         dian_rule (None | str): Regla de la DIAN que este hallazgo evita. Nula si la regla es solo de Cetus.

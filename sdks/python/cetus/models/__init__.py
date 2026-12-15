@@ -29,6 +29,7 @@ from .dian_rule import DianRule
 from .dian_rule_kind import DianRuleKind
 from .document_file_response import DocumentFileResponse
 from .document_status import DocumentStatus
+from .document_validation import DocumentValidation
 from .environment import Environment
 from .field_error import FieldError
 from .file_file import FileFile
@@ -44,7 +45,6 @@ from .invoice_batch_request import InvoiceBatchRequest
 from .invoice_ref import InvoiceRef
 from .invoice_request import InvoiceRequest
 from .invoice_response import InvoiceResponse
-from .invoice_validation import InvoiceValidation
 from .issuer_status import IssuerStatus
 from .line import Line
 from .line_tax import LineTax
@@ -92,6 +92,7 @@ __all__ = (
     "DianRuleKind",
     "DocumentFileResponse",
     "DocumentStatus",
+    "DocumentValidation",
     "Environment",
     "FieldError",
     "FileFile",
@@ -107,7 +108,6 @@ __all__ = (
     "InvoiceRef",
     "InvoiceRequest",
     "InvoiceResponse",
-    "InvoiceValidation",
     "IssuerStatus",
     "Line",
     "LineTax",

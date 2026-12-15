@@ -129,6 +129,66 @@
         ]
       }
     },
+    "/v1/credit-notes/validate": {
+      "post": {
+        "summary": "Validar una nota crédito sin emitirla",
+        "description": "Revisa la nota como lo haría su emisión, pero sin bloquear la factura, sin asignarle número ni guardarla, y responde con todo lo que encuentra, no solo con lo primero: la factura que corrige, que el emisor pueda emitirla, sus líneas y el saldo que le queda a la factura. Las reglas son las que Cetus revisa antes de enviar: la DIAN no ofrece un servicio para validar sin emitir.",
+        "operationId": "CreditNoteResource_validate",
+        "tags": [
+          "Notas crédito"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "anulacion": {
+                  "$ref": "#/components/examples/CancellationCreditNote"
+                },
+                "devolucion": {
+                  "$ref": "#/components/examples/PartialReturnCreditNote"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreditNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "El resultado de la revisión. `valid` es falso si algún hallazgo es `ERROR`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentValidation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
     "/v1/credit-notes/{id}": {
       "get": {
         "summary": "Consultar una nota crédito",
@@ -582,6 +642,63 @@
         ]
       }
     },
+    "/v1/debit-notes/validate": {
+      "post": {
+        "summary": "Validar una nota débito sin emitirla",
+        "description": "Revisa la nota como lo haría su emisión, pero sin bloquear la factura, sin asignarle número ni guardarla, y responde con todo lo que encuentra, no solo con lo primero: la factura que corrige, que el emisor pueda emitirla, sus líneas. Las reglas son las que Cetus revisa antes de enviar: la DIAN no ofrece un servicio para validar sin emitir.",
+        "operationId": "DebitNoteResource_validate",
+        "tags": [
+          "Notas débito"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "intereses": {
+                  "$ref": "#/components/examples/InterestDebitNote"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DebitNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "El resultado de la revisión. `valid` es falso si algún hallazgo es `ERROR`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentValidation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
     "/v1/debit-notes/{id}": {
       "get": {
         "summary": "Consultar una nota débito",
@@ -1014,7 +1131,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InvoiceValidation"
+                  "$ref": "#/components/schemas/DocumentValidation"
                 }
               }
             }
@@ -3555,7 +3672,10 @@
           },
           "fixHint": {
             "description": "Cómo corregirla. Nulo para las reglas que Cetus no explica.",
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FixHint"
@@ -3611,6 +3731,56 @@
           "FAILED"
         ],
         "description": "Estado del documento ante la DIAN.\n\n- `RECEIVED`: Recibido y numerado; en cola.\n- `PROCESSING`: Cetus lo está generando, firmando o enviando.\n- `SUBMITTED`: Enviado; Cetus espera la respuesta de la DIAN.\n- `ACCEPTED`: La DIAN lo aceptó. Es definitivo.\n- `REJECTED`: La DIAN lo rechazó. Es definitivo: `dian.errors` dice por qué; corrige y emite un documento nuevo.\n- `FAILED`: Cetus dejó de intentarlo y llegó el webhook `*.failed`. Mientras reintenta, el documento sigue en `PROCESSING`. Si la DIAN responde después, pasa a `ACCEPTED` o `REJECTED` y llega su webhook."
+      },
+      "DocumentValidation": {
+        "description": "Lo que Cetus encontró al revisar una factura o una nota sin emitirla.",
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "description": "Verdadero si ningún hallazgo es `ERROR`: la emisión la aceptaría ahora."
+          },
+          "issuerId": {
+            "description": "Emisor con el que se revisó. Nulo si no se pudo determinar.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UUID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totals": {
+            "description": "Totales que tendría el documento. Nulos si alguna línea no es válida o no hay líneas que calcular.",
+            "type": "object",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Totals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationFinding"
+            },
+            "description": "Todo lo que Cetus encontró, no solo lo primero. Vacío si no hay nada que corregir."
+          }
+        },
+        "required": [
+          "valid",
+          "issuerId",
+          "totals",
+          "findings"
+        ]
       },
       "Environment": {
         "type": "string",
@@ -4190,59 +4360,6 @@
           "deliveries"
         ]
       },
-      "InvoiceValidation": {
-        "description": "Lo que Cetus encontró al revisar una factura sin emitirla.",
-        "type": "object",
-        "properties": {
-          "valid": {
-            "type": "boolean",
-            "description": "Verdadero si ningún hallazgo es `ERROR`: `POST /v1/invoices` la aceptaría ahora."
-          },
-          "issuerId": {
-            "description": "Emisor con el que se revisó. Nulo si no se pudo determinar.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UUID"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "totals": {
-            "description": "Totales que tendría la factura. Nulos si alguna línea no es válida.",
-            "type": [
-              "object",
-              "null"
-            ],
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Totals"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "findings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ValidationFinding"
-            },
-            "description": "Todo lo que Cetus encontró, no solo lo primero. Vacío si no hay nada que corregir."
-          }
-        },
-        "required": [
-          "valid",
-          "issuerId",
-          "totals",
-          "findings"
-        ]
-      },
       "IssuerStatus": {
         "type": "string",
         "enum": [
@@ -4705,8 +4822,8 @@
         "description": "Impuesto.\n\n- `IVA`: Impuesto al valor agregado.\n- `ICA`: Impuesto de industria y comercio.\n- `INC`: Impuesto nacional al consumo."
       },
       "Totals": {
-        "description": "Totales del documento.",
         "type": "object",
+        "description": "Totales del documento.",
         "properties": {
           "lineExtension": {
             "type": "number",
@@ -4751,17 +4868,17 @@
       },
       "ValidationFinding": {
         "type": "object",
-        "description": "Algo que impediría emitir la factura o que conviene corregir.",
+        "description": "Algo que impediría emitir el documento o que conviene corregir.",
         "properties": {
           "code": {
             "type": "string",
-            "description": "Código de error que respondería `POST /v1/invoices`, o el de la regla de la DIAN si la DIAN solo avisa.",
+            "description": "Código de error que respondería la emisión del documento, o el de la regla de la DIAN si la DIAN solo avisa.",
             "examples": [
               "line_price_invalid"
             ]
           },
           "severity": {
-            "description": "`ERROR` impide emitir la factura; `WARNING` no.",
+            "description": "`ERROR` impide emitir el documento; `WARNING` no.",
             "type": "string",
             "$ref": "#/components/schemas/ValidationSeverity"
           },
@@ -4794,10 +4911,7 @@
           },
           "fixHint": {
             "description": "Cómo corregirlo. Nulo si la regla de la DIAN no tiene pista.",
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FixHint"
@@ -4818,7 +4932,7 @@
         ]
       },
       "ValidationSeverity": {
-        "description": "`ERROR` impide emitir la factura; `WARNING` no.",
+        "description": "`ERROR` impide emitir el documento; `WARNING` no.",
         "type": "string",
         "enum": [
           "ERROR",
