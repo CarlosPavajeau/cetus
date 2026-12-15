@@ -3,6 +3,7 @@ package com.cantte.cetus.api.debitnotes;
 import com.cantte.cetus.api.auth.ApiPrincipal;
 import com.cantte.cetus.api.documents.DocumentFiles;
 import com.cantte.cetus.api.documents.IdempotentCreation;
+import com.cantte.cetus.api.invoices.DocumentValidation;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -100,6 +101,35 @@ public class DebitNoteResource {
                 request,
                 rawJson -> DebitNoteResponse.from(
                         service.create(principal.accountId(), principal.environment(), request, rawJson)));
+    }
+
+    @POST
+    @Path("/validate")
+    @Transactional
+    @Operation(
+            summary = "Validar una nota débito sin emitirla",
+            description = "Revisa la nota como lo haría su emisión, pero sin bloquear la factura, sin asignarle "
+                    + "número ni guardarla, y responde con todo lo que encuentra, no solo con lo primero: la "
+                    + "factura que corrige, que el emisor pueda emitirla, sus líneas. Las reglas son las que "
+                    + "Cetus revisa antes de enviar: la DIAN no ofrece un servicio para validar sin emitir.")
+    @APIResponse(
+            responseCode = "200",
+            description = "El resultado de la revisión. `valid` es falso si algún hallazgo es `ERROR`.",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_JSON,
+                            schema = @Schema(implementation = DocumentValidation.class)))
+    @APIResponse(responseCode = "400", ref = "BadRequest")
+    public DocumentValidation validate(
+            @RequestBody(
+                            content =
+                                    @Content(
+                                            mediaType = MediaType.APPLICATION_JSON,
+                                            examples = {@ExampleObject(name = "intereses", ref = "InterestDebitNote")}))
+                    @Valid
+                    @NotNull
+                    DebitNoteRequest request) {
+        return service.validate(principal.accountId(), principal.environment(), request);
     }
 
     @GET

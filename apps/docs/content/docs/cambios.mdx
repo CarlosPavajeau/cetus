@@ -14,6 +14,9 @@ cuáles pueden llegar sin aviso.
   `fixHint`, nulos cuando no aplican, como en los hallazgos de la preparación del emisor, que también
   revisa. Ver
   [Validar antes de emitir](/guias/errores-de-rechazo#validar-antes-de-emitir).
+- `POST /v1/credit-notes/validate` y `POST /v1/debit-notes/validate`: lo mismo para las notas, con la factura que
+  corrigen y, en las notas crédito, el saldo que le queda. El esquema de la respuesta, que salió hoy como
+  `InvoiceValidation`, se llama `DocumentValidation` para los tres.
 
 ## 2026-12-09
 

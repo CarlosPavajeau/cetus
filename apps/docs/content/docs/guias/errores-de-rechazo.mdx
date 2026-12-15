@@ -72,8 +72,14 @@ Un cuerpo mal formado responde `400`, como en la emisión.
 
 La DIAN no ofrece un servicio para validar sin emitir, así que Cetus revisa las reglas que puede comprobar
 antes de enviar: las de esta página que dependen de la petición. Una factura válida aquí todavía puede tener
-rechazos que solo la DIAN detecta, como [`FAK26`](/errores#fak26) o los de los datos del emisor. Por ahora
-valida facturas; las notas crédito y débito llegarán después.
+rechazos que solo la DIAN detecta, como [`FAK26`](/errores#fak26) o los de los datos del emisor.
+
+Las notas tienen su propia validación: `POST /v1/credit-notes/validate` y `POST /v1/debit-notes/validate`
+reciben el mismo cuerpo que su emisión y responden igual. Revisan la factura que corrigen (que exista,
+`not_found`, y que la DIAN la haya aceptado, `invoice_not_accepted`), que el emisor tenga un rango vigente para
+el tipo de nota, las líneas y, en una nota crédito, que no supere lo que le queda por acreditar a la factura
+(`credit_note_exceeds_balance`). Una anulación sin líneas se revisa con las de la factura. No bloquean la
+factura, así que una nota emitida en paralelo puede cambiar ese saldo.
 
 ## Los más frecuentes
 

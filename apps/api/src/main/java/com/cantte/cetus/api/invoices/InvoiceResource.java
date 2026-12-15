@@ -125,9 +125,9 @@ public class InvoiceResource {
             content =
                     @Content(
                             mediaType = MediaType.APPLICATION_JSON,
-                            schema = @Schema(implementation = InvoiceValidation.class)))
+                            schema = @Schema(implementation = DocumentValidation.class)))
     @APIResponse(responseCode = "400", ref = "BadRequest")
-    public InvoiceValidation validate(
+    public DocumentValidation validate(
             @RequestBody(
                             content =
                                     @Content(
