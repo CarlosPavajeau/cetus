@@ -2199,6 +2199,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/invoices/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validar una factura sin emitirla
+         * @description Revisa la factura como lo haría `POST /v1/invoices`, pero sin asignarle número, sin consumir créditos y sin guardarla, y responde con todo lo que encuentra, no solo con lo primero. Cada hallazgo trae el código de error que respondería la emisión y, cuando evita un rechazo de la DIAN, la regla y la pista para corregirlo. Las reglas son las que Cetus revisa antes de enviar: la DIAN no ofrece un servicio para validar sin emitir, así que una factura válida aquí todavía puede tener rechazos que solo la DIAN detecta.
+         */
+        post: operations["InvoiceResource_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invoices/{id}": {
         parameters: {
             query?: never;
@@ -4157,6 +4177,17 @@ export interface components {
             /** @description Entregas de la factura aceptada al cliente. */
             deliveries: components["schemas"]["DeliveryView"][];
         };
+        /** @description Lo que Cetus encontró al revisar una factura sin emitirla. */
+        InvoiceValidation: {
+            /** @description Verdadero si ningún hallazgo es `ERROR`: `POST /v1/invoices` la aceptaría ahora. */
+            valid: boolean;
+            /** @description Emisor con el que se revisó. Nulo si no se pudo determinar. */
+            issuerId: ((string | components["schemas"]["UUID"] | null) | null) | components["schemas"]["UUID"] | null;
+            /** @description Totales que tendría la factura. Nulos si alguna línea no es válida. */
+            totals: ((components["schemas"]["Totals"] | null) | null) | components["schemas"]["Totals"] | null;
+            /** @description Todo lo que Cetus encontró, no solo lo primero. Vacío si no hay nada que corregir. */
+            findings: components["schemas"]["ValidationFinding"][];
+        };
         /** @enum {string} */
         Issue: "PAYMENT_MISSING" | "PAYMENT_AMOUNT_MISMATCH" | "PAYMENT_DUPLICATE" | "PAYMENT_UNMATCHED" | "INVOICE_MISSING" | "CREDIT_NOTE_MISSING" | "REFUND_UNRESOLVED" | "REVIEW_PENDING";
         IssuedDocument: {
@@ -5200,6 +5231,38 @@ export interface components {
             months: components["schemas"]["MonthTotalView"][];
             requests: components["schemas"]["RequestLimitsView"];
         };
+        /** @description Algo que impediría emitir la factura o que conviene corregir. */
+        ValidationFinding: {
+            /**
+             * @description Código de error que respondería `POST /v1/invoices`, o el de la regla de la DIAN si la DIAN solo avisa.
+             * @example line_price_invalid
+             */
+            code: string;
+            /** @description `ERROR` impide emitir la factura; `WARNING` no. */
+            severity: components["schemas"]["ValidationSeverity"];
+            /**
+             * @description Qué está mal.
+             * @example Line 1 unit price must be greater than zero
+             */
+            message: string;
+            /**
+             * @description Campo de la petición afectado. Nulo si el dato no viaja en la petición.
+             * @example lines[0].unitPrice
+             */
+            field: string | null;
+            /**
+             * @description Regla de la DIAN que este hallazgo evita. Nula si la regla es solo de Cetus.
+             * @example FAW01
+             */
+            dianRule: string | null;
+            /** @description Cómo corregirlo. Nulo si la regla de la DIAN no tiene pista. */
+            fixHint: ((components["schemas"]["FixHint"] | null) | null) | components["schemas"]["FixHint"] | null;
+        };
+        /**
+         * @description `ERROR` impide emitir la factura; `WARNING` no.
+         * @enum {string}
+         */
+        ValidationSeverity: "ERROR" | "WARNING";
         /** @description From the document's creation to the DIAN's verdict */
         ValidationTimeView: {
             /**
@@ -13008,6 +13071,35 @@ export interface operations {
             409: components["responses"]["IdempotencyConflict"];
             422: components["responses"]["InvoiceRejected"];
             429: components["responses"]["TooManyDocuments"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    InvoiceResource_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description El resultado de la revisión. `valid` es falso si algún hallazgo es `ERROR`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceValidation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };

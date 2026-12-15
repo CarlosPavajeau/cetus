@@ -44,6 +44,7 @@ from .invoice_batch_request import InvoiceBatchRequest
 from .invoice_ref import InvoiceRef
 from .invoice_request import InvoiceRequest
 from .invoice_response import InvoiceResponse
+from .invoice_validation import InvoiceValidation
 from .issuer_status import IssuerStatus
 from .line import Line
 from .line_tax import LineTax
@@ -58,6 +59,8 @@ from .product_view import ProductView
 from .public_issuer_view import PublicIssuerView
 from .tax_type import TaxType
 from .totals import Totals
+from .validation_finding import ValidationFinding
+from .validation_severity import ValidationSeverity
 
 __all__ = (
     "Address",
@@ -104,6 +107,7 @@ __all__ = (
     "InvoiceRef",
     "InvoiceRequest",
     "InvoiceResponse",
+    "InvoiceValidation",
     "IssuerStatus",
     "Line",
     "LineTax",
@@ -118,4 +122,6 @@ __all__ = (
     "PublicIssuerView",
     "TaxType",
     "Totals",
+    "ValidationFinding",
+    "ValidationSeverity",
 )
