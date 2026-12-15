@@ -9,8 +9,10 @@ cuáles pueden llegar sin aviso.
 ## 2026-12-15
 
 - `POST /v1/invoices/validate`: revisa una factura sin emitirla, sin tomar número ni consumir créditos, y
-  responde con todos los hallazgos, cada uno con el código de error de la emisión, el campo, la regla de la DIAN
-  que evita y su `fixHint`. También revisa que el emisor esté listo para emitir. Ver
+  responde con todos los hallazgos: los `ERROR` con el código de error de la emisión, los `WARNING` con el de la
+  regla de la DIAN que solo notificaría (`CAK55`). Cada uno trae el campo, la regla de la DIAN que evita y su
+  `fixHint`, nulos cuando no aplican, como en los hallazgos de la preparación del emisor, que también
+  revisa. Ver
   [Validar antes de emitir](/guias/errores-de-rechazo#validar-antes-de-emitir).
 
 ## 2026-12-09

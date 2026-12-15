@@ -125,11 +125,7 @@ public class InvoicePrevalidation {
         for (int i = 0; i < lines.size(); i++) {
             LineInput line = lines.get(i);
             int index = i;
-            try {
-                InvoiceCalculator.validateLine(line, i + 1);
-            } catch (DomainException e) {
-                findings.add(lineFinding(e, line, index));
-            }
+            InvoiceCalculator.lineProblems(line, i + 1).forEach(e -> findings.add(lineFinding(e, line, index)));
         }
         if (findings.size() > before) {
             return null;

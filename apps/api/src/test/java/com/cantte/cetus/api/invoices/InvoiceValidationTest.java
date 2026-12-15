@@ -114,6 +114,28 @@ class InvoiceValidationTest {
     }
 
     @Test
+    void everyProblemOfOneLineIsReported() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        ConsoleFixtures.bootstrap(user, "Una linea SAS");
+        String issuerId = ConsoleFixtures.onboard(user).issuerId();
+        Map<String, Object> invoice = invoice(issuerId);
+        invoice.put("customer", customer(Map.of("email", "cliente@example.com")));
+        invoice.put(
+                "lines",
+                List.of(line(Map.of(
+                        "unitPrice", 0, "unitCode", "ZZZ", "taxes", List.of(Map.of("type", "IVA", "percent", 7))))));
+
+        JsonPath result = validate(testKey(user), invoice);
+
+        assertThat(result.getList("findings.code"))
+                .containsExactly("line_price_invalid", "line_unit_invalid", "line_tax_invalid");
+        assertThat(result.getList("findings.field"))
+                .containsExactly("lines[0].unitPrice", "lines[0].unitCode", "lines[0].taxes");
+        assertThat(result.getList("findings.dianRule")).containsExactly("FAW01", "FAV05", "FAX14");
+        assertThat((Object) result.get("totals")).isNull();
+    }
+
+    @Test
     void aMunicipalityOfAnotherDepartmentIsCdg01() {
         ConsoleUser user = ConsoleUser.newOrganization();
         ConsoleFixtures.bootstrap(user, "Departamento SAS");

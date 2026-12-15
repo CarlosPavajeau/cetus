@@ -55,10 +55,13 @@ con todo lo que encontró, no solo lo primero:
 }
 ```
 
-- `code` es el error que respondería `POST /v1/invoices` y `field` el campo de la petición, con el índice
-  de la línea.
+- `code` es, en un `ERROR`, el código que respondería `POST /v1/invoices`; en un `WARNING`, el de la regla
+  de la DIAN que solo notificaría, como `CAK55`.
+- `field` es el campo de la petición, con el índice de la línea. Es nulo cuando el dato no viaja en la
+  petición, como en los hallazgos del emisor, su numeración o los créditos de la cuenta.
 - `dianRule` es la regla de la DIAN que ese error evita (`FAW01`, `FAD15a`, `FAV05`, `FAX14`, `FAN03`,
-  `FAK09`, `CDG01`), con su `fixHint`. Es nula para las reglas que son solo de Cetus.
+  `FAK09`, `CDG01`, `CAK55`), y `fixHint` su pista. Los dos son nulos para lo que es solo de Cetus, como la
+  preparación del emisor o el dígito de verificación.
 - `severity` es `ERROR` si la emisión se rechazaría; `WARNING` si la DIAN solo notificaría, como
   [`CAK55`](/errores#cak55) cuando el cliente no tiene correo. `valid` es verdadero si no hay ningún `ERROR`.
 - También revisa que el emisor pueda emitir: su estado, el software y el certificado, un rango de numeración
