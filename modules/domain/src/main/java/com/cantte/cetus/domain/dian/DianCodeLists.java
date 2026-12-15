@@ -26,6 +26,11 @@ public final class DianCodeLists {
         return code != null && DianCodeTables.PAYMENT_MEANS.contains(code);
     }
 
+    /** A municipality of the DIVIPOLA list, whatever its department (rules FAK09, FAK29). */
+    public static boolean isMunicipality(String municipalityCode) {
+        return municipalityCode != null && DianCodeTables.MUNICIPALITIES.contains(municipalityCode);
+    }
+
     /** A municipality of the list whose department is the given one (rule CDG01). */
     public static boolean isMunicipality(String municipalityCode, String departmentCode) {
         return municipalityCode != null

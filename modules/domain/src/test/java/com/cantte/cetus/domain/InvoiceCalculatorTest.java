@@ -121,4 +121,22 @@ class InvoiceCalculatorTest {
         // DIAN's own NIT: 800197268-4
         assertThat(NitCheckDigit.compute("800197268")).isEqualTo("4");
     }
+
+    @Test
+    void everyProblemOfALineIsFoundWhileCalculatingStopsAtTheFirst() {
+        LineInput line = new LineInput(
+                "A1",
+                "Consultoría",
+                BigDecimal.ONE,
+                "ZZZ",
+                BigDecimal.ZERO,
+                List.of(new LineInput.LineTax(TaxType.IVA, new BigDecimal("7"))));
+
+        assertThat(InvoiceCalculator.lineProblems(line, 1))
+                .extracting(DomainException::code)
+                .containsExactly("line_price_invalid", "line_unit_invalid", "line_tax_invalid");
+        assertThatThrownBy(() -> new InvoiceCalculator().calculate(List.of(line)))
+                .isInstanceOfSatisfying(
+                        DomainException.class, e -> assertThat(e.code()).isEqualTo("line_price_invalid"));
+    }
 }

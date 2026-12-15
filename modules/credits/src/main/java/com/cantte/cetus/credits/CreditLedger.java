@@ -135,6 +135,20 @@ public class CreditLedger {
         return reservation;
     }
 
+    /**
+     * The refusal {@link #reserve} would give now for a document other than a credit note, while the credits are
+     * enforced. It locks and reserves nothing, so a reservation right after can still be refused.
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public Optional<CreditRefused> refusalNow(UUID accountId, OffsetDateTime now) {
+        if (!enforce) {
+            return Optional.empty();
+        }
+        List<CreditGrantEntity> lots = CreditGrantEntity.list(
+                "accountId = ?1 and status = ?2 and expiresAt > ?3", accountId, CreditGrantEntity.Status.ACTIVE, now);
+        return refusal(accountId, lots, entitlements.of(accountId, now));
+    }
+
     /** Throws the refusal, or only logs it while observing. */
     public void refuse(UUID accountId, CreditRefused refusal) {
         if (enforce) {

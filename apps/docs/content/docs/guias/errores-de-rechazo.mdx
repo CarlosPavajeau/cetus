@@ -28,6 +28,53 @@ La DIAN responde con una lista de reglas, cada una con su código. Hay dos tipos
 - **Por webhook**, `invoice.rejected` (o el de la nota) llega con los mismos errores en `data.dian.errors`.
   Ver [Webhooks](/guias/webhooks).
 
+## Validar antes de emitir
+
+`POST /v1/invoices/validate` recibe el mismo cuerpo que `POST /v1/invoices` y lo revisa sin emitirlo: no
+toma un número del rango, no consume créditos ni guarda nada, y no necesita `Idempotency-Key`. Responde `200`
+con todo lo que encontró, no solo lo primero:
+
+```json
+{
+    "valid": false,
+    "issuerId": "0193b0f2-6d1c-7f3a-9a51-2f4c8e1d7b20",
+    "totals": null,
+    "findings": [
+        {
+            "code": "line_price_invalid",
+            "severity": "ERROR",
+            "message": "Line 1 unit price must be greater than zero",
+            "field": "lines[0].unitPrice",
+            "dianRule": "FAW01",
+            "fixHint": {
+                "cause": "Una línea tiene valor cero.",
+                "docsUrl": "https://cetus-docs.cantte.com/errores#faw01"
+            }
+        }
+    ]
+}
+```
+
+- `code` es, en un `ERROR`, el código que respondería `POST /v1/invoices`; en un `WARNING`, el de la regla
+  de la DIAN que solo notificaría, como `CAK55`.
+- `field` es el campo de la petición, con el índice de la línea. Es nulo cuando el dato no viaja en la
+  petición, como en los hallazgos del emisor, su numeración o los créditos de la cuenta.
+- `dianRule` es la regla de la DIAN que ese error evita (`FAW01`, `FAD15a`, `FAV05`, `FAX14`, `FAN03`,
+  `FAK09`, `CDG01`, `CAK55`), y `fixHint` su pista. Los dos son nulos para lo que es solo de Cetus, como la
+  preparación del emisor o el dígito de verificación.
+- `severity` es `ERROR` si la emisión se rechazaría; `WARNING` si la DIAN solo notificaría, como
+  [`CAK55`](/errores#cak55) cuando el cliente no tiene correo. `valid` es verdadero si no hay ningún `ERROR`.
+- También revisa que el emisor pueda emitir: su estado, el software y el certificado, un rango de numeración
+  vigente, la clave técnica en producción y los créditos de la cuenta.
+- `totals` son los totales que tendría la factura, o `null` si alguna línea no es válida.
+
+Un cuerpo mal formado responde `400`, como en la emisión.
+
+La DIAN no ofrece un servicio para validar sin emitir, así que Cetus revisa las reglas que puede comprobar
+antes de enviar: las de esta página que dependen de la petición. Una factura válida aquí todavía puede tener
+rechazos que solo la DIAN detecta, como [`FAK26`](/errores#fak26) o los de los datos del emisor. Por ahora
+valida facturas; las notas crédito y débito llegarán después.
+
 ## Los más frecuentes
 
 ### Datos del emisor

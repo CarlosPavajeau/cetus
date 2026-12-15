@@ -108,36 +108,15 @@ public class InvoiceService {
 
     /** Validates the customer and normalizes it as documents store it, with the NIT check digit computed. */
     public static Party toParty(InvoiceRequest.Customer customer) {
-        if (!customer.identificationNumber().matches(identificationPattern(customer.identificationType()))) {
-            throw new DomainException(
-                    "customer_identification_invalid",
-                    "The identification number does not match the format of " + customer.identificationType());
-        }
-        String checkDigit = customer.checkDigit();
-        if (customer.identificationType() == IdentificationType.NIT) {
-            String expected = NitCheckDigit.compute(customer.identificationNumber());
-            if (checkDigit != null && !checkDigit.equals(expected)) {
-                throw new DomainException(
-                        "customer_check_digit_invalid",
-                        "The NIT check digit does not match (expected " + expected + ")");
-            }
-            checkDigit = expected;
-        }
+        checkIdentification(customer);
+        String checkDigit = checkDigit(customer);
         boolean iva = customer.taxScheme() == InvoiceRequest.CustomerTaxScheme.IVA;
         List<String> taxLevels =
                 customer.taxLevelCodes() == null || customer.taxLevelCodes().isEmpty()
                         ? List.of("R-99-PN")
                         : customer.taxLevelCodes();
         Address address = customer.address() == null ? null : customer.address().toAddress();
-        // In Colombia the DIAN checks the address against DIVIPOLA (FAK09, FAK29, CDG01).
-        if (address != null
-                && address.countryCode().equals("CO")
-                && !DianCodeLists.isMunicipality(address.municipalityCode(), address.departmentCode())) {
-            throw new DomainException(
-                    "customer_address_invalid",
-                    "Municipality " + address.municipalityCode() + " is not a DIVIPOLA municipality of department "
-                            + address.departmentCode());
-        }
+        checkAddress(address);
         return new Party(
                 customer.personType(),
                 customer.identificationType(),
@@ -153,6 +132,39 @@ public class InvoiceService {
                 customer.phone());
     }
 
+    static void checkIdentification(InvoiceRequest.Customer customer) {
+        if (!customer.identificationNumber().matches(identificationPattern(customer.identificationType()))) {
+            throw new DomainException(
+                    "customer_identification_invalid",
+                    "The identification number does not match the format of " + customer.identificationType());
+        }
+    }
+
+    /** The NIT's check digit, computed; the one sent for any other identification. */
+    static String checkDigit(InvoiceRequest.Customer customer) {
+        if (customer.identificationType() != IdentificationType.NIT) {
+            return customer.checkDigit();
+        }
+        String expected = NitCheckDigit.compute(customer.identificationNumber());
+        if (customer.checkDigit() != null && !customer.checkDigit().equals(expected)) {
+            throw new DomainException(
+                    "customer_check_digit_invalid", "The NIT check digit does not match (expected " + expected + ")");
+        }
+        return expected;
+    }
+
+    /** In Colombia the DIAN checks the address against DIVIPOLA (FAK09, FAK29, CDG01). */
+    static void checkAddress(Address address) {
+        if (address != null
+                && address.countryCode().equals("CO")
+                && !DianCodeLists.isMunicipality(address.municipalityCode(), address.departmentCode())) {
+            throw new DomainException(
+                    "customer_address_invalid",
+                    "Municipality " + address.municipalityCode() + " is not a DIVIPOLA municipality of department "
+                            + address.departmentCode());
+        }
+    }
+
     /**
      * Colombian documents are numbers only; foreign ones may carry letters and dashes. Never spaces or line
      * breaks: the number goes verbatim into the QR, the CUFE and the PDF.
@@ -166,15 +178,23 @@ public class InvoiceService {
     }
 
     public static PaymentInfo toPayment(InvoiceRequest.Payment payment) {
+        checkDueDate(payment);
+        checkMeans(payment);
+        String methodId = payment.method() == InvoiceRequest.PaymentMethod.CASH ? "1" : "2";
+        return new PaymentInfo(methodId, payment.meansCode(), payment.dueDate());
+    }
+
+    static void checkDueDate(InvoiceRequest.Payment payment) {
         if (payment.method() == InvoiceRequest.PaymentMethod.CREDIT && payment.dueDate() == null) {
             throw new DomainException("payment_due_date_required", "Credit payments require a due date");
         }
+    }
+
+    static void checkMeans(InvoiceRequest.Payment payment) {
         if (!DianCodeLists.isPaymentMeans(payment.meansCode())) {
             throw new DomainException(
                     "payment_means_invalid",
                     "Payment means " + payment.meansCode() + " is not in the DIAN's list (table 13.3.4.2)");
         }
-        String methodId = payment.method() == InvoiceRequest.PaymentMethod.CASH ? "1" : "2";
-        return new PaymentInfo(methodId, payment.meansCode(), payment.dueDate());
     }
 }

@@ -982,6 +982,66 @@
         ]
       }
     },
+    "/v1/invoices/validate": {
+      "post": {
+        "summary": "Validar una factura sin emitirla",
+        "description": "Revisa la factura como lo haría `POST /v1/invoices`, pero sin asignarle número, sin consumir créditos y sin guardarla, y responde con todo lo que encuentra, no solo con lo primero. Cada hallazgo trae el código de error que respondería la emisión y, cuando evita un rechazo de la DIAN, la regla y la pista para corregirlo. Las reglas son las que Cetus revisa antes de enviar: la DIAN no ofrece un servicio para validar sin emitir, así que una factura válida aquí todavía puede tener rechazos que solo la DIAN detecta.",
+        "operationId": "InvoiceResource_validate",
+        "tags": [
+          "Facturas"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "minima": {
+                  "$ref": "#/components/examples/MinimalInvoice"
+                },
+                "empresa": {
+                  "$ref": "#/components/examples/CompanyCreditInvoice"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "El resultado de la revisión. `valid` es falso si algún hallazgo es `ERROR`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceValidation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
     "/v1/invoices/{id}": {
       "get": {
         "summary": "Consultar una factura",
@@ -4130,6 +4190,59 @@
           "deliveries"
         ]
       },
+      "InvoiceValidation": {
+        "description": "Lo que Cetus encontró al revisar una factura sin emitirla.",
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "description": "Verdadero si ningún hallazgo es `ERROR`: `POST /v1/invoices` la aceptaría ahora."
+          },
+          "issuerId": {
+            "description": "Emisor con el que se revisó. Nulo si no se pudo determinar.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UUID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totals": {
+            "description": "Totales que tendría la factura. Nulos si alguna línea no es válida.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Totals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationFinding"
+            },
+            "description": "Todo lo que Cetus encontró, no solo lo primero. Vacío si no hay nada que corregir."
+          }
+        },
+        "required": [
+          "valid",
+          "issuerId",
+          "totals",
+          "findings"
+        ]
+      },
       "IssuerStatus": {
         "type": "string",
         "enum": [
@@ -4635,6 +4748,82 @@
         "type": "string",
         "format": "uuid",
         "pattern": "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+      },
+      "ValidationFinding": {
+        "type": "object",
+        "description": "Algo que impediría emitir la factura o que conviene corregir.",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Código de error que respondería `POST /v1/invoices`, o el de la regla de la DIAN si la DIAN solo avisa.",
+            "examples": [
+              "line_price_invalid"
+            ]
+          },
+          "severity": {
+            "description": "`ERROR` impide emitir la factura; `WARNING` no.",
+            "type": "string",
+            "$ref": "#/components/schemas/ValidationSeverity"
+          },
+          "message": {
+            "type": "string",
+            "description": "Qué está mal.",
+            "examples": [
+              "Line 1 unit price must be greater than zero"
+            ]
+          },
+          "field": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Campo de la petición afectado. Nulo si el dato no viaja en la petición.",
+            "examples": [
+              "lines[0].unitPrice"
+            ]
+          },
+          "dianRule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Regla de la DIAN que este hallazgo evita. Nula si la regla es solo de Cetus.",
+            "examples": [
+              "FAW01"
+            ]
+          },
+          "fixHint": {
+            "description": "Cómo corregirlo. Nulo si la regla de la DIAN no tiene pista.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixHint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "message",
+          "field",
+          "dianRule",
+          "fixHint"
+        ]
+      },
+      "ValidationSeverity": {
+        "description": "`ERROR` impide emitir la factura; `WARNING` no.",
+        "type": "string",
+        "enum": [
+          "ERROR",
+          "WARNING"
+        ]
       }
     },
     "securitySchemes": {

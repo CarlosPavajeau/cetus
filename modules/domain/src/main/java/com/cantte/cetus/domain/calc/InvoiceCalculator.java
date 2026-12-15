@@ -108,35 +108,53 @@ public final class InvoiceCalculator {
         return new CalculationResult(List.copyOf(lines), taxTotals, totals);
     }
 
+    /**
+     * Every check {@link #calculate} runs on the line numbered {@code lineNumber}, DIAN lists included, each on its
+     * own: a caller finds every problem of the line instead of the first. Empty for a valid line.
+     */
+    public static List<DomainException> lineProblems(LineInput input, int lineNumber) {
+        return problems(input, lineNumber, true);
+    }
+
     private static void validate(LineInput input, int lineNumber, boolean dianLists) {
+        List<DomainException> problems = problems(input, lineNumber, dianLists);
+        if (!problems.isEmpty()) {
+            throw problems.getFirst();
+        }
+    }
+
+    private static List<DomainException> problems(LineInput input, int lineNumber, boolean dianLists) {
+        List<DomainException> problems = new ArrayList<>();
         if (input.description() == null || input.description().isBlank()) {
-            throw new DomainException("line_description_required", "Line " + lineNumber + " needs a description");
+            problems.add(
+                    new DomainException("line_description_required", "Line " + lineNumber + " needs a description"));
         }
         if (input.quantity() == null || input.quantity().signum() <= 0) {
-            throw new DomainException(
-                    "line_quantity_invalid", "Line " + lineNumber + " quantity must be greater than zero");
+            problems.add(new DomainException(
+                    "line_quantity_invalid", "Line " + lineNumber + " quantity must be greater than zero"));
         }
         // The DIAN rejects a line worth zero without a reference price (FAW01), which Cetus does not send.
         if (input.unitPrice() == null || input.unitPrice().signum() <= 0) {
-            throw new DomainException(
-                    "line_price_invalid", "Line " + lineNumber + " unit price must be greater than zero");
+            problems.add(new DomainException(
+                    "line_price_invalid", "Line " + lineNumber + " unit price must be greater than zero"));
         }
         if (dianLists && !DianCodeLists.isUnit(input.unitCode())) {
-            throw new DomainException(
+            problems.add(new DomainException(
                     "line_unit_invalid",
-                    "Line " + lineNumber + " unit " + input.unitCode() + " is not in the DIAN's list (table 13.3.6)");
+                    "Line " + lineNumber + " unit " + input.unitCode() + " is not in the DIAN's list (table 13.3.6)"));
         }
-        for (LineInput.LineTax tax : input.taxes()) {
-            if (tax.type() == null
-                    || tax.percent() == null
-                    || tax.percent().signum() < 0
-                    || tax.percent().compareTo(HUNDRED) > 0
-                    || (dianLists && !DianCodeLists.isRate(tax.type(), tax.percent()))) {
-                throw new DomainException(
-                        "line_tax_invalid",
-                        "Line " + lineNumber + " has an invalid tax: IVA takes 0, 5, 16 or 19 %; INC 2, 4, 8 or 16 %");
-            }
+        boolean invalidTax = input.taxes().stream()
+                .anyMatch(tax -> tax.type() == null
+                        || tax.percent() == null
+                        || tax.percent().signum() < 0
+                        || tax.percent().compareTo(HUNDRED) > 0
+                        || (dianLists && !DianCodeLists.isRate(tax.type(), tax.percent())));
+        if (invalidTax) {
+            problems.add(new DomainException(
+                    "line_tax_invalid",
+                    "Line " + lineNumber + " has an invalid tax: IVA takes 0, 5, 16 or 19 %; INC 2, 4, 8 or 16 %"));
         }
+        return problems;
     }
 
     private static BigDecimal percent(BigDecimal value) {
