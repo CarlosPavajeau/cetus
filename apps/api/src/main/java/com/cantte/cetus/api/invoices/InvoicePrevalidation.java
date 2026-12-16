@@ -92,8 +92,8 @@ public class InvoicePrevalidation {
     }
 
     /**
-     * What {@link DocumentDrafts#ensureReady}, the range lock and the credit reservation would refuse for a document
-     * of the type. Only invoices wait for a technical key, and credit notes are never refused for credits.
+     * What {@link DocumentDrafts#ensureReady}, the range lock, the sandbox quota and the credit reservation would
+     * refuse for a document of the type. Only invoices wait for a technical key, and credit notes are never refused for credits.
      */
     @Transactional(Transactional.TxType.MANDATORY)
     public void readiness(
@@ -120,6 +120,11 @@ public class InvoicePrevalidation {
                     null));
         }
 
+        if (environment == Environment.SANDBOX) {
+            drafts.sandboxRefusalNow(accountId)
+                    .ifPresent(refusal -> findings.add(Finding.of(
+                            DocumentDrafts.SandboxDailyLimit.CODE, Severity.ERROR, refusal.getMessage(), null, null)));
+        }
         if (environment == Environment.LIVE && type != DocumentType.CREDIT_NOTE) {
             credits.refusalNow(accountId, OffsetDateTime.now())
                     .ifPresent(refusal -> findings.add(

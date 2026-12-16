@@ -201,6 +201,21 @@ public class DocumentDrafts {
      */
     private void requireSandboxQuota(UUID accountId, ZonedDateTime now, long count) {
         DocumentEntity.lockSandboxQuota(accountId);
+        sandboxRefusal(accountId, now, count).ifPresent(refusal -> {
+            throw refusal;
+        });
+    }
+
+    /**
+     * What {@link #draft} would refuse one more SANDBOX document with now, if anything. It takes no lock, so it only
+     * informs: a document issued meanwhile can take the last slot.
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public Optional<SandboxDailyLimit> sandboxRefusalNow(UUID accountId) {
+        return sandboxRefusal(accountId, ZonedDateTime.now(DianTime.ZONE).truncatedTo(ChronoUnit.SECONDS), 1);
+    }
+
+    private Optional<SandboxDailyLimit> sandboxRefusal(UUID accountId, ZonedDateTime now, long count) {
         ZonedDateTime midnight = now.toLocalDate().atStartOfDay(DianTime.ZONE);
         long issuedToday = DocumentEntity.count(
                 "accountId = ?1 and environment = ?2 and createdAt >= ?3",
@@ -208,21 +223,27 @@ public class DocumentDrafts {
                 Environment.SANDBOX,
                 midnight.toOffsetDateTime());
         long pending = DocumentBatchEntity.pendingItems(accountId, Environment.SANDBOX, null);
-        if (issuedToday + pending + count > sandboxDailyDocuments) {
-            throw new SandboxDailyLimit(sandboxDailyDocuments, Duration.between(now, midnight.plusDays(1)));
+        if (issuedToday + pending + count <= sandboxDailyDocuments) {
+            return Optional.empty();
         }
+        return Optional.of(new SandboxDailyLimit(sandboxDailyDocuments, Duration.between(now, midnight.plusDays(1))));
     }
 
     /** 429 until midnight in Colombia, when the account's sandbox quota starts again. */
     public static class SandboxDailyLimit extends WebApplicationException {
 
+        public static final String CODE = "sandbox_daily_limit";
+
         SandboxDailyLimit(int limit, Duration untilMidnight) {
-            super(ProblemDetail.builder(
-                            429,
-                            "sandbox_daily_limit",
-                            "This account already issued its " + limit + " sandbox documents of the day")
-                    .header("Retry-After", Math.max(1, untilMidnight.toSeconds()))
-                    .build());
+            this("This account already issued its " + limit + " sandbox documents of the day", untilMidnight);
+        }
+
+        private SandboxDailyLimit(String detail, Duration untilMidnight) {
+            super(
+                    detail,
+                    ProblemDetail.builder(429, CODE, detail)
+                            .header("Retry-After", Math.max(1, untilMidnight.toSeconds()))
+                            .build());
         }
     }
 }

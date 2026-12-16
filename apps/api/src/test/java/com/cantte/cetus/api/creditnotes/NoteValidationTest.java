@@ -90,6 +90,31 @@ class NoteValidationTest {
         assertThat(documents(issuer)).as("only the invoice is stored").isEqualTo(1);
     }
 
+    @Test
+    void aFullSandboxQuotaIsAFindingForInvoicesAndNotes() {
+        Issuer issuer = sandboxIssuer("Cupo valida SAS");
+        UUID invoiceId = acceptedInvoice(issuer);
+        IssuedDocuments.invoice(issuer);
+
+        // The test profile allows three documents a day: the last one still fits.
+        JsonPath fits = validate(issuer, "credit-notes", note(invoiceId, "CANCELLATION", null));
+        assertThat(fits.getBoolean("valid")).isTrue();
+
+        IssuedDocuments.invoice(issuer);
+
+        List<JsonPath> full = List.of(
+                validate(issuer, "credit-notes", note(invoiceId, "CANCELLATION", null)),
+                validate(issuer, "debit-notes", note(invoiceId, "INTEREST", List.of(line(5000, "94")))),
+                validate(issuer, "invoices", IssuedDocuments.invoiceBody(issuer)));
+        for (JsonPath result : full) {
+            assertThat(result.getBoolean("valid")).isFalse();
+            assertThat(result.getList("findings.findAll { it.severity == 'ERROR' }.code"))
+                    .containsExactly("sandbox_daily_limit");
+            assertThat(result.getString("findings[0].message"))
+                    .isEqualTo("This account already issued its 3 sandbox documents of the day");
+        }
+    }
+
     private static JsonPath validate(Issuer issuer, String resource, Map<String, Object> note) {
         return IssuedDocuments.api(issuer.apiKey())
                 .body(note)
@@ -107,6 +132,26 @@ class NoteValidationTest {
         ConsoleFixtures.addCreditNoteRange(user, issuer.id());
         ConsoleFixtures.addDebitNoteRange(user, issuer.id());
         return issuer;
+    }
+
+    /** The SANDBOX issuer every account starts with, which has its ranges. */
+    private static Issuer sandboxIssuer(String name) {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        ConsoleFixtures.bootstrap(user, name);
+        String id = user.request()
+                .get("/console/issuers")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("[0].id");
+        String key = user.request()
+                .body(Map.of("name", "ERP", "environment", "SANDBOX"))
+                .post("/console/api-keys")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("secret");
+        return new Issuer(id, key);
     }
 
     private static UUID acceptedInvoice(Issuer issuer) {
