@@ -12,17 +12,18 @@ if TYPE_CHECKING:
     from ..models.validation_finding import ValidationFinding
 
 
-T = TypeVar("T", bound="InvoiceValidation")
+T = TypeVar("T", bound="DocumentValidation")
 
 
 @_attrs_define
-class InvoiceValidation:
-    """Lo que Cetus encontró al revisar una factura sin emitirla.
+class DocumentValidation:
+    """Lo que Cetus encontró al revisar una factura o una nota sin emitirla.
 
     Attributes:
-        valid (bool): Verdadero si ningún hallazgo es `ERROR`: `POST /v1/invoices` la aceptaría ahora.
+        valid (bool): Verdadero si ningún hallazgo es `ERROR`: la emisión la aceptaría ahora.
         issuer_id (None | UUID): Emisor con el que se revisó. Nulo si no se pudo determinar.
-        totals (None | Totals): Totales que tendría la factura. Nulos si alguna línea no es válida.
+        totals (None | Totals): Totales que tendría el documento. Nulos si alguna línea no es válida o no hay líneas que
+            calcular.
         findings (list[ValidationFinding]): Todo lo que Cetus encontró, no solo lo primero. Vacío si no hay nada que
             corregir.
     """
@@ -113,15 +114,15 @@ class InvoiceValidation:
 
             findings.append(findings_item)
 
-        invoice_validation = cls(
+        document_validation = cls(
             valid=valid,
             issuer_id=issuer_id,
             totals=totals,
             findings=findings,
         )
 
-        invoice_validation.additional_properties = d
-        return invoice_validation
+        document_validation.additional_properties = d
+        return document_validation
 
     @property
     def additional_keys(self) -> list[str]:

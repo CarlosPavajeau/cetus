@@ -45,8 +45,27 @@ public class OpenApiFilter implements OASFilter {
                 .getProperties()
                 .get("postalCode")
                 .addType(Schema.SchemaType.NULL);
+        schemas.values().forEach(OpenApiFilter::acceptNull);
         SchemaDescriptions.apply(schemas);
         requireResponseMembers(openAPI, schemas);
+    }
+
+    /**
+     * A nullable member that refers to another schema sometimes comes with a null branch in {@code anyOf} but a type
+     * without null, which refuses it all the same.
+     */
+    private static void acceptNull(Schema schema) {
+        if (schema.getProperties() == null) {
+            return;
+        }
+        for (Schema member : schema.getProperties().values()) {
+            boolean nullable = member.getAnyOf() != null
+                    && member.getAnyOf().stream()
+                            .anyMatch(branch -> List.of(Schema.SchemaType.NULL).equals(branch.getType()));
+            if (nullable && member.getType() != null && !member.getType().contains(Schema.SchemaType.NULL)) {
+                member.addType(Schema.SchemaType.NULL);
+            }
+        }
     }
 
     static void requireResponseMembers(OpenAPI openAPI, Map<String, Schema> schemas) {

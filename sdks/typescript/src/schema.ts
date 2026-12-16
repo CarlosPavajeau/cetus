@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/credit-notes/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validar una nota crédito sin emitirla
+         * @description Revisa la nota como lo haría su emisión, pero sin bloquear la factura, sin asignarle número ni guardarla, y responde con todo lo que encuentra, no solo con lo primero: la factura que corrige, que el emisor pueda emitirla, sus líneas y el saldo que le queda a la factura. Las reglas son las que Cetus revisa antes de enviar: la DIAN no ofrece un servicio para validar sin emitir.
+         */
+        post: operations["CreditNoteResource_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/credit-notes/{id}": {
         parameters: {
             query?: never;
@@ -124,6 +144,26 @@ export interface paths {
          * @description Emite una nota débito sobre una factura aceptada por la DIAN, para cobrar un valor adicional. El cliente, la moneda y el pago se toman de la factura; las líneas son lo que la nota cobra. Responde 202 con estado `RECEIVED`; consulta el resultado con `GET /v1/debit-notes/{id}` o con el webhook `debit_note.accepted`.
          */
         post: operations["DebitNoteResource_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/debit-notes/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validar una nota débito sin emitirla
+         * @description Revisa la nota como lo haría su emisión, pero sin bloquear la factura, sin asignarle número ni guardarla, y responde con todo lo que encuentra, no solo con lo primero: la factura que corrige, que el emisor pueda emitirla, sus líneas. Las reglas son las que Cetus revisa antes de enviar: la DIAN no ofrece un servicio para validar sin emitir.
+         */
+        post: operations["DebitNoteResource_validate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -908,7 +948,7 @@ export interface components {
              */
             message: string;
             /** @description Cómo corregirla. Nulo para las reglas que Cetus no explica. */
-            fixHint: components["schemas"]["FixHint"] | null;
+            fixHint: ((components["schemas"]["FixHint"] | null) | null) | components["schemas"]["FixHint"] | null;
         };
         /**
          * @description Tipo de regla de la DIAN.
@@ -937,6 +977,17 @@ export interface components {
          * @enum {string}
          */
         DocumentStatus: "RECEIVED" | "PROCESSING" | "SUBMITTED" | "ACCEPTED" | "REJECTED" | "FAILED";
+        /** @description Lo que Cetus encontró al revisar una factura o una nota sin emitirla. */
+        DocumentValidation: {
+            /** @description Verdadero si ningún hallazgo es `ERROR`: la emisión la aceptaría ahora. */
+            valid: boolean;
+            /** @description Emisor con el que se revisó. Nulo si no se pudo determinar. */
+            issuerId: ((string | components["schemas"]["UUID"] | null) | null) | components["schemas"]["UUID"] | null;
+            /** @description Totales que tendría el documento. Nulos si alguna línea no es válida o no hay líneas que calcular. */
+            totals: ((components["schemas"]["Totals"] | null) | null) | components["schemas"]["Totals"] | null;
+            /** @description Todo lo que Cetus encontró, no solo lo primero. Vacío si no hay nada que corregir. */
+            findings: components["schemas"]["ValidationFinding"][];
+        };
         /**
          * @description Ambiente, definido por la llave.
          *
@@ -1191,17 +1242,6 @@ export interface components {
             /** @description Entregas de la factura aceptada al cliente. */
             deliveries: components["schemas"]["DeliveryView"][];
         };
-        /** @description Lo que Cetus encontró al revisar una factura sin emitirla. */
-        InvoiceValidation: {
-            /** @description Verdadero si ningún hallazgo es `ERROR`: `POST /v1/invoices` la aceptaría ahora. */
-            valid: boolean;
-            /** @description Emisor con el que se revisó. Nulo si no se pudo determinar. */
-            issuerId: ((string | components["schemas"]["UUID"] | null) | null) | components["schemas"]["UUID"] | null;
-            /** @description Totales que tendría la factura. Nulos si alguna línea no es válida. */
-            totals: ((components["schemas"]["Totals"] | null) | null) | components["schemas"]["Totals"] | null;
-            /** @description Todo lo que Cetus encontró, no solo lo primero. Vacío si no hay nada que corregir. */
-            findings: components["schemas"]["ValidationFinding"][];
-        };
         /**
          * @description Estado de configuración del emisor ante la DIAN.
          *
@@ -1452,14 +1492,14 @@ export interface components {
         };
         /** Format: uuid */
         UUID: string;
-        /** @description Algo que impediría emitir la factura o que conviene corregir. */
+        /** @description Algo que impediría emitir el documento o que conviene corregir. */
         ValidationFinding: {
             /**
-             * @description Código de error que respondería `POST /v1/invoices`, o el de la regla de la DIAN si la DIAN solo avisa.
+             * @description Código de error que respondería la emisión del documento, o el de la regla de la DIAN si la DIAN solo avisa.
              * @example line_price_invalid
              */
             code: string;
-            /** @description `ERROR` impide emitir la factura; `WARNING` no. */
+            /** @description `ERROR` impide emitir el documento; `WARNING` no. */
             severity: components["schemas"]["ValidationSeverity"];
             /**
              * @description Qué está mal.
@@ -1480,7 +1520,7 @@ export interface components {
             fixHint: ((components["schemas"]["FixHint"] | null) | null) | components["schemas"]["FixHint"] | null;
         };
         /**
-         * @description `ERROR` impide emitir la factura; `WARNING` no.
+         * @description `ERROR` impide emitir el documento; `WARNING` no.
          * @enum {string}
          */
         ValidationSeverity: "ERROR" | "WARNING";
@@ -1829,6 +1869,35 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    CreditNoteResource_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description El resultado de la revisión. `valid` es falso si algún hallazgo es `ERROR`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentValidation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     CreditNoteResource_get: {
         parameters: {
             query?: never;
@@ -2081,6 +2150,35 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    DebitNoteResource_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebitNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description El resultado de la revisión. `valid` es falso si algún hallazgo es `ERROR`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentValidation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     DebitNoteResource_get: {
         parameters: {
             query?: never;
@@ -2311,7 +2409,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InvoiceValidation"];
+                    "application/json": components["schemas"]["DocumentValidation"];
                 };
             };
             400: components["responses"]["BadRequest"];

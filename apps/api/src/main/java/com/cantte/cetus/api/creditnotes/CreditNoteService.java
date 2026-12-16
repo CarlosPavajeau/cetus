@@ -1,11 +1,16 @@
 package com.cantte.cetus.api.creditnotes;
 
 import com.cantte.cetus.api.documents.DocumentDrafts;
+import com.cantte.cetus.api.invoices.DocumentValidation;
+import com.cantte.cetus.api.invoices.DocumentValidation.Finding;
+import com.cantte.cetus.api.invoices.DocumentValidation.Severity;
+import com.cantte.cetus.api.invoices.InvoicePrevalidation;
 import com.cantte.cetus.api.invoices.InvoiceService;
 import com.cantte.cetus.domain.DomainException;
 import com.cantte.cetus.domain.calc.CalculationResult;
 import com.cantte.cetus.domain.calc.InvoiceCalculator;
 import com.cantte.cetus.domain.model.CreditNoteConcept;
+import com.cantte.cetus.domain.model.DocumentStatus;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.LineInput;
@@ -16,6 +21,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,6 +36,9 @@ public class CreditNoteService {
 
     @Inject
     DocumentDrafts drafts;
+
+    @Inject
+    InvoicePrevalidation prevalidation;
 
     @Transactional(Transactional.TxType.MANDATORY)
     public DocumentEntity create(UUID accountId, Environment environment, CreditNoteRequest request, String rawJson) {
@@ -55,6 +64,51 @@ public class CreditNoteService {
         return note;
     }
 
+    /**
+     * The checks of {@link #create}, every one of them, without locking the invoice, taking a number or storing
+     * anything.
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public DocumentValidation validate(UUID accountId, Environment environment, CreditNoteRequest request) {
+        List<Finding> findings = new ArrayList<>();
+        DocumentEntity invoice =
+                InvoicePrevalidation.correctedInvoice(accountId, environment, request, "credited", findings);
+        IssuerEntity issuer = invoice == null
+                ? null
+                : IssuerEntity.findForAccount(accountId, invoice.issuerId).orElseThrow();
+        if (issuer != null) {
+            prevalidation.readiness(accountId, environment, issuer, DocumentType.CREDIT_NOTE, findings);
+        }
+
+        CalculationResult calculation = null;
+        if (request.lines() != null && !request.lines().isEmpty()) {
+            calculation = InvoicePrevalidation.calculate(InvoiceService.toLines(request.lines()), findings);
+        } else if (request.concept() != CreditNoteConcept.CANCELLATION) {
+            InvoicePrevalidation.check(findings, "lines", null, () -> lines(request, invoice));
+        } else if (invoice != null) {
+            try {
+                calculation = calculator.recalculate(copiedLines(invoice));
+            } catch (DomainException e) {
+                findings.add(InvoicePrevalidation.error(e, "lines", null));
+            }
+        }
+
+        if (calculation != null && invoice != null && invoice.status == DocumentStatus.ACCEPTED) {
+            BigDecimal balance = DocumentEntity.creditableBalance(invoice);
+            if (calculation.totals().payableAmount().compareTo(balance) > 0) {
+                findings.add(Finding.of(
+                        "credit_note_exceeds_balance",
+                        Severity.ERROR,
+                        "The credit note totals " + calculation.totals().payableAmount() + " but only " + balance
+                                + " of the invoice is left to credit",
+                        "lines",
+                        null));
+            }
+        }
+        return DocumentValidation.of(
+                issuer == null ? null : issuer.id, InvoicePrevalidation.totals(calculation), findings);
+    }
+
     /** The lines sent, or, for a cancellation without lines, every line of the invoice. */
     private static List<LineInput> lines(CreditNoteRequest request, DocumentEntity invoice) {
         if (request.lines() != null && !request.lines().isEmpty()) {
@@ -65,6 +119,11 @@ public class CreditNoteService {
                     "credit_note_lines_required",
                     "Send the lines to credit; only a CANCELLATION can leave them out to credit the whole invoice");
         }
+        return copiedLines(invoice);
+    }
+
+    /** Every line of the invoice, as a cancellation without lines credits them. */
+    private static List<LineInput> copiedLines(DocumentEntity invoice) {
         return invoice.lines.stream().map(line -> copy(line, invoice)).toList();
     }
 

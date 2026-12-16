@@ -54,9 +54,9 @@ public final class IssuedDocuments {
         return new Issuer(issuerId, key);
     }
 
-    /** Creates an invoice through the API, still RECEIVED; returns its id. */
-    public static UUID invoice(Issuer issuer) {
-        Map<String, Object> invoice = Map.of(
+    /** The body of the invoice {@link #invoice} creates. */
+    public static Map<String, Object> invoiceBody(Issuer issuer) {
+        return Map.of(
                 "issuerId", issuer.id(),
                 "customer",
                         Map.of(
@@ -77,9 +77,13 @@ public final class IssuedDocuments {
                                 100000,
                                 "taxes",
                                 List.of(Map.of("type", "IVA", "percent", 19)))));
+    }
+
+    /** Creates an invoice through the API, still RECEIVED; returns its id. */
+    public static UUID invoice(Issuer issuer) {
         String id = api(issuer.apiKey())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
-                .body(invoice)
+                .body(invoiceBody(issuer))
                 .post("/v1/invoices")
                 .then()
                 .statusCode(202)

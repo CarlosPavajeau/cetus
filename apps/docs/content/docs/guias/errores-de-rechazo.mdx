@@ -58,22 +58,29 @@ con todo lo que encontró, no solo lo primero:
 - `code` es, en un `ERROR`, el código que respondería `POST /v1/invoices`; en un `WARNING`, el de la regla
   de la DIAN que solo notificaría, como `CAK55`.
 - `field` es el campo de la petición, con el índice de la línea. Es nulo cuando el dato no viaja en la
-  petición, como en los hallazgos del emisor, su numeración o los créditos de la cuenta.
+  petición, como en los hallazgos del emisor, su numeración, los créditos de la cuenta o el límite del sandbox.
 - `dianRule` es la regla de la DIAN que ese error evita (`FAW01`, `FAD15a`, `FAV05`, `FAX14`, `FAN03`,
   `FAK09`, `CDG01`, `CAK55`), y `fixHint` su pista. Los dos son nulos para lo que es solo de Cetus, como la
   preparación del emisor o el dígito de verificación.
 - `severity` es `ERROR` si la emisión se rechazaría; `WARNING` si la DIAN solo notificaría, como
   [`CAK55`](/errores#cak55) cuando el cliente no tiene correo. `valid` es verdadero si no hay ningún `ERROR`.
 - También revisa que el emisor pueda emitir: su estado, el software y el certificado, un rango de numeración
-  vigente, la clave técnica en producción y los créditos de la cuenta.
+  vigente, la clave técnica y los créditos de la cuenta en producción, y el límite diario en el sandbox
+  ([`sandbox_daily_limit`](/errores#sandbox_daily_limit)).
 - `totals` son los totales que tendría la factura, o `null` si alguna línea no es válida.
 
 Un cuerpo mal formado responde `400`, como en la emisión.
 
 La DIAN no ofrece un servicio para validar sin emitir, así que Cetus revisa las reglas que puede comprobar
 antes de enviar: las de esta página que dependen de la petición. Una factura válida aquí todavía puede tener
-rechazos que solo la DIAN detecta, como [`FAK26`](/errores#fak26) o los de los datos del emisor. Por ahora
-valida facturas; las notas crédito y débito llegarán después.
+rechazos que solo la DIAN detecta, como [`FAK26`](/errores#fak26) o los de los datos del emisor.
+
+Las notas tienen su propia validación: `POST /v1/credit-notes/validate` y `POST /v1/debit-notes/validate`
+reciben el mismo cuerpo que su emisión y responden igual. Revisan la factura que corrigen (que exista,
+`not_found`, y que la DIAN la haya aceptado, `invoice_not_accepted`), que el emisor tenga un rango vigente para
+el tipo de nota, las líneas y, en una nota crédito, que no supere lo que le queda por acreditar a la factura
+(`credit_note_exceeds_balance`). Una anulación sin líneas se revisa con las de la factura. No bloquean la
+factura, así que una nota emitida en paralelo puede cambiar ese saldo.
 
 ## Los más frecuentes
 

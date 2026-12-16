@@ -96,7 +96,25 @@ class CrossAccountIsolationTest {
                         .anyMatch(each -> !each.getValue().equals(own.jsonPath().get(each.getKey())));
     }
 
+    /**
+     * The call, sent again after the wait a {@code rate_limited} answer asks for: the matrix calls faster than an API
+     * key's burst allows, and the limit is not what it checks.
+     */
     private static Response send(Entry entry, Tenant caller, Call call) {
+        Response response = sendOnce(entry, caller, call);
+        for (int attempt = 0; attempt < 3 && "rate_limited".equals(code(response)); attempt++) {
+            try {
+                Thread.sleep(Long.parseLong(response.header("Retry-After")) * 1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+            response = sendOnce(entry, caller, call);
+        }
+        return response;
+    }
+
+    private static Response sendOnce(Entry entry, Tenant caller, Call call) {
         RequestSpecification request = entry.caller() == Caller.API_KEY
                 ? given().header("Authorization", "Bearer " + caller.apiKey()).contentType(ContentType.JSON)
                 : caller.user().request().queryParam("environment", "TEST");

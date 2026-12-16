@@ -120,6 +120,10 @@ final class CrossAccountMatrix {
                 (self, target) -> Call.to("/v1/credit-notes").body(note(target.invoiceId(), "PARTIAL_RETURN")),
                 NOT_FOUND);
         api.add(
+                "POST /v1/credit-notes/validate",
+                (self, target) -> Call.to("/v1/credit-notes/validate").body(note(target.invoiceId(), "PARTIAL_RETURN")),
+                new Expect(200, null, Map.of("findings[0].code", "not_found", "valid", false)));
+        api.add(
                 "GET /v1/credit-notes/{id}",
                 (self, target) -> Call.to("/v1/credit-notes/" + target.creditNoteId()),
                 NOT_FOUND);
@@ -131,6 +135,10 @@ final class CrossAccountMatrix {
                 "POST /v1/debit-notes",
                 (self, target) -> Call.to("/v1/debit-notes").body(note(target.invoiceId(), "INTEREST")),
                 NOT_FOUND);
+        api.add(
+                "POST /v1/debit-notes/validate",
+                (self, target) -> Call.to("/v1/debit-notes/validate").body(note(target.invoiceId(), "INTEREST")),
+                new Expect(200, null, Map.of("findings[0].code", "not_found", "valid", false)));
         api.add(
                 "GET /v1/debit-notes/{id}",
                 (self, target) -> Call.to("/v1/debit-notes/" + target.debitNoteId()),

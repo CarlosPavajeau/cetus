@@ -29,6 +29,30 @@ class OpenApiFilterTest {
     }
 
     @Test
+    void membersThatReferToASchemaAcceptNullWhenNullable() {
+        Map<String, Map<String, Object>> schemas = spec().getMap("components.schemas");
+        Set<String> nullable = new TreeSet<>();
+        schemas.forEach((name, schema) -> {
+            if (schema.get("properties") instanceof Map<?, ?> properties) {
+                properties.forEach((member, property) -> {
+                    Map<?, ?> fields = (Map<?, ?>) property;
+                    if (fields.get("anyOf") instanceof List<?> anyOf && anyOf.contains(Map.of("type", "null"))) {
+                        nullable.add(name + "." + member);
+                        // A type that leaves null out refuses it whatever anyOf says.
+                        if (fields.get("type") != null) {
+                            assertThat(fields.get("type"))
+                                    .as(name + "." + member)
+                                    .asInstanceOf(LIST)
+                                    .contains("null");
+                        }
+                    }
+                });
+            }
+        });
+        assertThat(nullable).contains("DocumentValidation.totals", "ValidationFinding.fixHint", "DianRule.fixHint");
+    }
+
+    @Test
     void problemMembersLeftOutWhenEmptyStayOptional() {
         assertThat(required(spec(), "ProblemDetail"))
                 .containsExactlyInAnyOrder("type", "title", "status", "instance", "code");
