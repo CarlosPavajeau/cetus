@@ -3757,7 +3757,10 @@
           },
           "totals": {
             "description": "Totales que tendría el documento. Nulos si alguna línea no es válida o no hay líneas que calcular.",
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Totals"
@@ -4911,7 +4914,10 @@
           },
           "fixHint": {
             "description": "Cómo corregirlo. Nulo si la regla de la DIAN no tiene pista.",
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FixHint"

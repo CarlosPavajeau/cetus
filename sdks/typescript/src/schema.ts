@@ -984,7 +984,7 @@ export interface components {
             /** @description Emisor con el que se revisó. Nulo si no se pudo determinar. */
             issuerId: ((string | components["schemas"]["UUID"] | null) | null) | components["schemas"]["UUID"] | null;
             /** @description Totales que tendría el documento. Nulos si alguna línea no es válida o no hay líneas que calcular. */
-            totals: components["schemas"]["Totals"] | null;
+            totals: ((components["schemas"]["Totals"] | null) | null) | components["schemas"]["Totals"] | null;
             /** @description Todo lo que Cetus encontró, no solo lo primero. Vacío si no hay nada que corregir. */
             findings: components["schemas"]["ValidationFinding"][];
         };
@@ -1517,7 +1517,7 @@ export interface components {
              */
             dianRule: string | null;
             /** @description Cómo corregirlo. Nulo si la regla de la DIAN no tiene pista. */
-            fixHint: components["schemas"]["FixHint"] | null;
+            fixHint: ((components["schemas"]["FixHint"] | null) | null) | components["schemas"]["FixHint"] | null;
         };
         /**
          * @description `ERROR` impide emitir el documento; `WARNING` no.
