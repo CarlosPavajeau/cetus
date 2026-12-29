@@ -1,20 +1,18 @@
 # Findings accepted after analysis. Every entry says why and expires: once past expired_at, the finding fails
 # the scan again and has to be fixed or re-analysed. Paths are relative to the repository root.
 vulnerabilities:
-  - id: CVE-2026-102554
-    paths:
-      - apps/api/gradle.lockfile
-      - apps/worker/gradle.lockfile
-      - lint/architecture/gradle.lockfile
-    statement: >-
-      Guava 33.6.0-jre comes with Quarkus. The DoS needs Guava to deserialize attacker-controlled data, which
-      neither service does; lint/architecture only resolves the API's classpath to check it and ships nothing.
-      Fixed in 33.7.2: move to it with the next Quarkus upgrade.
-    expired_at: 2026-12-17
-  - id: CVE-2026-116576
+  - id: CVE-2026-145164
     paths:
       - pnpm-lock.yaml
     statement: >-
-      systeminformation comes with the shadcn CLI (via @dotenvx/dotenvx), which the console lists as a
-      dependency for its stylesheet and never runs in production. Fixed in 5.33.16: take it once it is 7 days old.
-    expired_at: 2026-12-17
+      domutils 3 comes with html-to-text (via @react-email/render), which turns the console's own email templates
+      into plain text. The DoS is in getFeed(), which parses RSS and Atom feeds and html-to-text never calls. Fixed
+      only in domutils 4, which htmlparser2 supports from version 12: move to it when html-to-text does.
+    expired_at: 2027-01-29
+  - id: CVE-2026-145165
+    paths:
+      - pnpm-lock.yaml
+    statement: >-
+      Same domutils 3 as CVE-2026-145164. The DoS is in removeSubsets(), reached through css-select or cheerio,
+      which html-to-text does not use.
+    expired_at: 2027-01-29
