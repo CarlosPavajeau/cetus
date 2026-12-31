@@ -65,6 +65,43 @@ factura, no recibes el webhook `document.delivery_failed`: se entiende que le da
 
 Cada tiquete consume un crédito, igual que una factura.
 
+## Corregir o anular un tiquete
+
+Un tiquete aceptado no se borra: se corrige con una **nota de ajuste**, que es para el tiquete lo que la nota crédito
+para la factura. Con `POST /v1/pos-adjustment-notes` y sin `lines`, una anulación acredita el tiquete completo:
+
+```bash
+curl https://cetus-api.cantte.com/v1/pos-adjustment-notes \
+  -H "Authorization: Bearer $CETUS_API_KEY" \
+  -H "Idempotency-Key: devolucion-2041" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "posTicketId": "0199f6b0-0a2e-7d41-8c3f-5e6a7b8c9d02",
+    "concept": "CANCELLATION",
+    "description": "El cliente devolvió la compra"
+  }'
+```
+
+Para una devolución parcial o una rebaja, envía en `lines` solo lo que se acredita.
+
+| `concept`          | Cuándo usarlo                                   |
+| ------------------ | ----------------------------------------------- |
+| `PARTIAL_RETURN`   | El comprador devolvió una parte de la compra.   |
+| `CANCELLATION`     | La venta se anula completa.                     |
+| `REBATE`           | Un descuento parcial o total después de vender. |
+| `PRICE_ADJUSTMENT` | El precio cobrado era mayor que el correcto.    |
+| `OTHER`            | Cualquier otro motivo.                          |
+
+- El tiquete debe estar `ACCEPTED`, y la suma de sus notas no puede superar su total. Una nota rechazada libera su
+  valor.
+- La moneda, el comprador y el pago se toman del tiquete.
+- Las notas consumen un crédito, pero nunca se bloquean por falta de créditos.
+- El resultado llega con `GET /v1/pos-adjustment-notes/{id}` o los webhooks `pos_adjustment_note.accepted`,
+  `pos_adjustment_note.rejected` y `pos_adjustment_note.failed`.
+
+En el sandbox, el emisor de ejemplo numera estas notas con el prefijo `NAPS`. Las notas sobre tiquetes al comprador
+`1000000005` se rechazan con la regla `NABF03`, para que pruebes ese caso.
+
 ## Fuera del sandbox
 
 La DIAN registra el software del documento POS **aparte** del de facturación, con su propio Software ID, PIN y
@@ -78,7 +115,7 @@ set de pruebas, y los tiquetes se numeran con un rango autorizado propio. Sin es
 
 ## Lo que todavía no está disponible
 
-- Notas de ajuste para corregir o anular un tiquete.
+- Notas de ajuste de tipo débito, que aumentan el valor de un tiquete. Si cobraste de menos, anúlalo y emite otro.
 - El PDF en formato de recibo para impresora térmica: el PDF actual es tamaño carta.
 - Contingencia.
 - Respuesta síncrona: la validación ocurre en segundo plano, en unos segundos.

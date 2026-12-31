@@ -1,7 +1,7 @@
 package com.cantte.cetus.api.invoices;
 
-import com.cantte.cetus.api.documents.CorrectionRequest;
 import com.cantte.cetus.api.documents.DocumentDrafts;
+import com.cantte.cetus.api.documents.InvoiceCorrectionRequest;
 import com.cantte.cetus.api.invoices.DocumentValidation.Finding;
 import com.cantte.cetus.api.invoices.DocumentValidation.Severity;
 import com.cantte.cetus.credits.CreditLedger;
@@ -74,7 +74,11 @@ public class InvoicePrevalidation {
      * still returned, so the rest of the note can be checked against it.
      */
     public static DocumentEntity correctedInvoice(
-            UUID accountId, Environment environment, CorrectionRequest request, String verb, List<Finding> findings) {
+            UUID accountId,
+            Environment environment,
+            InvoiceCorrectionRequest request,
+            String verb,
+            List<Finding> findings) {
         DocumentEntity invoice = DocumentEntity.findForAccount(accountId, request.invoiceId(), environment)
                 .filter(doc -> doc.documentType == DocumentType.INVOICE)
                 .orElse(null);

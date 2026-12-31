@@ -49,6 +49,7 @@ public record TwoAccounts(Tenant a, Tenant b) {
             UUID creditNoteId,
             UUID debitNoteId,
             UUID posTicketId,
+            UUID posAdjustmentNoteId,
             UUID batchId,
             UUID exportId,
             UUID endpointId,
@@ -78,6 +79,7 @@ public record TwoAccounts(Tenant a, Tenant b) {
                     creditNoteId.toString(),
                     debitNoteId.toString(),
                     posTicketId.toString(),
+                    posAdjustmentNoteId.toString(),
                     batchId.toString(),
                     exportId.toString(),
                     endpointId.toString(),
@@ -138,6 +140,8 @@ public record TwoAccounts(Tenant a, Tenant b) {
         accept(debitNoteId, "nd.xml");
         UUID posTicketId = posTicket(user, issuerId, apiKey);
         accept(posTicketId, "ds.xml");
+        UUID posAdjustmentNoteId = posAdjustmentNote(user, issuerId, apiKey, posTicketId);
+        accept(posAdjustmentNoteId, "ncs.xml");
 
         UUID batchId = UUID.fromString(user.request()
                 .header("Idempotency-Key", UUID.randomUUID().toString())
@@ -261,6 +265,7 @@ public record TwoAccounts(Tenant a, Tenant b) {
                 creditNoteId,
                 debitNoteId,
                 posTicketId,
+                posAdjustmentNoteId,
                 batchId,
                 exportId,
                 endpointId,
@@ -312,6 +317,35 @@ public record TwoAccounts(Tenant a, Tenant b) {
                 .statusCode(202)
                 .extract()
                 .path("id"));
+    }
+
+    /** A note that takes part of the ticket, from the range of its type, which needs no resolution. */
+    private static UUID posAdjustmentNote(ConsoleUser user, UUID issuerId, String apiKey, UUID ticketId) {
+        user.request()
+                .body(Map.of("documentType", "POS_ADJUSTMENT_NOTE", "prefix", "NAP", "from", 1, "to", 9999))
+                .post("/console/issuers/" + issuerId + "/numbering-ranges")
+                .then()
+                .statusCode(200);
+        return UUID.fromString(api(apiKey)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .body(posAdjustmentNoteRequest(ticketId))
+                .post("/v1/pos-adjustment-notes")
+                .then()
+                .statusCode(202)
+                .extract()
+                .path("id"));
+    }
+
+    public static Map<String, Object> posAdjustmentNoteRequest(UUID ticketId) {
+        return Map.of(
+                "posTicketId",
+                ticketId.toString(),
+                "concept",
+                "REBATE",
+                "description",
+                "Rebaja",
+                "lines",
+                List.of(Map.of("itemCode", "SKU-1", "description", "Café", "quantity", 1, "unitPrice", 100)));
     }
 
     public static Map<String, Object> posTicketRequest(UUID issuerId) {

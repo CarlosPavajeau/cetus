@@ -125,9 +125,8 @@ public class DocumentDrafts {
      * account and environment and be accepted by the DIAN.
      */
     public DocumentEntity lockCorrectedInvoice(
-            UUID accountId, Environment environment, CorrectionRequest request, String verb) {
-        DocumentEntity invoice = DocumentEntity.lockForAccount(accountId, request.invoiceId(), environment)
-                .filter(doc -> doc.documentType == DocumentType.INVOICE)
+            UUID accountId, Environment environment, InvoiceCorrectionRequest request, String verb) {
+        DocumentEntity invoice = lockCorrected(accountId, environment, DocumentType.INVOICE, request.invoiceId())
                 .orElseThrow(() -> new NotFoundException("Invoice not found"));
         if (invoice.status != DocumentStatus.ACCEPTED) {
             throw new DomainException(
@@ -135,6 +134,23 @@ public class DocumentDrafts {
                     "Only invoices accepted by the DIAN can be " + verb + "; this one is " + invoice.status);
         }
         return invoice;
+    }
+
+    /** The ticket an adjustment note points at, under the rules of {@link #lockCorrectedInvoice}. */
+    public DocumentEntity lockCorrectedTicket(UUID accountId, Environment environment, UUID ticketId) {
+        DocumentEntity ticket = lockCorrected(accountId, environment, DocumentType.POS_TICKET, ticketId)
+                .orElseThrow(() -> new NotFoundException("POS ticket not found"));
+        if (ticket.status != DocumentStatus.ACCEPTED) {
+            throw new DomainException(
+                    "pos_ticket_not_accepted",
+                    "Only POS tickets accepted by the DIAN can be adjusted; this one is " + ticket.status);
+        }
+        return ticket;
+    }
+
+    private static Optional<DocumentEntity> lockCorrected(
+            UUID accountId, Environment environment, DocumentType type, UUID id) {
+        return DocumentEntity.lockForAccount(accountId, id, environment).filter(doc -> doc.documentType == type);
     }
 
     /**
@@ -182,16 +198,16 @@ public class DocumentDrafts {
                 .increment());
     }
 
-    /** Links the note to the invoice it corrects, taking its currency, customer and payment, and submits it. */
+    /** Links the note to the invoice or ticket it corrects, taking its currency, customer and payment, and submits it. */
     @Transactional(Transactional.TxType.MANDATORY)
     public void submitCorrection(
-            DocumentEntity note, DocumentEntity invoice, CorrectionRequest request, String rawJson) {
-        note.referencedDocumentId = invoice.id;
+            DocumentEntity note, DocumentEntity corrected, CorrectionRequest request, String rawJson) {
+        note.referencedDocumentId = corrected.id;
         note.correctionConcept = request.concept().name();
         note.correctionDescription = request.description();
-        note.currency = invoice.currency;
-        note.customer = invoice.customer;
-        note.payment = invoice.payment;
+        note.currency = corrected.currency;
+        note.customer = corrected.customer;
+        note.payment = corrected.payment;
         note.notes = request.notes() == null ? List.of() : List.copyOf(request.notes());
         note.requestPayload = rawJson;
         note.externalReference = request.externalReference();

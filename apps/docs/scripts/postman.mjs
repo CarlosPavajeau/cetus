@@ -42,6 +42,7 @@ collection.auth = {
 const ID_VARIABLES = {
     Facturas: "invoiceId",
     "Tiquetes POS": "posTicketId",
+    "Notas de ajuste POS": "posAdjustmentNoteId",
     "Notas crédito": "creditNoteId",
     "Notas débito": "debitNoteId",
     Emisores: "issuerId",

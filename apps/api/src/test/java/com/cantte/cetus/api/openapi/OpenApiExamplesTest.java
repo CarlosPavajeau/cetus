@@ -11,6 +11,8 @@ import com.cantte.cetus.api.debitnotes.DebitNoteRequest;
 import com.cantte.cetus.api.error.ProblemDetail;
 import com.cantte.cetus.api.invoices.InvoiceRequest;
 import com.cantte.cetus.api.invoices.InvoiceResponse;
+import com.cantte.cetus.api.pos.PosAdjustmentNoteRequest;
+import com.cantte.cetus.api.pos.PosAdjustmentNoteResponse;
 import com.cantte.cetus.api.pos.PosTicketRequest;
 import com.cantte.cetus.api.pos.PosTicketResponse;
 import com.cantte.cetus.api.support.ConsoleFixtures;
@@ -40,6 +42,9 @@ class OpenApiExamplesTest {
             Map.entry("IdentifiedPosTicket", PosTicketRequest.class),
             Map.entry("PosTicketReceived", PosTicketResponse.class),
             Map.entry("PosTicketAccepted", PosTicketResponse.class),
+            Map.entry("CancellationPosAdjustmentNote", PosAdjustmentNoteRequest.class),
+            Map.entry("PartialReturnPosAdjustmentNote", PosAdjustmentNoteRequest.class),
+            Map.entry("PosAdjustmentNoteReceived", PosAdjustmentNoteResponse.class),
             Map.entry("Product", ProductRequest.class),
             Map.entry("Customer", InvoiceRequest.Customer.class),
             Map.entry("InvoiceReceived", InvoiceResponse.class),

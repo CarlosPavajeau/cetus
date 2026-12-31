@@ -272,6 +272,21 @@ rechazó, emite una nueva. Ver [Notas crédito y débito](/guias/notas-credito-y
 **422.** La nota crédito supera lo que queda por acreditar de la factura. Consulta `balance` en
 `GET /v1/invoices/{id}` y ajusta las líneas.
 
+#### `pos_ticket_not_accepted`
+
+**422.** El tiquete POS que corriges no está `ACCEPTED`. Solo se ajusta un tiquete aceptado; si la DIAN lo rechazó,
+emite uno nuevo. Ver [Corregir o anular un tiquete](/guias/tiquete-pos#corregir-o-anular-un-tiquete).
+
+#### `adjustment_note_exceeds_balance`
+
+**422.** La nota de ajuste supera lo que queda por acreditar del tiquete: su total menos las notas que ya tiene. El
+mensaje trae el saldo; ajusta las líneas.
+
+#### `adjustment_note_lines_required`
+
+**422.** Solo una anulación (`CANCELLATION`) puede omitir las líneas de una nota de ajuste. Con otro concepto, envía
+las líneas que se acreditan.
+
 #### `credit_note_lines_required`
 
 **422.** Solo una anulación (`CANCELLATION`) puede omitir las líneas. Con otro concepto, envía las líneas que

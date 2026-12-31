@@ -1,12 +1,9 @@
 package com.cantte.cetus.api.documents;
 
 import java.util.List;
-import java.util.UUID;
 
-/** What credit and debit note requests share: the invoice they correct and why. */
+/** What every note request shares: why it corrects a document and what goes with it. */
 public interface CorrectionRequest {
-
-    UUID invoiceId();
 
     Enum<?> concept();
 
