@@ -134,10 +134,15 @@ La DIAN registra el software del documento POS **aparte** del de facturación, c
 set de pruebas, y los tiquetes se numeran con un rango autorizado propio. Sin ese software, la API responde
 `422` con `issuer_missing_pos_software`; tus facturas siguen emitiéndose.
 
-<Callout type="warn">
-    La consola **todavía no permite guardar** el software POS ni configurar su rango, así que hoy
-    los tiquetes solo se pueden emitir en el sandbox.
-</Callout>
+1. Configura el emisor para facturar, con su certificado: los tiquetes se firman con el mismo.
+2. En la página del emisor, en **Tiquetes POS**, pulsa **Configurar software POS** y copia el Software ID, el PIN y, en
+   habilitación, el TestSetId que te da la DIAN para el documento POS.
+3. Pulsa **Rango POS** y copia la resolución de numeración de los tiquetes. No necesita clave técnica.
+
+En habilitación, la misma sección muestra cuántos tiquetes del set de pruebas aceptó la DIAN. Al pasar el emisor a
+producción, el software POS lo acompaña si su set ya fue aceptado; si no, lo configuras después en el emisor de
+producción. Cetus no compara el rango POS con el registro de la DIAN, como sí hace con el de facturas: revisa bien
+los datos antes de guardarlo.
 
 ## Lo que todavía no está disponible
 

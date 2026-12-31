@@ -4377,6 +4377,9 @@ export interface components {
             certificate: components["schemas"]["CertificateView"] | null;
             ranges: components["schemas"]["NumberingRangeView"][];
             testSet: components["schemas"]["TestSetProgressView"] | null;
+            /** @description The software the DIAN registered for POS tickets */
+            posSoftware: ((components["schemas"]["SoftwareView"] | null) | null) | components["schemas"]["SoftwareView"] | null;
+            posTestSet: components["schemas"]["TestSetProgressView"] | null;
         };
         /** @enum {string} */
         IssuerGap: "SOFTWARE_MISSING" | "CERTIFICATE_MISSING" | "CERTIFICATE_EXPIRED" | "INVOICE_RANGE_MISSING" | "INVOICE_RANGE_UNVERIFIED";
@@ -5329,10 +5332,14 @@ export interface components {
              */
             expYear: number;
         };
+        /** @enum {string} */
+        SoftwarePurpose: "INVOICING" | "POS";
         SoftwareRequest: {
             softwareId: string;
             pin: string;
             testSetId?: string;
+            /** @description What the DIAN registered the software for; INVOICING when it is not said */
+            purpose?: components["schemas"]["SoftwarePurpose"];
         };
         SoftwareView: {
             softwareId: string;

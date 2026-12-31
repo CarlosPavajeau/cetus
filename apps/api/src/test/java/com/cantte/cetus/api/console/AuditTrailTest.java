@@ -116,7 +116,8 @@ class AuditTrailTest {
 
         assertThat(data(entries.get(1)))
                 .isEqualTo(Map.of("nit", "900123456", "environment", "TEST", "personType", "LEGAL_ENTITY"));
-        assertThat(data(entries.get(2))).isEqualTo(Map.of("softwareId", SOFTWARE_ID, "hasTestSet", true));
+        assertThat(data(entries.get(2)))
+                .isEqualTo(Map.of("softwareId", SOFTWARE_ID, "purpose", "INVOICING", "hasTestSet", true));
         assertThat(data(entries.get(3)))
                 .containsOnlyKeys("certificateId", "subject", "serialNumber", "validTo", "fingerprintSha256")
                 .containsEntry("subject", "CN=Cetus Test Signer,O=Cantte,C=CO")

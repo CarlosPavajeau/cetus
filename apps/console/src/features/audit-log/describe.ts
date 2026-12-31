@@ -79,7 +79,7 @@ export function describeEntry(entry: Pick<AuditEntry, "action" | "data">): strin
         ? `Cambió ${data.fields.map((field) => label(issuerFieldLabel, field)).join(", ")}`
         : "";
     case "SOFTWARE_CREDENTIALS_SET":
-      return `Software ${text(data.softwareId)}${data.hasTestSet ? " · con set de pruebas" : ""}`;
+      return `Software ${data.purpose === "POS" ? "POS " : ""}${text(data.softwareId)}${data.hasTestSet ? " · con set de pruebas" : ""}`;
     case "CERTIFICATE_UPLOADED":
       return data.validTo
         ? `${text(data.subject)} · vence el ${dayFormat.format(new Date(text(data.validTo)))}`

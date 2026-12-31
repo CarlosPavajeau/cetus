@@ -169,3 +169,50 @@ test("credit and debit note ranges are added from the issuer page", async ({
   await dialog.getByRole("button", { name: "Agregar rango" }).click();
   await expect(page.getByRole("row", { name: /Nota débito\s*ND/ })).toBeVisible();
 });
+
+test("the POS software and range are set up from the issuer page", async ({
+  page,
+  organization,
+}) => {
+  const id = await onboardIssuer(organization, "900123456", "Tienda SAS");
+  const posSoftware = { softwareId: crypto.randomUUID(), testSetId: crypto.randomUUID() };
+
+  await open(page, `/issuers/${id}`);
+  const pos = page.getByRole("region", { name: "Tiquetes POS" });
+  await expect(pos.getByText(/falta el software POS y un rango de tiquetes/)).toBeVisible();
+
+  await pos.getByRole("button", { name: "Configurar software POS" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Software ID").fill(posSoftware.softwareId);
+  await dialog.getByLabel(/TestSetId/).fill(posSoftware.testSetId);
+  await dialog.getByRole("button", { name: "Guardar software" }).click();
+  await expect(dialog.getByText("Escribe el PIN del software.")).toBeVisible();
+  await dialog.getByLabel("PIN del software").fill("54321");
+  await dialog.getByRole("button", { name: "Guardar software" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(pos.getByText(posSoftware.softwareId)).toBeVisible();
+  await expect(pos.getByTestId("pos-test-set-progress").getByText("Tiquetes POS")).toBeVisible();
+  // The invoicing software stays as it was.
+  await expect(
+    page.getByRole("region", { name: "Configuración DIAN" }).getByText(testSoftware.softwareId),
+  ).toBeVisible();
+
+  await pos.getByRole("button", { name: "Rango POS" }).click();
+  await dialog.getByLabel("Número de resolución").fill("18760000002");
+  await dialog.getByLabel("Prefijo").fill("epos");
+  await dialog.getByLabel("Desde", { exact: true }).fill("1");
+  await dialog.getByLabel("Hasta", { exact: true }).fill("5000");
+  const pick = async (date: string, year: string) => {
+    await dialog.getByLabel(date).click();
+    await page.getByRole("combobox", { name: "Elegir el año" }).selectOption(year);
+    await page.getByRole("grid").getByRole("button").filter({ hasText: /^15$/ }).click();
+    await expect(page.getByRole("grid")).toHaveCount(0);
+  };
+  await pick("Fecha de la resolución", "2026");
+  await pick("Vigente desde", "2026");
+  await pick("Vigente hasta", "2040");
+  await dialog.getByRole("button", { name: "Agregar rango" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /Tiquete POS\s*EPOS/ })).toBeVisible();
+  await expect(pos.getByText(/Listo para emitir tiquetes POS/)).toBeVisible();
+});
