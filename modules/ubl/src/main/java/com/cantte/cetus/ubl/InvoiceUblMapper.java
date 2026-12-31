@@ -35,7 +35,7 @@ public final class InvoiceUblMapper {
         ubl.issueDate = DianTime.date(invoice.issueDate());
         ubl.issueTime = DianTime.time(invoice.issueTime());
         ubl.dueDate = invoice.dueDate() == null ? null : DianTime.date(invoice.dueDate());
-        ubl.invoiceTypeCode = "01";
+        ubl.invoiceTypeCode = DianCodes.INVOICE_TYPE;
         ubl.notes.addAll(invoice.notes());
         ubl.documentCurrencyCode = currency;
         ubl.lineCountNumeric = calc.lines().size();
