@@ -16,6 +16,13 @@ public final class DianCodes {
     /** InvoiceTypeCode of a POS ticket (table 16.3 of the equivalent document's annex). */
     public static final String POS_TICKET_TYPE = "20";
 
+    public static final String POS_ADJUSTMENT_NOTE_PROFILE =
+            "DIAN 2.1: Nota de ajuste crédito al documento equivalente";
+    /** CreditNoteTypeCode of a credit adjustment note (table 16.3 of the equivalent document's annex). */
+    public static final String POS_ADJUSTMENT_NOTE_TYPE = "94";
+    /** Adjustment note that references a POS ticket (table 16.4.2 of the equivalent document's annex). */
+    public static final String POS_ADJUSTMENT_NOTE_CUSTOMIZATION = "20";
+
     public static final String CREDIT_NOTE_PROFILE = "DIAN 2.1: Nota Crédito de Factura Electrónica de Venta";
     /** Credit note that references an electronic invoice (annex table 13.1.5.2). */
     public static final String CREDIT_NOTE_CUSTOMIZATION = "20";

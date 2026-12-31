@@ -99,6 +99,21 @@ class UblSchemaValidationTest {
     }
 
     @Test
+    void signedPosAdjustmentNoteIsValidAgainstUblSchema() throws Exception {
+        Optional<Path> creditNoteXsd = findByName("UBL-CreditNote-2.1.xsd");
+        assumeTrue(creditNoteXsd.isPresent(), "UBL-CreditNote-2.1.xsd not found in src/main/xsd");
+
+        byte[] xml = XmlSupport.serialize(PosAdjustmentNoteUblMapperTest.signed());
+        Files.createDirectories(OUTPUT);
+        Files.write(OUTPUT.resolve("sample-pos-adjustment-note-signed.xml"), xml);
+
+        List<String> errors = validate(creditNoteXsd.get(), new StreamSource(new ByteArrayInputStream(xml)));
+        assertThat(errors)
+                .as("XSD errors, see build/ubl/sample-pos-adjustment-note-signed.xml")
+                .isEmpty();
+    }
+
+    @Test
     void creditNoteIsValidAgainstUblSchema() throws Exception {
         Optional<Path> creditNoteXsd = findByName("UBL-CreditNote-2.1.xsd");
         assumeTrue(creditNoteXsd.isPresent(), "UBL-CreditNote-2.1.xsd not found in src/main/xsd");
