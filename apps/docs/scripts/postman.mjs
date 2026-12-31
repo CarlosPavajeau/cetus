@@ -41,6 +41,7 @@ collection.auth = {
 // Each folder keeps the id its POST returns, so the requests that follow work without copying it by hand.
 const ID_VARIABLES = {
     Facturas: "invoiceId",
+    "Tiquetes POS": "posTicketId",
     "Notas crédito": "creditNoteId",
     "Notas débito": "debitNoteId",
     Emisores: "issuerId",

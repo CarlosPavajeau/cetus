@@ -1,0 +1,84 @@
+---
+title: Tiquete POS electrónico
+description: Emite por API el documento equivalente electrónico tiquete de máquina registradora con sistema P.O.S.
+---
+
+Con `POST /v1/pos-tickets` emites el **documento equivalente electrónico tiquete de máquina registradora con
+sistema P.O.S.**: Cetus lo numera, calcula su CUDE, lo firma y lo envía a la DIAN. Si dudas entre este
+documento y una factura, lee [Factura electrónica o documento POS](/guias/factura-o-documento-pos).
+
+## Pruébalo en el sandbox
+
+Con una llave `cetus_sandbox_` no necesitas configurar nada: el emisor de ejemplo ya tiene un rango de
+tiquetes con prefijo `POSS`.
+
+```bash
+curl https://cetus-api.cantte.com/v1/pos-tickets \
+  -H "Authorization: Bearer $CETUS_API_KEY" \
+  -H "Idempotency-Key: venta-2041" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "register": {
+      "plate": "CAJA-001",
+      "location": "Tienda Centro",
+      "cashier": "Ana Pérez",
+      "saleCode": "V-2041"
+    },
+    "payment": { "method": "CASH", "meansCode": "10" },
+    "lines": [
+      { "itemCode": "CAFE-500", "description": "Café molido 500 g", "quantity": 1, "unitPrice": 20000,
+        "taxes": [{ "type": "IVA", "percent": 19 }] }
+    ]
+  }'
+```
+
+La respuesta es `202` con estado `RECEIVED`. Consulta el resultado con `GET /v1/pos-tickets/{id}` o recibe el
+webhook `pos_ticket.accepted`, `pos_ticket.rejected` o `pos_ticket.failed`. El XML y el PDF se descargan con
+`GET /v1/pos-tickets/{id}/files/{file}`.
+
+## Los datos de la caja
+
+`register` es obligatorio. Cada campo va en una sola línea, de 1 a 100 caracteres.
+
+| Campo      | Qué es                               |
+| ---------- | ------------------------------------ |
+| `plate`    | Placa o serial de la caja.           |
+| `location` | Dónde está la caja.                  |
+| `cashier`  | Nombre del cajero.                   |
+| `type`     | Tipo de caja. Por defecto, `Caja`.   |
+| `saleCode` | El código de la venta en tu sistema. |
+
+Si tienes un programa de puntos, envía `buyerPoints` con los puntos acumulados del comprador; por defecto es 0.
+La respuesta trae `cude` y `qrUrl`, la dirección del código QR, para imprimirlos en tu recibo.
+
+## El comprador
+
+`customer` es opcional y tiene los mismos campos que en una factura. Sin él, el tiquete sale a
+"Consumidor Final" (`222222222222`). Si el comprador no tiene correo, la entrega queda omitida y, a diferencia de una
+factura, no recibes el webhook `document.delivery_failed`: se entiende que le das el tiquete en la caja. Con un
+`customer.email`, Cetus envía el documento a ese correo cuando la DIAN lo acepta.
+
+<Callout type="warn">
+    Un tiquete a "Consumidor Final" no le sirve al comprador para soportar costos, deducciones ni
+    IVA descontable. Si los necesita, identifícalo o emite una factura electrónica de venta.
+</Callout>
+
+Cada tiquete consume un crédito, igual que una factura.
+
+## Fuera del sandbox
+
+La DIAN registra el software del documento POS **aparte** del de facturación, con su propio Software ID, PIN y
+set de pruebas, y los tiquetes se numeran con un rango autorizado propio. Sin ese software, la API responde
+`422` con `issuer_missing_pos_software`; tus facturas siguen emitiéndose.
+
+<Callout type="warn">
+    La consola **todavía no permite guardar** el software POS ni configurar su rango, así que hoy
+    los tiquetes solo se pueden emitir en el sandbox.
+</Callout>
+
+## Lo que todavía no está disponible
+
+- Notas de ajuste para corregir o anular un tiquete.
+- El PDF en formato de recibo para impresora térmica: el PDF actual es tamaño carta.
+- Contingencia.
+- Respuesta síncrona: la validación ocurre en segundo plano, en unos segundos.

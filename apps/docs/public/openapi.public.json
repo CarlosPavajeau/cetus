@@ -30,6 +30,10 @@
       "description": "Aumentan el valor de una factura aceptada por la DIAN, por ejemplo con intereses o gastos."
     },
     {
+      "name": "Tiquetes POS",
+      "description": "El documento equivalente electrónico tiquete de máquina registradora con sistema P.O.S. Se numeran\ncon su propio rango y se emiten con el software POS del emisor.\n"
+    },
+    {
       "name": "Lotes de facturas",
       "description": "Hasta 1000 facturas de un mismo emisor en una sola petición. Se validan todas al recibirlas y se\nnumeran en el orden del lote. Cada ítem puede tomar del catálogo el adquiriente (por su\nidentificación) y las líneas (por el código del producto).\n"
     },
@@ -1352,6 +1356,195 @@
         ]
       }
     },
+    "/v1/pos-tickets": {
+      "post": {
+        "summary": "Crear un tiquete POS",
+        "description": "Valida la venta, le asigna el siguiente número del rango de tiquetes del emisor y la encola. Responde 202 con estado `RECEIVED`; Cetus firma el documento equivalente, lo envía a la DIAN y, si el comprador tiene correo, se lo entrega. Consulta el resultado con `GET /v1/pos-tickets/{id}` o con el webhook `pos_ticket.accepted`. Fuera del sandbox, el emisor necesita el software registrado ante la DIAN para el documento POS.",
+        "operationId": "PosTicketResource_create",
+        "tags": [
+          "Tiquetes POS"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "minimo": {
+                  "$ref": "#/components/examples/MinimalPosTicket"
+                },
+                "identificado": {
+                  "$ref": "#/components/examples/IdentifiedPosTicket"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PosTicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Tiquete recibido y encolado. Repetir la petición con la misma `Idempotency-Key` devuelve esta misma respuesta.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "examples": {
+                  "recibido": {
+                    "$ref": "#/components/examples/PosTicketReceived"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PosTicketResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/CreditsRefused"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/PosTicketRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyDocuments"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/pos-tickets/{id}": {
+      "get": {
+        "summary": "Consultar un tiquete POS",
+        "description": "El tiquete con su estado ante la DIAN y sus entregas al comprador.",
+        "operationId": "PosTicketResource_get",
+        "tags": [
+          "Tiquetes POS"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El tiquete.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "aceptado": {
+                    "$ref": "#/components/examples/PosTicketAccepted"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PosTicketResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/pos-tickets/{id}/files/{file}": {
+      "get": {
+        "summary": "Descargar un archivo del tiquete POS",
+        "description": "Una URL temporal para descargar el XML firmado, el PDF o el AttachedDocument del tiquete.",
+        "operationId": "PosTicketResource_file",
+        "tags": [
+          "Tiquetes POS"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DocumentFile"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La URL de descarga.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentFileResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/FileNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
     "/v1/products": {
       "get": {
         "summary": "Listar los productos",
@@ -1798,6 +1991,45 @@
           "email": "facturas@andina.example"
         }
       },
+      "IdentifiedPosTicket": {
+        "summary": "Tiquete con comprador identificado",
+        "value": {
+          "externalReference": "V-2042",
+          "customer": {
+            "personType": "NATURAL_PERSON",
+            "identificationType": "CITIZEN_ID",
+            "identificationNumber": "1020304050",
+            "legalName": "Carlos Gómez",
+            "email": "carlos@cliente.example"
+          },
+          "register": {
+            "plate": "CAJA-001",
+            "location": "Tienda Centro",
+            "cashier": "Ana Pérez",
+            "type": "Caja",
+            "saleCode": "V-2042"
+          },
+          "buyerPoints": 250,
+          "payment": {
+            "method": "CASH",
+            "meansCode": "49"
+          },
+          "lines": [
+            {
+              "itemCode": "CAFE-500",
+              "description": "Café molido 500 g",
+              "quantity": 2,
+              "unitPrice": 20000,
+              "taxes": [
+                {
+                  "type": "IVA",
+                  "percent": 19
+                }
+              ]
+            }
+          ]
+        }
+      },
       "InterestDebitNote": {
         "summary": "Intereses por mora",
         "value": {
@@ -2018,6 +2250,36 @@
           ]
         }
       },
+      "MinimalPosTicket": {
+        "summary": "Tiquete a consumidor final",
+        "description": "Sin `customer`: sale a \"Consumidor Final\". Sin `issuerId`: lo toma del único emisor que puede emitir\ncon la llave, como el emisor de ejemplo del sandbox.\n",
+        "value": {
+          "register": {
+            "plate": "CAJA-001",
+            "location": "Tienda Centro",
+            "cashier": "Ana Pérez",
+            "saleCode": "V-2041"
+          },
+          "payment": {
+            "method": "CASH",
+            "meansCode": "10"
+          },
+          "lines": [
+            {
+              "itemCode": "CAFE-500",
+              "description": "Café molido 500 g",
+              "quantity": 1,
+              "unitPrice": 20000,
+              "taxes": [
+                {
+                  "type": "IVA",
+                  "percent": 19
+                }
+              ]
+            }
+          ]
+        }
+      },
       "PartialReturnCreditNote": {
         "summary": "Devolución parcial",
         "value": {
@@ -2038,6 +2300,66 @@
               ]
             }
           ]
+        }
+      },
+      "PosTicketAccepted": {
+        "summary": "Tiquete aceptado",
+        "value": {
+          "id": "0199f6b0-0a2e-7d41-8c3f-5e6a7b8c9d02",
+          "environment": "SANDBOX",
+          "issuerId": "0199f6a2-5b1c-7c3e-9a51-2f8d4c6e7a10",
+          "number": "POSS1",
+          "status": "ACCEPTED",
+          "cude": "8bb918b19ba22a694f1da11c643b5e9de39adf60311cf179179e9b33381030bcd4c3c3f156c506ed5908f9276f5bd9b4",
+          "qrUrl": "https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=8bb918b19ba22a694f1da11c643b5e9de39adf60311cf179179e9b33381030bcd4c3c3f156c506ed5908f9276f5bd9b4",
+          "issueDate": "2026-12-31",
+          "currency": "COP",
+          "totals": {
+            "lineExtension": 20000,
+            "taxExclusive": 20000,
+            "taxInclusive": 23800,
+            "payable": 23800
+          },
+          "dian": {
+            "statusCode": "00",
+            "statusMessage": "Procesado Correctamente.",
+            "errors": [],
+            "rules": [],
+            "validatedAt": "2026-12-31T15:15:33.456Z"
+          },
+          "externalReference": null,
+          "createdAt": "2026-12-31T15:15:30.123Z",
+          "deliveries": []
+        }
+      },
+      "PosTicketReceived": {
+        "summary": "Tiquete recibido",
+        "value": {
+          "id": "0199f6b0-0a2e-7d41-8c3f-5e6a7b8c9d02",
+          "environment": "SANDBOX",
+          "issuerId": "0199f6a2-5b1c-7c3e-9a51-2f8d4c6e7a10",
+          "number": "POSS1",
+          "status": "RECEIVED",
+          "cude": null,
+          "qrUrl": null,
+          "issueDate": "2026-12-31",
+          "currency": "COP",
+          "totals": {
+            "lineExtension": 20000,
+            "taxExclusive": 20000,
+            "taxInclusive": 23800,
+            "payable": 23800
+          },
+          "dian": {
+            "statusCode": null,
+            "statusMessage": null,
+            "errors": [],
+            "rules": [],
+            "validatedAt": null
+          },
+          "externalReference": null,
+          "createdAt": "2026-12-31T15:15:30.123Z",
+          "deliveries": []
         }
       },
       "Product": {
@@ -2356,6 +2678,21 @@
       },
       "NotFound": {
         "description": "`not_found`: no existe en el ambiente de la llave. Un recurso de otro ambiente tampoco se encuentra.\n",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetail"
+            }
+          }
+        }
+      },
+      "PosTicketRejected": {
+        "description": "El tiquete no se puede emitir:\n\n- `idempotency_mismatch`: la `Idempotency-Key` ya se usó con un cuerpo distinto.\n- `issuer_not_found`, `issuer_required`: no hay emisor que pueda emitir, o hay varios y falta `issuerId`.\n- `issuer_not_ready`, `issuer_missing_pos_software`, `issuer_missing_certificate`: el emisor no está\n  habilitado o le falta configuración; el software es el registrado para el documento POS.\n- `no_active_numbering_range`: el emisor no tiene un rango de tiquetes vigente.\n- `customer_identification_invalid`, `customer_check_digit_invalid`: la identificación del\n  comprador no tiene el formato de su tipo o el dígito de verificación no corresponde.\n- `payment_due_date_required`: un pago a crédito necesita `dueDate`.\n- `lines_required`, `line_description_required`, `line_quantity_invalid`, `line_price_invalid`,\n  `line_tax_invalid`, `amount_too_large`: alguna línea o el total no es válido.\n",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/X-Request-Id"
@@ -4571,6 +4908,240 @@
           "NATURAL_PERSON"
         ],
         "description": "Tipo de persona.\n\n- `LEGAL_ENTITY`: Persona jurídica.\n- `NATURAL_PERSON`: Persona natural."
+      },
+      "PosRegister": {
+        "type": "object",
+        "description": "Los datos de la caja que la DIAN exige en el tiquete.",
+        "required": [
+          "plate",
+          "location",
+          "cashier",
+          "saleCode"
+        ],
+        "properties": {
+          "plate": {
+            "type": "string",
+            "description": "Placa o serial de la caja.",
+            "examples": [
+              "CAJA-001"
+            ],
+            "pattern": "[^\\r\\n\\u0085\\u2028\\u2029]*[^\\s\\u0085\\u2028\\u2029][^\\r\\n\\u0085\\u2028\\u2029]*",
+            "maxLength": 100
+          },
+          "location": {
+            "type": "string",
+            "description": "Dónde está la caja.",
+            "examples": [
+              "Tienda Centro, Calle 10 # 5-20"
+            ],
+            "pattern": "[^\\r\\n\\u0085\\u2028\\u2029]*[^\\s\\u0085\\u2028\\u2029][^\\r\\n\\u0085\\u2028\\u2029]*",
+            "maxLength": 100
+          },
+          "cashier": {
+            "type": "string",
+            "description": "Nombre del cajero.",
+            "examples": [
+              "Ana Pérez"
+            ],
+            "pattern": "[^\\r\\n\\u0085\\u2028\\u2029]*[^\\s\\u0085\\u2028\\u2029][^\\r\\n\\u0085\\u2028\\u2029]*",
+            "maxLength": 100
+          },
+          "type": {
+            "type": "string",
+            "description": "Tipo de caja. Por defecto, `Caja`.",
+            "examples": [
+              "Caja"
+            ],
+            "pattern": "[^\\r\\n\\u0085\\u2028\\u2029]*[^\\s\\u0085\\u2028\\u2029][^\\r\\n\\u0085\\u2028\\u2029]*",
+            "maxLength": 100
+          },
+          "saleCode": {
+            "type": "string",
+            "description": "Código de la venta en tu sistema.",
+            "examples": [
+              "V-2041"
+            ],
+            "pattern": "[^\\r\\n\\u0085\\u2028\\u2029]*[^\\s\\u0085\\u2028\\u2029][^\\r\\n\\u0085\\u2028\\u2029]*",
+            "maxLength": 100
+          }
+        }
+      },
+      "PosTicketRequest": {
+        "description": "Un tiquete POS: el documento equivalente electrónico de una venta en caja.",
+        "type": "object",
+        "properties": {
+          "issuerId": {
+            "description": "Emisor que vende. Omítelo si solo uno de tus emisores puede emitir con esta llave.",
+            "type": "string",
+            "$ref": "#/components/schemas/UUID"
+          },
+          "externalReference": {
+            "type": "string",
+            "description": "Tu referencia, por ejemplo el número de la venta. Vuelve en las respuestas y los webhooks.",
+            "examples": [
+              "V-2041"
+            ],
+            "maxLength": 100
+          },
+          "currency": {
+            "type": "string",
+            "description": "Moneda ISO 4217. Por ahora solo `COP`, el valor por defecto.",
+            "examples": [
+              "COP"
+            ],
+            "pattern": "[A-Z]{3}"
+          },
+          "customer": {
+            "description": "El comprador, si se identifica. Sin él, el tiquete sale a \"Consumidor Final\" (`222222222222`), que no sirve de soporte de costos, deducciones ni IVA descontable.",
+            "type": "object",
+            "$ref": "#/components/schemas/Customer"
+          },
+          "register": {
+            "description": "La caja en la que se vendió.",
+            "type": "object",
+            "$ref": "#/components/schemas/PosRegister"
+          },
+          "buyerPoints": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Puntos acumulados por el comprador, si tienes un programa. Por defecto, 0.",
+            "minimum": 0
+          },
+          "payment": {
+            "description": "Forma y medio de pago.",
+            "type": "object",
+            "$ref": "#/components/schemas/Payment"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "description": "Lo que se vende, de 1 a 500 líneas.",
+            "maxItems": 500,
+            "minItems": 1
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "description": "Notas libres que aparecen en el documento.",
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "register",
+          "payment",
+          "lines"
+        ]
+      },
+      "PosTicketResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Identificador del tiquete en Cetus.",
+            "type": "string",
+            "$ref": "#/components/schemas/UUID"
+          },
+          "environment": {
+            "description": "Ambiente en que se emitió: el de la llave.",
+            "type": "string",
+            "$ref": "#/components/schemas/Environment"
+          },
+          "issuerId": {
+            "description": "Emisor que lo emitió.",
+            "type": "string",
+            "$ref": "#/components/schemas/UUID"
+          },
+          "number": {
+            "type": "string",
+            "description": "Número completo, con el prefijo del rango.",
+            "examples": [
+              "POSS1"
+            ]
+          },
+          "status": {
+            "description": "Estado ante la DIAN.",
+            "type": "string",
+            "$ref": "#/components/schemas/DocumentStatus"
+          },
+          "cude": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "CUDE: código único del tiquete ante la DIAN. Nulo hasta que Cetus lo firma."
+          },
+          "qrUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "La dirección del código QR, para imprimirla en tu recibo. Nula mientras no hay CUDE."
+          },
+          "issueDate": {
+            "description": "Fecha de emisión, en hora de Colombia. Puede cambiar si Cetus firma el documento un día distinto al de su creación: la definitiva es la del evento `pos_ticket.accepted` y la de `GET`.",
+            "type": "string",
+            "examples": [
+              "2022-03-10"
+            ],
+            "$ref": "#/components/schemas/LocalDate"
+          },
+          "currency": {
+            "type": "string",
+            "description": "Moneda ISO 4217.",
+            "examples": [
+              "COP"
+            ]
+          },
+          "totals": {
+            "description": "Totales calculados por Cetus.",
+            "type": "object",
+            "$ref": "#/components/schemas/Totals"
+          },
+          "dian": {
+            "description": "Respuesta de la DIAN.",
+            "type": "object",
+            "$ref": "#/components/schemas/Dian"
+          },
+          "externalReference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tu referencia, si la enviaste."
+          },
+          "createdAt": {
+            "description": "Cuándo Cetus lo recibió.",
+            "type": "string",
+            "$ref": "#/components/schemas/OffsetDateTime"
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryView"
+            },
+            "description": "Entregas del tiquete aceptado al comprador."
+          }
+        },
+        "required": [
+          "id",
+          "environment",
+          "issuerId",
+          "number",
+          "status",
+          "cude",
+          "qrUrl",
+          "issueDate",
+          "currency",
+          "totals",
+          "dian",
+          "externalReference",
+          "createdAt",
+          "deliveries"
+        ]
       },
       "ProblemDetail": {
         "description": "Un error, como problem detail (RFC 9457).",

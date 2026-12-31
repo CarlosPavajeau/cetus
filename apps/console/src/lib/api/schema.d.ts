@@ -2336,6 +2336,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pos-tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crear un tiquete POS
+         * @description Valida la venta, le asigna el siguiente número del rango de tiquetes del emisor y la encola. Responde 202 con estado `RECEIVED`; Cetus firma el documento equivalente, lo envía a la DIAN y, si el comprador tiene correo, se lo entrega. Consulta el resultado con `GET /v1/pos-tickets/{id}` o con el webhook `pos_ticket.accepted`. Fuera del sandbox, el emisor necesita el software registrado ante la DIAN para el documento POS.
+         */
+        post: operations["PosTicketResource_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos-tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar un tiquete POS
+         * @description El tiquete con su estado ante la DIAN y sus entregas al comprador.
+         */
+        get: operations["PosTicketResource_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos-tickets/{id}/files/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Descargar un archivo del tiquete POS
+         * @description Una URL temporal para descargar el XML firmado, el PDF o el AttachedDocument del tiquete.
+         */
+        get: operations["PosTicketResource_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/products": {
         parameters: {
             query?: never;
@@ -4687,6 +4747,103 @@ export interface components {
             incidents: components["schemas"]["IncidentView"][];
             checkedAt: components["schemas"]["OffsetDateTime"];
         };
+        /** @description Los datos de la caja que la DIAN exige en el tiquete. */
+        PosRegister: {
+            /**
+             * @description Placa o serial de la caja.
+             * @example CAJA-001
+             */
+            plate: string;
+            /**
+             * @description Dónde está la caja.
+             * @example Tienda Centro, Calle 10 # 5-20
+             */
+            location: string;
+            /**
+             * @description Nombre del cajero.
+             * @example Ana Pérez
+             */
+            cashier: string;
+            /**
+             * @description Tipo de caja. Por defecto, `Caja`.
+             * @example Caja
+             */
+            type?: string;
+            /**
+             * @description Código de la venta en tu sistema.
+             * @example V-2041
+             */
+            saleCode: string;
+        };
+        /** @description Un tiquete POS: el documento equivalente electrónico de una venta en caja. */
+        PosTicketRequest: {
+            /** @description Emisor que vende. Omítelo si solo uno de tus emisores puede emitir con esta llave. */
+            issuerId?: components["schemas"]["UUID"];
+            /**
+             * @description Tu referencia, por ejemplo el número de la venta. Vuelve en las respuestas y los webhooks.
+             * @example V-2041
+             */
+            externalReference?: string;
+            /**
+             * @description Moneda ISO 4217. Por ahora solo `COP`, el valor por defecto.
+             * @example COP
+             */
+            currency?: string;
+            /** @description El comprador, si se identifica. Sin él, el tiquete sale a "Consumidor Final" (`222222222222`), que no sirve de soporte de costos, deducciones ni IVA descontable. */
+            customer?: components["schemas"]["Customer"];
+            /** @description La caja en la que se vendió. */
+            register: components["schemas"]["PosRegister"];
+            /**
+             * Format: int64
+             * @description Puntos acumulados por el comprador, si tienes un programa. Por defecto, 0.
+             */
+            buyerPoints?: number;
+            /** @description Forma y medio de pago. */
+            payment: components["schemas"]["Payment"];
+            /** @description Lo que se vende, de 1 a 500 líneas. */
+            lines: components["schemas"]["Line"][];
+            /** @description Notas libres que aparecen en el documento. */
+            notes?: string[];
+        };
+        PosTicketResponse: {
+            /** @description Identificador del tiquete en Cetus. */
+            id: components["schemas"]["UUID"];
+            /** @description Ambiente en que se emitió: el de la llave. */
+            environment: components["schemas"]["Environment"];
+            /** @description Emisor que lo emitió. */
+            issuerId: components["schemas"]["UUID"];
+            /**
+             * @description Número completo, con el prefijo del rango.
+             * @example POSS1
+             */
+            number: string;
+            /** @description Estado ante la DIAN. */
+            status: components["schemas"]["DocumentStatus"];
+            /** @description CUDE: código único del tiquete ante la DIAN. Nulo hasta que Cetus lo firma. */
+            cude: string | null;
+            /** @description La dirección del código QR, para imprimirla en tu recibo. Nula mientras no hay CUDE. */
+            qrUrl: string | null;
+            /**
+             * @description Fecha de emisión, en hora de Colombia. Puede cambiar si Cetus firma el documento un día distinto al de su creación: la definitiva es la del evento `pos_ticket.accepted` y la de `GET`.
+             * @example 2022-03-10
+             */
+            issueDate: components["schemas"]["LocalDate"];
+            /**
+             * @description Moneda ISO 4217.
+             * @example COP
+             */
+            currency: string;
+            /** @description Totales calculados por Cetus. */
+            totals: components["schemas"]["Totals"];
+            /** @description Respuesta de la DIAN. */
+            dian: components["schemas"]["Dian"];
+            /** @description Tu referencia, si la enviaste. */
+            externalReference: string | null;
+            /** @description Cuándo Cetus lo recibió. */
+            createdAt: components["schemas"]["OffsetDateTime"];
+            /** @description Entregas del tiquete aceptado al comprador. */
+            deliveries: components["schemas"]["DeliveryView"][];
+        };
         PreviewLine: {
             /** Format: int32 */
             lineNumber: number;
@@ -5464,6 +5621,29 @@ export interface components {
          *       `line_tax_invalid`, `amount_too_large`: alguna línea o el total no es válido.
          */
         InvoiceRejected: {
+            headers: {
+                "X-Request-Id": components["headers"]["X-Request-Id"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetail"];
+            };
+        };
+        /**
+         * @description El tiquete no se puede emitir:
+         *
+         *     - `idempotency_mismatch`: la `Idempotency-Key` ya se usó con un cuerpo distinto.
+         *     - `issuer_not_found`, `issuer_required`: no hay emisor que pueda emitir, o hay varios y falta `issuerId`.
+         *     - `issuer_not_ready`, `issuer_missing_pos_software`, `issuer_missing_certificate`: el emisor no está
+         *       habilitado o le falta configuración; el software es el registrado para el documento POS.
+         *     - `no_active_numbering_range`: el emisor no tiene un rango de tiquetes vigente.
+         *     - `customer_identification_invalid`, `customer_check_digit_invalid`: la identificación del
+         *       comprador no tiene el formato de su tipo o el dígito de verificación no corresponde.
+         *     - `payment_due_date_required`: un pago a crédito necesita `dueDate`.
+         *     - `lines_required`, `line_description_required`, `line_quantity_invalid`, `line_price_invalid`,
+         *       `line_tax_invalid`, `amount_too_large`: alguna línea o el total no es válido.
+         */
+        PosTicketRejected: {
             headers: {
                 "X-Request-Id": components["headers"]["X-Request-Id"];
                 [name: string]: unknown;
@@ -13310,6 +13490,110 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    PosTicketResource_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Identificador único que eliges para esta emisión, por ejemplo un UUID o el número de tu pedido.
+                 *     Si la petición falla por red y la repites con la misma llave, Cetus devuelve el documento ya
+                 *     creado en lugar de emitir otro. Vale por cuenta y ambiente.
+                 * @example 6f1c2a3e-4b5d-4e6f-8a9b-0c1d2e3f4a5b
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosTicketRequest"];
+            };
+        };
+        responses: {
+            /** @description Tiquete recibido y encolado. Repetir la petición con la misma `Idempotency-Key` devuelve esta misma respuesta. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosTicketResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            402: components["responses"]["CreditsRefused"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["IdempotencyConflict"];
+            422: components["responses"]["PosTicketRejected"];
+            429: components["responses"]["TooManyDocuments"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    PosTicketResource_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description El `id` que devolvió la creación del documento. */
+                id: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El tiquete. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosTicketResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    PosTicketResource_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description - `xml`: el XML firmado, tal como lo validó la DIAN.
+                 *     - `pdf`: la representación gráfica.
+                 *     - `attached-document`: el AttachedDocument que recibe el cliente, con el XML y la respuesta de la DIAN.
+                 */
+                file: components["parameters"]["DocumentFile"];
+                /** @description El `id` que devolvió la creación del documento. */
+                id: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La URL de descarga. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentFileResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["FileNotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };

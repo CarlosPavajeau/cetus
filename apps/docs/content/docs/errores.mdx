@@ -170,6 +170,12 @@ Termina su configuración en la consola. Un emisor en pruebas (`TESTING`) solo e
 **422.** El emisor no tiene registrado el software de la DIAN (Software ID y PIN). Complétalo en el paso
 **Software DIAN** del asistente.
 
+#### `issuer_missing_pos_software`
+
+**422.** El emisor no tiene registrado el software de la DIAN para el documento POS, que es distinto del de
+facturación. La consola todavía no permite guardarlo: por ahora los [tiquetes POS](/guias/tiquete-pos) solo se
+emiten en el sandbox.
+
 #### `issuer_missing_certificate`
 
 **422.** El emisor no tiene un certificado de firma vigente. Súbelo en el paso **Certificado digital** del

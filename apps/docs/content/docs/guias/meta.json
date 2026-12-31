@@ -15,6 +15,7 @@
     "entrega-por-correo",
     "webhooks",
     "planes-y-creditos",
-    "factura-o-documento-pos"
+    "factura-o-documento-pos",
+    "tiquete-pos"
   ]
 }
