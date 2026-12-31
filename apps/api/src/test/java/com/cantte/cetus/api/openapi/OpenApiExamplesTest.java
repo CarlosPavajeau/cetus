@@ -38,6 +38,7 @@ class OpenApiExamplesTest {
             Map.entry("Customer", InvoiceRequest.Customer.class),
             Map.entry("InvoiceReceived", InvoiceResponse.class),
             Map.entry("InvoiceAccepted", InvoiceResponse.class),
+            Map.entry("InvoiceRejected", InvoiceResponse.class),
             Map.entry("InvalidRequestProblem", ProblemDetail.class),
             Map.entry("IssuerRequiredProblem", ProblemDetail.class),
             Map.entry("CatalogBatch", InvoiceBatchViews.Request.class),
@@ -68,6 +69,14 @@ class OpenApiExamplesTest {
                         .containsExactlyInAnyOrderElementsOf(
                                 spec.<String, Object>getMap("components.schemas.InvoiceResponse.properties")
                                         .keySet());
+                // What the API answers for the example's errors: every member, the rules and their hints included.
+                InvoiceResponse.Dian dian = ((InvoiceResponse) parsed).dian();
+                assertThat(value.get("dian"))
+                        .as(entry.getKey())
+                        .isEqualTo(mapper.convertValue(
+                                InvoiceResponse.Dian.of(
+                                        dian.statusCode(), dian.statusMessage(), dian.errors(), dian.validatedAt()),
+                                Map.class));
             }
         }
     }
