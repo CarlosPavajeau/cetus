@@ -132,7 +132,9 @@ export function DianErrors({ document }: { document: DocumentDetail }) {
               número.{" "}
               {document.documentType === "INVOICE"
                 ? `Si ${validator} acepta esta factura después, anula una de las dos con una nota crédito.`
-                : `Si ${validator} acepta esta nota después, las dos quedan válidas.`}
+                : document.documentType === "POS_TICKET"
+                  ? `Si ${validator} acepta este tiquete después, los dos quedan válidos.`
+                  : `Si ${validator} acepta esta nota después, las dos quedan válidas.`}
             </p>
           </AlertDescription>
         </Alert>

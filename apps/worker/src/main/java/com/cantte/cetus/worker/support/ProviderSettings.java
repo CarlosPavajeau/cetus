@@ -4,6 +4,7 @@ import com.cantte.cetus.domain.dian.DianFileNames;
 import com.cantte.cetus.domain.dian.SoftwareSecurityCode;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.SoftwareInfo;
+import com.cantte.cetus.domain.model.SoftwareMaker;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Optional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -30,6 +31,9 @@ public class ProviderSettings {
     @ConfigProperty(name = "cetus.provider.software-name", defaultValue = "Cetus")
     String softwareName;
 
+    @ConfigProperty(name = "cetus.provider.maker-name")
+    Optional<String> makerName;
+
     public String providerNit(Party supplier) {
         return providerNit(supplier.identificationNumber());
     }
@@ -49,6 +53,12 @@ public class ProviderSettings {
 
     public String softwareName() {
         return softwareName;
+    }
+
+    /** Who made the software, as a POS ticket has to say; the person defaults to the company that provides it. */
+    public SoftwareMaker maker(Party supplier) {
+        String legalName = providerName(supplier);
+        return new SoftwareMaker(makerName.orElse(legalName), legalName, softwareName);
     }
 
     public String fileCode() {

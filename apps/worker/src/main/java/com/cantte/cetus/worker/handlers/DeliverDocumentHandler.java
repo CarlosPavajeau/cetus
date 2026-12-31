@@ -218,7 +218,8 @@ public class DeliverDocumentHandler implements JobHandler {
                 new PdfRenderer.Legend(
                         provider.softwareName(),
                         provider.providerName(ctx.supplier()),
-                        provider.providerNit(ctx.supplier())));
+                        provider.providerNit(ctx.supplier()),
+                        provider.maker(ctx.supplier()).personName()));
         String name = ctx.fullNumber() + ".pdf";
         artifacts.save(ctx, Kind.PDF, name, pdf, "application/pdf");
         return new Stored(name, pdf);

@@ -1,6 +1,7 @@
 package com.cantte.cetus.worker.support;
 
 import com.cantte.cetus.domain.Ids;
+import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.persistence.entity.DocumentDeliveryEntity;
 import com.cantte.cetus.persistence.entity.DocumentDeliveryEntity.Status;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
@@ -50,13 +51,22 @@ public class DeliveryRecorder {
         delivery.attempts++;
     }
 
-    /** Nothing to send to: the integrator has to deliver the document by its own means. */
+    /**
+     * Nothing to send to: the integrator has to deliver the document by its own means. A POS ticket whose buyer
+     * gave no email is handed over at the register, as most are, so it raises no event.
+     */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public void skipped(UUID documentId, String reason) {
         DocumentDeliveryEntity delivery = pendingOrNew(documentId);
         delivery.status = Status.SKIPPED;
         delivery.error = reason;
-        publishFailure(delivery);
+        if (!deliveredAtTheRegister(DocumentEntity.findById(documentId))) {
+            publishFailure(delivery);
+        }
+    }
+
+    private static boolean deliveredAtTheRegister(DocumentEntity doc) {
+        return doc.documentType == DocumentType.POS_TICKET && doc.customer.email() == null;
     }
 
     /**

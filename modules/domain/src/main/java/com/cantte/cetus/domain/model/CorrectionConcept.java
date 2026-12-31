@@ -8,7 +8,7 @@ public interface CorrectionConcept {
     /** The concept's name in the annex table, which the DIAN expects in DiscrepancyResponse/Description. */
     String dianName();
 
-    /** The concept stored for a note of the type, or null for an invoice. */
+    /** The concept stored for a note of the type, or null for an invoice or a ticket. */
     static CorrectionConcept of(DocumentType type, String name) {
         if (name == null) {
             return null;
@@ -16,7 +16,8 @@ public interface CorrectionConcept {
         return switch (type) {
             case CREDIT_NOTE -> CreditNoteConcept.valueOf(name);
             case DEBIT_NOTE -> DebitNoteConcept.valueOf(name);
-            case INVOICE -> throw new IllegalArgumentException("Invoices have no correction concept");
+            case INVOICE, POS_TICKET ->
+                throw new IllegalArgumentException("Invoices and POS tickets have no correction concept");
         };
     }
 }

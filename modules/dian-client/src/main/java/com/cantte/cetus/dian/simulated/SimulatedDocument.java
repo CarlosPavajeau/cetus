@@ -1,6 +1,7 @@
 package com.cantte.cetus.dian.simulated;
 
 import com.cantte.cetus.domain.dian.DianTime;
+import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.signing.XadesSigner;
 import com.cantte.cetus.signing.XmlSupport;
 import java.io.ByteArrayInputStream;
@@ -15,7 +16,7 @@ import org.w3c.dom.Node;
 /**
  * What the simulator reads from a signed UBL document, the same fields the DIAN uses to answer.
  *
- * @param kind         the root element: Invoice, CreditNote or DebitNote
+ * @param kind         the root element, and for an Invoice its type code: a POS ticket is one too
  * @param number       cbc:ID, prefix and number together (SETP990000003)
  * @param uniqueCode   cbc:UUID, the CUFE or CUDE
  * @param fileName     the XML file name inside the zip, without its extension
@@ -41,7 +42,8 @@ public record SimulatedDocument(
     public enum Kind {
         INVOICE("Factura electrónica", "CUFE-SHA384"),
         CREDIT_NOTE("Nota Crédito electrónica", "CUDE-SHA384"),
-        DEBIT_NOTE("Nota Débito electrónica", "CUDE-SHA384");
+        DEBIT_NOTE("Nota Débito electrónica", "CUDE-SHA384"),
+        POS_TICKET("Documento equivalente electrónico", "CUDE-SHA384");
 
         private final String label;
         private final String uniqueCodeScheme;
@@ -77,7 +79,10 @@ public record SimulatedDocument(
     public static SimulatedDocument fromXml(String fileName, byte[] xml) {
         Element root = XmlSupport.parse(xml).getDocumentElement();
         Kind kind = switch (root.getLocalName()) {
-            case "Invoice" -> Kind.INVOICE;
+            case "Invoice" ->
+                DocumentType.POS_TICKET.dianCode().equals(text(child(root, CBC, "InvoiceTypeCode")))
+                        ? Kind.POS_TICKET
+                        : Kind.INVOICE;
             case "CreditNote" -> Kind.CREDIT_NOTE;
             case "DebitNote" -> Kind.DEBIT_NOTE;
             default -> throw new IllegalArgumentException("Not a UBL document: " + root.getLocalName());

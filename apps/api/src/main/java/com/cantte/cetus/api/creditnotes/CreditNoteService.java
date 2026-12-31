@@ -14,6 +14,7 @@ import com.cantte.cetus.domain.model.DocumentStatus;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.LineInput;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.DocumentLineEntity;
 import com.cantte.cetus.persistence.entity.IssuerEntity;
@@ -45,7 +46,7 @@ public class CreditNoteService {
         DocumentEntity invoice = drafts.lockCorrectedInvoice(accountId, environment, request, "credited");
         IssuerEntity issuer =
                 IssuerEntity.findForAccount(accountId, invoice.issuerId).orElseThrow();
-        drafts.ensureReady(issuer, environment);
+        drafts.ensureReady(issuer, environment, SoftwarePurpose.INVOICING);
 
         boolean copied = request.lines() == null || request.lines().isEmpty();
         List<LineInput> lines = lines(request, invoice);

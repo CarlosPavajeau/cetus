@@ -13,6 +13,7 @@ import com.cantte.cetus.domain.dian.Hashing;
 import com.cantte.cetus.domain.dian.NitCheckDigit;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.jobs.JobQueue;
 import com.cantte.cetus.jobs.JobTypes;
 import com.cantte.cetus.notifications.NotificationKind;
@@ -258,7 +259,7 @@ public class IssuerOnboardingService {
         lock(issuer);
         // The DIAN's ranges belong to the software: those asked for the previous one no longer apply.
         DianRangeLookupEntity.deleteByIssuer(issuer.id);
-        SoftwareCredentialEntity.deactivateAll(issuer.id);
+        SoftwareCredentialEntity.deactivateAll(issuer.id, SoftwarePurpose.INVOICING);
         SoftwareCredentialEntity credential = new SoftwareCredentialEntity();
         credential.id = Ids.newId();
         credential.issuerId = issuer.id;
@@ -513,7 +514,8 @@ public class IssuerOnboardingService {
     }
 
     private static boolean canSign(IssuerEntity issuer) {
-        return SoftwareCredentialEntity.findActive(issuer.id).isPresent()
+        return SoftwareCredentialEntity.findActive(issuer.id, SoftwarePurpose.INVOICING)
+                        .isPresent()
                 && SigningCertificateEntity.findActive(issuer.id).isPresent();
     }
 
@@ -539,9 +541,11 @@ public class IssuerOnboardingService {
                     "issuer_not_promotable", "Only a test issuer in habilitación can be promoted to production");
         }
         // Without a TestSetId Cetus never sees the set, so the person's word that habilitación is done stands.
-        boolean waiting = SoftwareCredentialEntity.findActive(test.id)
+        boolean waiting = SoftwareCredentialEntity.findActive(test.id, SoftwarePurpose.INVOICING)
                 .filter(software -> software.testSetId != null && !software.testSetId.isBlank())
-                .map(software -> SoftwareCredentialEntity.testSetAcceptedAt(test.id, software.testSetId) == null)
+                .map(software -> SoftwareCredentialEntity.testSetAcceptedAt(
+                                test.id, SoftwarePurpose.INVOICING, software.testSetId)
+                        == null)
                 .orElse(false);
         if (waiting) {
             throw new DomainException(
@@ -575,7 +579,7 @@ public class IssuerOnboardingService {
         live.operationMode = test.operationMode;
         live.persist();
 
-        SoftwareCredentialEntity.findActive(test.id).ifPresent(software -> {
+        SoftwareCredentialEntity.findActive(test.id, SoftwarePurpose.INVOICING).ifPresent(software -> {
             SoftwareCredentialEntity copy = new SoftwareCredentialEntity();
             copy.id = Ids.newId();
             copy.issuerId = live.id;

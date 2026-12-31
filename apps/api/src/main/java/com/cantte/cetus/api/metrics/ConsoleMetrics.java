@@ -126,7 +126,9 @@ public class ConsoleMetrics {
         return byCurrency.entrySet().stream()
                 .map(entry -> {
                     Map<DocumentType, BigDecimal> sums = entry.getValue();
-                    BigDecimal invoiced = sums.getOrDefault(DocumentType.INVOICE, BigDecimal.ZERO);
+                    // A ticket is a sale like an invoice.
+                    BigDecimal invoiced = sums.getOrDefault(DocumentType.INVOICE, BigDecimal.ZERO)
+                            .add(sums.getOrDefault(DocumentType.POS_TICKET, BigDecimal.ZERO));
                     BigDecimal debited = sums.getOrDefault(DocumentType.DEBIT_NOTE, BigDecimal.ZERO);
                     BigDecimal credited = sums.getOrDefault(DocumentType.CREDIT_NOTE, BigDecimal.ZERO);
                     return new AmountView(

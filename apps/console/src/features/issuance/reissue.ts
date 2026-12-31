@@ -72,7 +72,8 @@ export function reissueTarget(
   if (document.documentType === "INVOICE") {
     return { kind: "invoice", from: document.id };
   }
-  if (!document.invoice || !formConcept(document)) {
+  // A POS ticket has no form in the console yet.
+  if (document.documentType === "POS_TICKET" || !document.invoice || !formConcept(document)) {
     return null;
   }
   return {

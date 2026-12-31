@@ -26,4 +26,24 @@ public record Party(
     public Party {
         taxLevelCodes = taxLevelCodes == null ? List.of() : List.copyOf(taxLevelCodes);
     }
+
+    /**
+     * The unidentified buyer of a POS ticket, as the annex of the equivalent document writes it (rule DEAK). Such a
+     * ticket supports no costs or deductible VAT (Res. 000227 de 2025, art. 1.5.1.3.2.4 par. 1).
+     */
+    public static Party finalConsumer() {
+        return new Party(
+                PersonType.NATURAL_PERSON,
+                IdentificationType.CITIZEN_ID,
+                "222222222222",
+                null,
+                "Consumidor Final",
+                null,
+                List.of("R-99-PN"),
+                "ZZ",
+                "No aplica",
+                null,
+                null,
+                null);
+    }
 }

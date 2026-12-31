@@ -88,6 +88,7 @@ export const documentTypes = [
   "INVOICE",
   "CREDIT_NOTE",
   "DEBIT_NOTE",
+  "POS_TICKET",
 ] as const satisfies readonly DocumentType[];
 
 export const documentStatuses = [

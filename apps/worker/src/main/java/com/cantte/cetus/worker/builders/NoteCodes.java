@@ -4,7 +4,7 @@ import com.cantte.cetus.domain.dian.Cufe;
 import com.cantte.cetus.domain.dian.QrCode;
 import com.cantte.cetus.worker.support.ProcessingContext;
 
-/** CUDE and QR content shared by credit and debit notes. */
+/** CUDE and QR content shared by every document identified with one: credit notes, debit notes and POS tickets. */
 record NoteCodes(String cude, String qr) {
 
     static NoteCodes of(ProcessingContext ctx, String pin) {

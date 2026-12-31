@@ -49,6 +49,7 @@ public class SandboxIssuers {
         range(issuer, DocumentType.INVOICE, "SIM", "18760000001", today);
         range(issuer, DocumentType.CREDIT_NOTE, "NCS", null, today);
         range(issuer, DocumentType.DEBIT_NOTE, "NDS", null, today);
+        range(issuer, DocumentType.POS_TICKET, "POSS", "18760000001", today);
     }
 
     private static void range(

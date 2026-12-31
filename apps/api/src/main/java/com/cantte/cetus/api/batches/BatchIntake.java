@@ -9,6 +9,7 @@ import com.cantte.cetus.domain.Ids;
 import com.cantte.cetus.domain.dian.DianTime;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.jobs.JobQueue;
 import com.cantte.cetus.jobs.JobTypes;
 import com.cantte.cetus.persistence.entity.DocumentBatchEntity;
@@ -60,7 +61,7 @@ public class BatchIntake {
     @Transactional(Transactional.TxType.MANDATORY)
     public DocumentBatchEntity receive(UUID accountId, IssuerEntity issuer, BatchRequest request, Origin origin) {
         Environment environment = issuer.environment;
-        drafts.ensureReady(issuer, environment);
+        drafts.ensureReady(issuer, environment, SoftwarePurpose.INVOICING);
         // Two batches of the account received at once would both count the same credits and numbers as free.
         em.createNativeQuery("SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:key, 0))")
                 .setParameter("key", "batches:" + accountId)

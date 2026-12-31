@@ -12,6 +12,7 @@ export const documentTypeLabel: Record<DocumentType, string> = {
   INVOICE: "Factura",
   CREDIT_NOTE: "Nota crédito",
   DEBIT_NOTE: "Nota débito",
+  POS_TICKET: "Tiquete POS",
 };
 
 export const documentStatusLabel: Record<DocumentStatus, string> = {

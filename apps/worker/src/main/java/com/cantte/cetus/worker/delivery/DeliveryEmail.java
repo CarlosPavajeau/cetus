@@ -1,6 +1,5 @@
 package com.cantte.cetus.worker.delivery;
 
-import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.worker.support.DeliverySnapshot;
@@ -43,9 +42,10 @@ public record DeliveryEmail(String subject, String html, String text) {
             case INVOICE -> "la factura electrónica";
             case CREDIT_NOTE -> "la nota crédito electrónica";
             case DEBIT_NOTE -> "la nota débito electrónica";
+            case POS_TICKET -> "el tiquete P.O.S. electrónico";
         };
         String total = money(ctx.calculation().totals().payableAmount()) + " " + ctx.currency();
-        String reference = ctx.documentType() == DocumentType.INVOICE || ctx.reference() == null
+        String reference = ctx.reference() == null
                 ? ""
                 : " sobre la factura " + ctx.reference().number();
 

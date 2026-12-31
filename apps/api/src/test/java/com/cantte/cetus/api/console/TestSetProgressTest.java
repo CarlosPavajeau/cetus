@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.cantte.cetus.api.support.ConsoleUser;
 import com.cantte.cetus.domain.model.DocumentStatus;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.SoftwareCredentialEntity;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -78,7 +79,8 @@ class TestSetProgressTest {
 
         // What the worker records when GetStatusZip says the set "se encuentra Aceptado".
         QuarkusTransaction.requiringNew()
-                .run(() -> SoftwareCredentialEntity.markTestSetAccepted(UUID.fromString(issuerId), testSetId));
+                .run(() -> SoftwareCredentialEntity.markTestSetAccepted(
+                        UUID.fromString(issuerId), SoftwarePurpose.INVOICING, testSetId));
 
         // The worker sends these with SendBillSync instead of to the set (ProcessDocumentHandlerTest).
         assertThat(detail(user, issuerId).getString("testSet.acceptedAt")).isNotBlank();

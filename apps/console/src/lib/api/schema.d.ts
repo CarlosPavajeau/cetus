@@ -3680,7 +3680,7 @@ export interface components {
             documentType: components["schemas"]["DocumentType"];
             number: string;
             status: components["schemas"]["DocumentStatus"];
-            /** @description CUFE of an invoice, CUDE of a note */
+            /** @description CUFE of an invoice, CUDE of a note or a POS ticket */
             cufe: string | null;
             issueDate: components["schemas"]["LocalDate"];
             /** @example 2022-03-10 */
@@ -3822,7 +3822,7 @@ export interface components {
             amount: number;
         };
         /** @enum {string} */
-        DocumentType: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE";
+        DocumentType: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE" | "POS_TICKET";
         /** @description Lo que Cetus encontró al revisar una factura o una nota sin emitirla. */
         DocumentValidation: {
             /** @description Verdadero si ningún hallazgo es `ERROR`: la emisión la aceptaría ahora. */

@@ -13,6 +13,7 @@ import com.cantte.cetus.domain.model.IdentificationType;
 import com.cantte.cetus.domain.model.LineInput;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PaymentInfo;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.IssuerEntity;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -36,7 +37,7 @@ public class InvoiceService {
     @Transactional(Transactional.TxType.MANDATORY)
     public DocumentEntity create(UUID accountId, Environment environment, InvoiceRequest request, String rawJson) {
         IssuerEntity issuer = resolveIssuer(accountId, environment, request.issuerId());
-        drafts.ensureReady(issuer, environment);
+        drafts.ensureReady(issuer, environment, SoftwarePurpose.INVOICING);
 
         String currency = currency(request.currency());
         CalculationResult calculation = calculator.calculate(toLines(request.lines()));

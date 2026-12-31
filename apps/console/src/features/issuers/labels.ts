@@ -39,6 +39,7 @@ export const documentTypeLabel: Record<
   INVOICE: "Facturas",
   CREDIT_NOTE: "Notas crédito",
   DEBIT_NOTE: "Notas débito",
+  POS_TICKET: "Tiquetes POS",
 };
 
 /** The name the issuer goes by: its trade name, or its legal name when it has none. */

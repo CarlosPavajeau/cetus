@@ -9,6 +9,7 @@ import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.NumberingAuthorization;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PaymentInfo;
+import com.cantte.cetus.domain.model.PosSale;
 import com.cantte.cetus.worker.support.ProcessingContext.CertificateRef;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -44,6 +45,9 @@ public interface DeliverySnapshot {
     Party customer();
 
     PaymentInfo payment();
+
+    /** The register and buyer points of a POS ticket; null for every other type. */
+    PosSale pos();
 
     List<String> notes();
 

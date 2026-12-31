@@ -10,6 +10,7 @@ import com.cantte.cetus.domain.dian.DianTime;
 import com.cantte.cetus.domain.model.DocumentStatus;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.jobs.JobQueue;
 import com.cantte.cetus.jobs.JobTypes;
 import com.cantte.cetus.persistence.AfterCommit;
@@ -74,7 +75,8 @@ public class DocumentDrafts {
                 || (environment == Environment.TEST && issuer.status == IssuerEntity.Status.TESTING);
     }
 
-    public void ensureReady(IssuerEntity issuer, Environment environment) {
+    /** Refuses an issuer that cannot issue with the software of this purpose in the environment. */
+    public void ensureReady(IssuerEntity issuer, Environment environment, SoftwarePurpose purpose) {
         if (!canIssue(issuer, environment)) {
             throw new DomainException("issuer_not_ready", "The issuer is not enabled to issue documents yet");
         }
@@ -84,22 +86,30 @@ public class DocumentDrafts {
         }
         // Credentials are only ever replaced, never removed, so an issuer that had them keeps having them.
         Optional<Boolean> ready = credentialed.find(
-                issuer.id.toString(),
-                () -> missingCredential(issuer.id)
+                issuer.id + ":" + purpose,
+                () -> missingCredential(issuer.id, purpose)
                         .map(missing -> Optional.<Boolean>empty())
                         .orElse(Optional.of(Boolean.TRUE)));
         if (ready.isEmpty()) {
-            Optional<DomainException> missing = missingCredential(issuer.id);
+            Optional<DomainException> missing = missingCredential(issuer.id, purpose);
             if (missing.isPresent()) {
                 throw missing.get();
             }
         }
     }
 
-    private static Optional<DomainException> missingCredential(UUID issuerId) {
-        if (SoftwareCredentialEntity.findActive(issuerId).isEmpty()) {
+    private static Optional<DomainException> missingCredential(UUID issuerId, SoftwarePurpose purpose) {
+        if (SoftwareCredentialEntity.findActive(issuerId, purpose).isEmpty()) {
             return Optional.of(
-                    new DomainException("issuer_missing_software", "The issuer has no DIAN software credentials"));
+                    switch (purpose) {
+                        case INVOICING ->
+                            new DomainException(
+                                    "issuer_missing_software", "The issuer has no DIAN software credentials");
+                        case POS ->
+                            new DomainException(
+                                    "issuer_missing_pos_software",
+                                    "The issuer has no DIAN software credentials for the POS document");
+                    });
         }
         // An accepted test set takes no more documents, but habilitación still validates them with
         // SendBillSync: the worker switches to it on its own once the set is accepted.

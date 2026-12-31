@@ -311,6 +311,7 @@ public class BuildDocumentExportHandler implements JobHandler {
             case INVOICE -> "facturas";
             case CREDIT_NOTE -> "notas-credito";
             case DEBIT_NOTE -> "notas-debito";
+            case POS_TICKET -> "tiquetes-pos";
         };
         return line.issuer().nit() + "/" + type + "/" + line.doc().fullNumber();
     }

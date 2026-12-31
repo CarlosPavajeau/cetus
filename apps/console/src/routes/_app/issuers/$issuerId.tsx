@@ -60,6 +60,7 @@ const rangeTypeLabel: Record<IssuerDetail["ranges"][number]["documentType"], str
   INVOICE: "Factura",
   CREDIT_NOTE: "Nota crédito",
   DEBIT_NOTE: "Nota débito",
+  POS_TICKET: "Tiquete POS",
 };
 
 const keyKindLabel: Record<IssuerDetail["environment"], string> = {
