@@ -188,7 +188,9 @@ class CrossAccountListingTest {
         assertThat(metrics.getLong("totals.total")).isEqualTo(own.size());
         assertThat(metrics.getList("amounts")).hasSize(1);
         assertThat(new BigDecimal(metrics.getString("amounts[0].invoiced")))
-                .isEqualByComparingTo(acceptedTotal(own, DocumentType.INVOICE));
+                // A ticket is a sale like an invoice.
+                .isEqualByComparingTo(
+                        acceptedTotal(own, DocumentType.INVOICE).add(acceptedTotal(own, DocumentType.POS_TICKET)));
         assertThat(new BigDecimal(metrics.getString("amounts[0].credited")))
                 .isEqualByComparingTo(acceptedTotal(own, DocumentType.CREDIT_NOTE));
         assertThat(new BigDecimal(metrics.getString("amounts[0].debited")))

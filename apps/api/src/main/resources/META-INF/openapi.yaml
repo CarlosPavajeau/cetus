@@ -36,6 +36,10 @@ tags:
     description: Anulan o disminuyen el valor de una factura aceptada por la DIAN.
   - name: Notas débito
     description: Aumentan el valor de una factura aceptada por la DIAN, por ejemplo con intereses o gastos.
+  - name: Tiquetes POS
+    description: |
+      El documento equivalente electrónico tiquete de máquina registradora con sistema P.O.S. Se numeran
+      con su propio rango y se emiten con el software POS del emisor.
   - name: Lotes de facturas
     description: |
       Hasta 1000 facturas de un mismo emisor en una sola petición. Se validan todas al recibirlas y se
@@ -218,6 +222,27 @@ components:
           examples:
             issuer_required:
               $ref: "#/components/examples/IssuerRequiredProblem"
+    PosTicketRejected:
+      description: |
+        El tiquete no se puede emitir:
+
+        - `idempotency_mismatch`: la `Idempotency-Key` ya se usó con un cuerpo distinto.
+        - `issuer_not_found`, `issuer_required`: no hay emisor que pueda emitir, o hay varios y falta `issuerId`.
+        - `issuer_not_ready`, `issuer_missing_pos_software`, `issuer_missing_certificate`: el emisor no está
+          habilitado o le falta configuración; el software es el registrado para el documento POS.
+        - `no_active_numbering_range`: el emisor no tiene un rango de tiquetes vigente.
+        - `customer_identification_invalid`, `customer_check_digit_invalid`: la identificación del
+          comprador no tiene el formato de su tipo o el dígito de verificación no corresponde.
+        - `payment_due_date_required`: un pago a crédito necesita `dueDate`.
+        - `lines_required`, `line_description_required`, `line_quantity_invalid`, `line_price_invalid`,
+          `line_tax_invalid`, `amount_too_large`: alguna línea o el total no es válido.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
     CorrectionRejected:
       description: |
         La nota no se puede emitir:
@@ -545,6 +570,108 @@ components:
         creditNotes: []
         debitNotes: []
         balance: 119000.00
+        deliveries: []
+    MinimalPosTicket:
+      summary: Tiquete a consumidor final
+      description: |
+        Sin `customer`: sale a "Consumidor Final". Sin `issuerId`: lo toma del único emisor que puede emitir
+        con la llave, como el emisor de ejemplo del sandbox.
+      value:
+        register:
+          plate: CAJA-001
+          location: Tienda Centro
+          cashier: Ana Pérez
+          saleCode: V-2041
+        payment:
+          method: CASH
+          meansCode: "10"
+        lines:
+          - itemCode: CAFE-500
+            description: Café molido 500 g
+            quantity: 1
+            unitPrice: 20000
+            taxes:
+              - type: IVA
+                percent: 19
+    IdentifiedPosTicket:
+      summary: Tiquete con comprador identificado
+      value:
+        externalReference: V-2042
+        customer:
+          personType: NATURAL_PERSON
+          identificationType: CITIZEN_ID
+          identificationNumber: "1020304050"
+          legalName: Carlos Gómez
+          email: carlos@cliente.example
+        register:
+          plate: CAJA-001
+          location: Tienda Centro
+          cashier: Ana Pérez
+          type: Caja
+          saleCode: V-2042
+        buyerPoints: 250
+        payment:
+          method: CASH
+          meansCode: "49"
+        lines:
+          - itemCode: CAFE-500
+            description: Café molido 500 g
+            quantity: 2
+            unitPrice: 20000
+            taxes:
+              - type: IVA
+                percent: 19
+    PosTicketReceived:
+      summary: Tiquete recibido
+      value:
+        id: 0199f6b0-0a2e-7d41-8c3f-5e6a7b8c9d02
+        environment: SANDBOX
+        issuerId: 0199f6a2-5b1c-7c3e-9a51-2f8d4c6e7a10
+        number: POSS1
+        status: RECEIVED
+        cude: null
+        qrUrl: null
+        issueDate: "2026-12-31"
+        currency: COP
+        totals:
+          lineExtension: 20000.00
+          taxExclusive: 20000.00
+          taxInclusive: 23800.00
+          payable: 23800.00
+        dian:
+          statusCode: null
+          statusMessage: null
+          errors: []
+          rules: []
+          validatedAt: null
+        externalReference: null
+        createdAt: "2026-12-31T15:15:30.123Z"
+        deliveries: []
+    PosTicketAccepted:
+      summary: Tiquete aceptado
+      value:
+        id: 0199f6b0-0a2e-7d41-8c3f-5e6a7b8c9d02
+        environment: SANDBOX
+        issuerId: 0199f6a2-5b1c-7c3e-9a51-2f8d4c6e7a10
+        number: POSS1
+        status: ACCEPTED
+        cude: 8bb918b19ba22a694f1da11c643b5e9de39adf60311cf179179e9b33381030bcd4c3c3f156c506ed5908f9276f5bd9b4
+        qrUrl: https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=8bb918b19ba22a694f1da11c643b5e9de39adf60311cf179179e9b33381030bcd4c3c3f156c506ed5908f9276f5bd9b4
+        issueDate: "2026-12-31"
+        currency: COP
+        totals:
+          lineExtension: 20000.00
+          taxExclusive: 20000.00
+          taxInclusive: 23800.00
+          payable: 23800.00
+        dian:
+          statusCode: "00"
+          statusMessage: Procesado Correctamente.
+          errors: []
+          rules: []
+          validatedAt: "2026-12-31T15:15:33.456Z"
+        externalReference: null
+        createdAt: "2026-12-31T15:15:30.123Z"
         deliveries: []
     CancellationCreditNote:
       summary: Anulación total de una factura

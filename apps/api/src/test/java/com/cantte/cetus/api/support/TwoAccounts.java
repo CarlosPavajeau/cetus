@@ -15,6 +15,7 @@ import com.cantte.cetus.persistence.entity.WebhookDeliveryEntity;
 import com.cantte.cetus.webhooks.WebhookEventType;
 import com.cantte.cetus.webhooks.WebhookPublisher;
 import io.quarkus.arc.Arc;
+import io.quarkus.hibernate.orm.panache.Panache;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -47,6 +48,7 @@ public record TwoAccounts(Tenant a, Tenant b) {
             UUID invoiceId,
             UUID creditNoteId,
             UUID debitNoteId,
+            UUID posTicketId,
             UUID batchId,
             UUID exportId,
             UUID endpointId,
@@ -75,6 +77,7 @@ public record TwoAccounts(Tenant a, Tenant b) {
                     invoiceId.toString(),
                     creditNoteId.toString(),
                     debitNoteId.toString(),
+                    posTicketId.toString(),
                     batchId.toString(),
                     exportId.toString(),
                     endpointId.toString(),
@@ -133,6 +136,8 @@ public record TwoAccounts(Tenant a, Tenant b) {
         accept(creditNoteId, "nc.xml");
         UUID debitNoteId = note(apiKey, "/v1/debit-notes", invoiceId, "INTEREST");
         accept(debitNoteId, "nd.xml");
+        UUID posTicketId = posTicket(user, issuerId, apiKey);
+        accept(posTicketId, "ds.xml");
 
         UUID batchId = UUID.fromString(user.request()
                 .header("Idempotency-Key", UUID.randomUUID().toString())
@@ -255,6 +260,7 @@ public record TwoAccounts(Tenant a, Tenant b) {
                 invoiceId,
                 creditNoteId,
                 debitNoteId,
+                posTicketId,
                 batchId,
                 exportId,
                 endpointId,
@@ -276,6 +282,48 @@ public record TwoAccounts(Tenant a, Tenant b) {
     private static void accept(UUID documentId, String fileName) {
         IssuedDocuments.accept(documentId);
         IssuedDocuments.artifact(documentId, DocumentArtifactEntity.Kind.SIGNED_XML, fileName);
+    }
+
+    /** A ticket of the issuer, once it has a POS software (as the onboarding will save it) and range. */
+    private static UUID posTicket(ConsoleUser user, UUID issuerId, String apiKey) {
+        QuarkusTransaction.requiringNew()
+                .run(() -> Panache.getEntityManager()
+                        .createNativeQuery("""
+                                INSERT INTO billing.issuer_software_credentials
+                                    (id, issuer_id, software_id, pin_sealed, purpose)
+                                SELECT gen_random_uuid(), issuer_id, software_id, pin_sealed, 'POS'
+                                FROM billing.issuer_software_credentials WHERE issuer_id = :issuer AND active
+                                """)
+                        .setParameter("issuer", issuerId)
+                        .executeUpdate());
+        Map<String, Object> range = ConsoleFixtures.rangeRequest("EPOS");
+        range.put("documentType", "POS_TICKET");
+        range.remove("technicalKey");
+        user.request()
+                .body(range)
+                .post("/console/issuers/" + issuerId + "/numbering-ranges")
+                .then()
+                .statusCode(200);
+        return UUID.fromString(api(apiKey)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .body(posTicketRequest(issuerId))
+                .post("/v1/pos-tickets")
+                .then()
+                .statusCode(202)
+                .extract()
+                .path("id"));
+    }
+
+    public static Map<String, Object> posTicketRequest(UUID issuerId) {
+        return Map.of(
+                "issuerId",
+                issuerId.toString(),
+                "register",
+                Map.of("plate", "CAJA-1", "location", "Centro", "cashier", "Ana", "saleCode", "V-1"),
+                "payment",
+                Map.of("method", "CASH", "meansCode", "10"),
+                "lines",
+                List.of(Map.of("itemCode", "SKU-1", "description", "Café", "quantity", 1, "unitPrice", 1000)));
     }
 
     private static UUID note(String apiKey, String path, UUID invoiceId, String concept) {
