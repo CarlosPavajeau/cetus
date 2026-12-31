@@ -103,16 +103,18 @@ public final class DocumentViews {
             @Schema(nullable = true) String externalReference,
             OffsetDateTime createdAt,
 
-            @Schema(description = "Notes issued against an invoice; empty for a note")
+            @Schema(description = "Credit notes of an invoice or adjustment notes of a POS ticket; empty for a note")
             List<DocumentNote> creditNotes,
 
-            @Schema(description = "Notes issued against an invoice; empty for a note")
+            @Schema(description = "Debit notes of an invoice; empty for any other document")
             List<DocumentNote> debitNotes,
 
-            @Schema(nullable = true, description = "What credit notes can still take; only for invoices")
+            @Schema(
+                    nullable = true,
+                    description = "What the credit or adjustment notes can still take; null for a note")
             BigDecimal balance,
 
-            @Schema(nullable = true, description = "The invoice a note corrects")
+            @Schema(nullable = true, description = "The invoice or POS ticket a note corrects")
             DocumentInvoice invoice,
 
             @Schema(nullable = true, description = "Correction concept of a note")
@@ -127,6 +129,7 @@ public final class DocumentViews {
 
         static DocumentDetail from(DocumentEntity doc, IssuerEntity issuer) {
             boolean invoice = doc.documentType == DocumentType.INVOICE;
+            boolean ticket = doc.documentType == DocumentType.POS_TICKET;
             DocumentEntity referenced = doc.referencedDocumentId == null
                     ? null
                     : DocumentEntity.findForAccount(doc.accountId, doc.referencedDocumentId, doc.environment)
@@ -143,9 +146,7 @@ public final class DocumentViews {
                     doc.currency,
                     new DocumentIssuer(issuer.id, issuer.legalName, issuer.nit, issuer.checkDigit),
                     DocumentCustomer.from(doc.customer),
-                    (invoice || doc.documentType == DocumentType.POS_TICKET) && doc.payment != null
-                            ? DocumentPayment.from(doc.payment)
-                            : null,
+                    (invoice || ticket) && doc.payment != null ? DocumentPayment.from(doc.payment) : null,
                     doc.lines.stream()
                             .map(line -> DocumentLine.from(line, doc.taxes))
                             .toList(),
@@ -158,9 +159,9 @@ public final class DocumentViews {
                     InvoiceResponse.Dian.of(doc.dianStatusCode, doc.dianStatusMessage, doc.dianErrors, doc.validatedAt),
                     doc.externalReference,
                     doc.createdAt,
-                    invoice ? DocumentNote.of(doc.id, DocumentType.CREDIT_NOTE) : List.of(),
+                    creditNotes(doc),
                     invoice ? DocumentNote.of(doc.id, DocumentType.DEBIT_NOTE) : List.of(),
-                    invoice ? DocumentEntity.creditableBalance(doc) : null,
+                    invoice || ticket ? DocumentEntity.creditableBalance(doc) : null,
                     referenced == null
                             ? null
                             : new DocumentInvoice(referenced.id, referenced.fullNumber(), referenced.cufe),
@@ -168,6 +169,14 @@ public final class DocumentViews {
                     doc.correctionDescription,
                     DeliveryView.of(doc.id),
                     DocumentTimeline.of(doc));
+        }
+
+        private static List<DocumentNote> creditNotes(DocumentEntity doc) {
+            return switch (doc.documentType) {
+                case INVOICE -> DocumentNote.of(doc.id, DocumentType.CREDIT_NOTE);
+                case POS_TICKET -> DocumentNote.of(doc.id, DocumentType.POS_ADJUSTMENT_NOTE);
+                case CREDIT_NOTE, DEBIT_NOTE, POS_ADJUSTMENT_NOTE -> List.of();
+            };
         }
     }
 
@@ -312,8 +321,8 @@ public final class DocumentViews {
             BigDecimal payable,
             OffsetDateTime createdAt) {
 
-        static List<DocumentNote> of(UUID invoiceId, DocumentType type) {
-            return DocumentEntity.notesFor(invoiceId, type).stream()
+        static List<DocumentNote> of(UUID correctedId, DocumentType type) {
+            return DocumentEntity.notesFor(correctedId, type).stream()
                     .map(note -> new DocumentNote(
                             note.id,
                             note.fullNumber(),

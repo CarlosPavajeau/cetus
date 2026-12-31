@@ -304,7 +304,7 @@ function DocumentDetailPage() {
         </div>
       </Section>
 
-      {isInvoice && hasNotes(document) && <InvoiceNotes document={document} />}
+      {hasNotes(document) && <AssociatedNotes document={document} />}
 
       {(document.deliveries.length > 0 || !unsent) && (
         <Section
@@ -481,8 +481,8 @@ function isFinished(document: DocumentDetail) {
   );
 }
 
-function hasNotes(invoice: DocumentDetail) {
-  return invoice.creditNotes.length > 0 || invoice.debitNotes.length > 0;
+function hasNotes(document: DocumentDetail) {
+  return document.creditNotes.length > 0 || document.debitNotes.length > 0;
 }
 
 function withCheckDigit(number: string, checkDigit: string | null) {
@@ -626,7 +626,13 @@ function CorrectedInvoice({
   return (
     <Section id="correction" title="Corrección">
       <dl className="grid gap-x-10 gap-y-3.25 sm:grid-cols-2 lg:grid-cols-4">
-        <Entry label="Factura corregida">
+        <Entry
+          label={
+            document.documentType === "POS_ADJUSTMENT_NOTE"
+              ? "Tiquete corregido"
+              : "Factura corregida"
+          }
+        >
           <Link
             to="/documents/$documentId"
             params={{ documentId: invoice.id }}
@@ -644,10 +650,12 @@ function CorrectedInvoice({
   );
 }
 
-function InvoiceNotes({ document }: { document: DocumentDetail }) {
+function AssociatedNotes({ document }: { document: DocumentDetail }) {
+  const isTicket = document.documentType === "POS_TICKET";
+  const creditType = isTicket ? ("POS_ADJUSTMENT_NOTE" as const) : ("CREDIT_NOTE" as const);
   // Credit notes first, then debit notes, each oldest first.
   const notes = [
-    ...document.creditNotes.map((note) => ({ ...note, type: "CREDIT_NOTE" as const })),
+    ...document.creditNotes.map((note) => ({ ...note, type: creditType })),
     ...document.debitNotes.map((note) => ({ ...note, type: "DEBIT_NOTE" as const })),
   ];
   const money = (amount: number) => formatMoney(amount, document.currency);
@@ -690,7 +698,7 @@ function InvoiceNotes({ document }: { document: DocumentDetail }) {
                   />
                 </TableCell>
                 <TableCell className="pr-5 text-right text-sm tabular-nums">
-                  {note.type === "CREDIT_NOTE" ? "−" : "+"}
+                  {note.type === "DEBIT_NOTE" ? "+" : "−"}
                   {money(note.payable)}
                 </TableCell>
               </TableRow>
@@ -700,7 +708,7 @@ function InvoiceNotes({ document }: { document: DocumentDetail }) {
       </div>
       {document.balance !== null && (
         <p className="text-2xs text-muted-foreground">
-          Saldo que aún pueden acreditar las notas crédito:{" "}
+          Saldo que aún pueden acreditar las notas {isTicket ? "de ajuste" : "crédito"}:{" "}
           <span className="font-medium text-foreground tabular-nums">
             {money(document.balance)}
           </span>

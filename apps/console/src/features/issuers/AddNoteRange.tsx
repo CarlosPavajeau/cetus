@@ -26,23 +26,23 @@ const typeItems: { label: string; value: NoteType }[] = [
   { label: "Nota débito", value: "DEBIT_NOTE" },
 ];
 
-const defaultPrefix: Record<NoteType, string> = { CREDIT_NOTE: "NC", DEBIT_NOTE: "ND" };
+const defaultPrefix: Record<NoteType, string> = {
+  CREDIT_NOTE: "NC",
+  DEBIT_NOTE: "ND",
+  POS_ADJUSTMENT_NOTE: "NAP",
+};
 
 function defaults(documentType: NoteType): NoteRangeValues {
   return { documentType, prefix: defaultPrefix[documentType], from: "1", to: "99999999" };
 }
 
 /**
- * Adds the range credit or debit notes are numbered from. Notes need no DIAN resolution: only a prefix
- * of their own and consecutive numbers. Invoice ranges stay in the assistant.
+ * Adds the range notes are numbered from: credit or debit notes, or with `pos` the adjustment notes of
+ * POS tickets. Notes need no DIAN resolution: only a prefix of their own and consecutive numbers.
+ * Invoice ranges stay in the assistant.
  */
-export function AddNoteRange({
-  issuerId,
-  initialType = "CREDIT_NOTE",
-}: {
-  issuerId: string;
-  initialType?: NoteType;
-}) {
+export function AddNoteRange({ issuerId, pos = false }: { issuerId: string; pos?: boolean }) {
+  const initialType = pos ? "POS_ADJUSTMENT_NOTE" : "CREDIT_NOTE";
   const [open, setOpen] = useState(false);
   const add = useIssuerMutation(addNoteRange);
   const form = useForm({
@@ -74,54 +74,56 @@ export function AddNoteRange({
       trigger={
         <>
           <PlusIcon data-icon="inline-start" />
-          Rango de notas
+          {pos ? "Rango de ajustes POS" : "Rango de notas"}
         </>
       }
-      title="Nuevo rango de notas"
-      lead="Las notas crédito y débito no necesitan resolución de la DIAN: solo un prefijo propio y su consecutivo."
+      title={pos ? "Nuevo rango de notas de ajuste POS" : "Nuevo rango de notas"}
+      lead={`Las notas ${pos ? "de ajuste" : "crédito y débito"} no necesitan resolución de la DIAN: solo un prefijo propio y su consecutivo.`}
       submit="Agregar rango"
       submitting={isSubmitting}
       error={errors.root?.message}
       onSubmit={onAdd}
     >
-      <Controller
-        name="documentType"
-        control={form.control}
-        render={({ field }) => (
-          <Field>
-            <FieldLabel htmlFor="note-range-type">Tipo de documento</FieldLabel>
-            <Select
-              items={typeItems}
-              name={field.name}
-              value={field.value}
-              onValueChange={(value) => {
-                const next = typeItems.find((item) => item.value === value)?.value;
-                if (!next) {
-                  return;
-                }
-                field.onChange(next);
-                // Keep the suggested prefix in step with the type unless the person changed it.
-                if (!form.getFieldState("prefix").isDirty) {
-                  form.setValue("prefix", defaultPrefix[next]);
-                }
-              }}
-            >
-              <SelectTrigger id="note-range-type" className="w-full" onBlur={field.onBlur}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {typeItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
-      />
+      {!pos && (
+        <Controller
+          name="documentType"
+          control={form.control}
+          render={({ field }) => (
+            <Field>
+              <FieldLabel htmlFor="note-range-type">Tipo de documento</FieldLabel>
+              <Select
+                items={typeItems}
+                name={field.name}
+                value={field.value}
+                onValueChange={(value) => {
+                  const next = typeItems.find((item) => item.value === value)?.value;
+                  if (!next) {
+                    return;
+                  }
+                  field.onChange(next);
+                  // Keep the suggested prefix in step with the type unless the person changed it.
+                  if (!form.getFieldState("prefix").isDirty) {
+                    form.setValue("prefix", defaultPrefix[next]);
+                  }
+                }}
+              >
+                <SelectTrigger id="note-range-type" className="w-full" onBlur={field.onBlur}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {typeItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
+        />
+      )}
       <Controller
         name="prefix"
         control={form.control}
@@ -136,7 +138,8 @@ export function AddNoteRange({
               aria-invalid={fieldState.invalid}
             />
             <FieldDescription>
-              Distinto del de las facturas, para que los números no se confundan.
+              {pos ? "Distinto del de los tiquetes" : "Distinto del de las facturas"}, para que los
+              números no se confundan.
             </FieldDescription>
             <FieldError errors={[fieldState.error]} />
           </Field>

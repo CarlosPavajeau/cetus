@@ -215,4 +215,13 @@ test("the POS software and range are set up from the issuer page", async ({
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("row", { name: /Tiquete POS\s*EPOS/ })).toBeVisible();
   await expect(pos.getByText(/Listo para emitir tiquetes POS/)).toBeVisible();
+
+  // Correcting them takes a range of their own, without a resolution.
+  await expect(pos.getByText(/agrega un rango de notas de ajuste/)).toBeVisible();
+  await pos.getByRole("button", { name: "Rango de ajustes POS" }).click();
+  await expect(page.getByLabel("Tipo de documento")).toHaveCount(0);
+  await expect(page.getByLabel("Prefijo")).toHaveValue("NAP");
+  await page.getByRole("button", { name: "Agregar rango" }).click();
+  await expect(page.getByRole("row", { name: /Nota de ajuste POS\s*NAP/ })).toBeVisible();
+  await expect(pos.getByText(/agrega un rango de notas de ajuste/)).toHaveCount(0);
 });

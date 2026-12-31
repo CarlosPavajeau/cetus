@@ -85,6 +85,30 @@ class PosAdjustmentNoteResourceTest {
     }
 
     @Test
+    void theConsoleShowsTheNotesOfATicketAndWhatIsLeftToCredit() {
+        ConsoleUser user = ConsoleUser.newOrganization();
+        String key = sandboxKey(user);
+        String ticket = acceptedTicket(key).getString("id");
+        String note = create(key, partial(ticket, 1)).statusCode(202).extract().path("id");
+
+        user.request()
+                .get("/console/documents/" + ticket)
+                .then()
+                .statusCode(200)
+                .body("creditNotes.id", equalTo(List.of(note)))
+                .body("creditNotes[0].concept", equalTo("PARTIAL_RETURN"))
+                .body("debitNotes.size()", equalTo(0))
+                .body("balance", equalTo(119000.0f));
+        user.request()
+                .get("/console/documents/" + note)
+                .then()
+                .statusCode(200)
+                .body("invoice.id", equalTo(ticket))
+                .body("creditNotes.size()", equalTo(0))
+                .body("balance", nullValue());
+    }
+
+    @Test
     void twoNotesAtOnceCannotCreditTheSameTicketTwice() throws Exception {
         String key = sandboxKey();
         String ticket = acceptedTicket(key).getString("id");
@@ -261,7 +285,10 @@ class PosAdjustmentNoteResourceTest {
     }
 
     private static String sandboxKey() {
-        ConsoleUser user = ConsoleUser.newOrganization();
+        return sandboxKey(ConsoleUser.newOrganization());
+    }
+
+    private static String sandboxKey(ConsoleUser user) {
         ConsoleFixtures.bootstrap(user, "Notas POS SAS");
         return user.request()
                 .body(Map.of("name", "POS", "environment", "SANDBOX"))

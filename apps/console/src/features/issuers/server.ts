@@ -61,7 +61,7 @@ const noteRangeMessages: Record<string, string> = {
     "Estos números ya están en otro rango del emisor con el mismo prefijo. Revisa el prefijo y los números inicial y final.",
 };
 
-/** Adds a range for credit or debit notes, which need no resolution. */
+/** Adds a range for credit, debit or POS adjustment notes, which need no resolution. */
 export const addNoteRange = createServerFn({ method: "POST" })
   .validator(type({ id: "string.uuid", range: noteRangeSchema }))
   .handler(async ({ data: { id, range } }) => {
