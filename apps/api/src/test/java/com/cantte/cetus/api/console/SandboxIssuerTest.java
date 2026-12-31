@@ -62,8 +62,8 @@ class SandboxIssuerTest {
                 .extract()
                 .jsonPath();
         assertThat(ranges.getList("documentType"))
-                .containsExactlyInAnyOrder("INVOICE", "CREDIT_NOTE", "DEBIT_NOTE", "POS_TICKET");
-        assertThat(ranges.getList("prefix")).containsExactlyInAnyOrder("SIM", "NCS", "NDS", "POSS");
+                .containsExactlyInAnyOrder("INVOICE", "CREDIT_NOTE", "DEBIT_NOTE", "POS_TICKET", "POS_ADJUSTMENT_NOTE");
+        assertThat(ranges.getList("prefix")).containsExactlyInAnyOrder("SIM", "NCS", "NDS", "POSS", "NAPS");
     }
 
     @Test
@@ -158,7 +158,7 @@ class SandboxIssuerTest {
                 .extract()
                 .jsonPath();
         assertThat(detail.getString("status")).isEqualTo("ENABLED");
-        assertThat(detail.getList("ranges.prefix")).containsExactlyInAnyOrder("SIM", "NCS", "NDS", "POSS");
+        assertThat(detail.getList("ranges.prefix")).containsExactlyInAnyOrder("SIM", "NCS", "NDS", "POSS", "NAPS");
     }
 
     @Test

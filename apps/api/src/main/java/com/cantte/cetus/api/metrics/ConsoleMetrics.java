@@ -130,7 +130,8 @@ public class ConsoleMetrics {
                     BigDecimal invoiced = sums.getOrDefault(DocumentType.INVOICE, BigDecimal.ZERO)
                             .add(sums.getOrDefault(DocumentType.POS_TICKET, BigDecimal.ZERO));
                     BigDecimal debited = sums.getOrDefault(DocumentType.DEBIT_NOTE, BigDecimal.ZERO);
-                    BigDecimal credited = sums.getOrDefault(DocumentType.CREDIT_NOTE, BigDecimal.ZERO);
+                    BigDecimal credited = sums.getOrDefault(DocumentType.CREDIT_NOTE, BigDecimal.ZERO)
+                            .add(sums.getOrDefault(DocumentType.POS_ADJUSTMENT_NOTE, BigDecimal.ZERO));
                     return new AmountView(
                             entry.getKey(),
                             invoiced,

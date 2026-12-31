@@ -11,7 +11,8 @@ export const exportRequest = type({
   from: isoDate,
   to: isoDate,
   "issuerId?": "string.uuid | undefined",
-  "type?": "'INVOICE' | 'CREDIT_NOTE' | 'DEBIT_NOTE' | 'POS_TICKET' | undefined",
+  "type?":
+    "'INVOICE' | 'CREDIT_NOTE' | 'DEBIT_NOTE' | 'POS_TICKET' | 'POS_ADJUSTMENT_NOTE' | undefined",
   "status?":
     "'RECEIVED' | 'PROCESSING' | 'SUBMITTED' | 'ACCEPTED' | 'REJECTED' | 'FAILED' | undefined",
   includeFiles: "boolean",

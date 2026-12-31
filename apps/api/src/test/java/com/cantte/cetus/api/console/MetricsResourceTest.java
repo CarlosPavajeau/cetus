@@ -18,6 +18,8 @@ import com.cantte.cetus.domain.dian.DianTime;
 import com.cantte.cetus.domain.model.DocumentStatus;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.domain.model.PosRegister;
+import com.cantte.cetus.domain.model.PosSale;
 import com.cantte.cetus.persistence.dian.DocumentDianRules;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity;
@@ -96,6 +98,36 @@ class MetricsResourceTest {
                 .extracting(r -> r.rule() + ":" + r.kind() + ":" + r.documents())
                 .containsExactly("FAJ43b:NOTIFICATION:2", "FAK26:REJECTION:1");
         assertThat(metrics.rules().getLast().fixHint().field()).isEqualTo("customer.taxLevelCodes");
+    }
+
+    @Test
+    void ticketsAddToTheAmountInvoicedAndTheirAdjustmentNotesToTheCredited() {
+        ConsoleUser customer = ConsoleUser.newOrganization();
+        Issuer issuer = IssuedDocuments.issuer(customer, "Ventas POS SAS");
+        LocalDate today = LocalDate.now(DianTime.ZONE);
+        sale(IssuedDocuments.invoice(issuer), DocumentType.INVOICE, "100000.00");
+        sale(IssuedDocuments.invoice(issuer), DocumentType.POS_TICKET, "50000.00");
+        sale(IssuedDocuments.invoice(issuer), DocumentType.CREDIT_NOTE, "10000.00");
+        sale(IssuedDocuments.invoice(issuer), DocumentType.POS_ADJUSTMENT_NOTE, "5000.00");
+
+        assertThat(metrics(customer, Environment.TEST, today, today).amounts())
+                .containsExactly(new AmountView(
+                        "COP",
+                        new BigDecimal("150000.00"),
+                        BigDecimal.ZERO,
+                        new BigDecimal("15000.00"),
+                        new BigDecimal("135000.00")));
+    }
+
+    private static void sale(UUID id, DocumentType type, String amount) {
+        verdict(id, DocumentStatus.ACCEPTED, 10);
+        update(id, doc -> {
+            doc.documentType = type;
+            doc.payableAmount = new BigDecimal(amount);
+            if (type == DocumentType.POS_TICKET) {
+                doc.pos = new PosSale(new PosRegister("CAJA-1", "Tienda", "Ana", "Caja", "V-1"), 0);
+            }
+        });
     }
 
     @Test

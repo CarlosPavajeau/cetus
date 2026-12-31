@@ -1,7 +1,7 @@
 package com.cantte.cetus.worker.support;
 
 import com.cantte.cetus.domain.Ids;
-import com.cantte.cetus.domain.model.DocumentType;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.persistence.entity.DocumentDeliveryEntity;
 import com.cantte.cetus.persistence.entity.DocumentDeliveryEntity.Status;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
@@ -52,8 +52,8 @@ public class DeliveryRecorder {
     }
 
     /**
-     * Nothing to send to: the integrator has to deliver the document by its own means. A POS ticket whose buyer
-     * gave no email is handed over at the register, as most are, so it raises no event.
+     * Nothing to send to: the integrator has to deliver the document by its own means. A POS ticket, or its
+     * adjustment note, whose buyer gave no email is handed over at the register, as most are, so it raises no event.
      */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public void skipped(UUID documentId, String reason) {
@@ -66,7 +66,7 @@ public class DeliveryRecorder {
     }
 
     private static boolean deliveredAtTheRegister(DocumentEntity doc) {
-        return doc.documentType == DocumentType.POS_TICKET && doc.customer.email() == null;
+        return doc.documentType.softwarePurpose() == SoftwarePurpose.POS && doc.customer.email() == null;
     }
 
     /**

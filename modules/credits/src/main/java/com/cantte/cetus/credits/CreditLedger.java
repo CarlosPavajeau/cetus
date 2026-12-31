@@ -97,7 +97,8 @@ public class CreditLedger {
 
     /**
      * Reserves a credit for a LIVE document: from the lot that expires first, else as overage of the
-     * subscription's open period, else within the package's grace margin. A credit note is never refused.
+     * subscription's open period, else within the package's grace margin. A credit note, or the adjustment note of
+     * a ticket, is never refused.
      *
      * @throws CreditRefused without a product, or with the overage limit or the grace margin used up
      */
@@ -106,7 +107,7 @@ public class CreditLedger {
         lock(accountId);
         List<CreditGrantEntity> lots = CreditGrantEntity.lockAvailable(accountId, now);
         Entitlements.Entitlement entitlement = entitlements.of(accountId, now);
-        if (type != DocumentType.CREDIT_NOTE) {
+        if (!type.credits()) {
             Optional<CreditRefused> refusal = refusal(accountId, lots, entitlement);
             if (refusal.isPresent()) {
                 refuse(accountId, refusal.get());
@@ -441,7 +442,7 @@ public class CreditLedger {
 
     /**
      * Overage documents of the open period not released and not paid by a lot, which its close will bill. Credit
-     * notes are billed too but never count against the limit, so they are left out when the limit asks.
+     * and adjustment notes are billed too but never count against the limit, so they are left out when the limit asks.
      */
     @Transactional(Transactional.TxType.MANDATORY)
     public int overageUsed(UUID periodId, boolean creditNotes) {
@@ -449,7 +450,7 @@ public class CreditLedger {
                                 SELECT count(*) FROM billing.credit_reservations r
                                 JOIN billing.documents d ON d.id = r.document_id
                                 WHERE r.subscription_period_id = :period AND r.kind = 'OVERAGE' AND NOT r.settled
-                                  AND r.status <> 'RELEASED' AND (:creditNotes OR d.document_type <> 'CREDIT_NOTE')
+                                  AND r.status <> 'RELEASED' AND (:creditNotes OR d.document_type NOT IN ('CREDIT_NOTE', 'POS_ADJUSTMENT_NOTE'))
                                 """)
                         .setParameter("period", periodId)
                         .setParameter("creditNotes", creditNotes)
@@ -559,7 +560,7 @@ public class CreditLedger {
                                 SELECT count(*) FROM billing.credit_reservations r
                                 JOIN billing.documents d ON d.id = r.document_id
                                 WHERE r.account_id = :account AND r.kind = 'GRACE' AND NOT r.settled
-                                  AND r.status <> 'RELEASED' AND d.document_type <> 'CREDIT_NOTE'
+                                  AND r.status <> 'RELEASED' AND d.document_type NOT IN ('CREDIT_NOTE', 'POS_ADJUSTMENT_NOTE')
                                 """)
                         .setParameter("account", accountId)
                         .getSingleResult())

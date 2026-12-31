@@ -34,7 +34,9 @@ class UsageResourceTest {
                 .statusCode(200)
                 .body("current.period", equalTo(now.toString()))
                 .body("current.total", equalTo(0))
-                .body("current.documents.documentType", contains("INVOICE", "CREDIT_NOTE", "DEBIT_NOTE", "POS_TICKET"))
+                .body(
+                        "current.documents.documentType",
+                        contains("INVOICE", "CREDIT_NOTE", "DEBIT_NOTE", "POS_TICKET", "POS_ADJUSTMENT_NOTE"))
                 .body("issuersLive", equalTo(0))
                 .body("requests.requestsPerSecond", equalTo(10f))
                 .body("requests.requestsBurst", equalTo(20))

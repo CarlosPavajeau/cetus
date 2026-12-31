@@ -46,7 +46,8 @@ class PosSetupTest {
         assertThat(detail.getMap("posSoftware"))
                 .isEqualTo(Map.of("softwareId", POS_SOFTWARE_ID, "testSetId", testSetId));
         assertThat(detail.getString("posTestSet.testSetId")).isEqualTo(testSetId);
-        assertThat(detail.getList("posTestSet.documents.documentType")).containsExactly("POS_TICKET");
+        assertThat(detail.getList("posTestSet.documents.documentType"))
+                .containsExactly("POS_TICKET", "POS_ADJUSTMENT_NOTE");
         assertThat(detail.getList("testSet.documents.documentType"))
                 .containsExactly("INVOICE", "CREDIT_NOTE", "DEBIT_NOTE");
     }

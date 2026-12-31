@@ -20,6 +20,7 @@ import com.cantte.cetus.domain.model.LineInput;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PaymentInfo;
 import com.cantte.cetus.domain.model.PersonType;
+import com.cantte.cetus.domain.model.PosAdjustmentConcept;
 import com.cantte.cetus.domain.model.PosRegister;
 import com.cantte.cetus.domain.model.PosSale;
 import com.cantte.cetus.domain.model.SoftwarePurpose;
@@ -415,6 +416,16 @@ public class WorkerFixtures {
         return note(invoiceId, DocumentType.DEBIT_NOTE, "ND", DebitNoteConcept.INTEREST.name(), "Intereses de mora");
     }
 
+    /** Marks the ticket as accepted by the DIAN and creates, in RECEIVED, the adjustment note that cancels it. */
+    public UUID posAdjustmentNote(UUID ticketId) {
+        return note(
+                ticketId,
+                DocumentType.POS_ADJUSTMENT_NOTE,
+                "NAP",
+                PosAdjustmentConcept.CANCELLATION.name(),
+                "El cliente devolvió la compra");
+    }
+
     /** An NC range of the issuer, without resolution or technical key, as credit notes take. */
     public void creditNoteRange(UUID issuerId) {
         QuarkusTransaction.requiringNew().run(() -> noteRange(issuerId, DocumentType.CREDIT_NOTE, "NC"));
@@ -443,12 +454,7 @@ public class WorkerFixtures {
             NumberingRangeEntity range = noteRange(invoice.issuerId, type, prefix);
 
             DocumentEntity note = document(
-                    invoice.accountId,
-                    invoice.issuerId,
-                    range,
-                    type,
-                    invoice.environment,
-                    invoice.customer.identificationNumber());
+                    invoice.accountId, invoice.issuerId, range, type, invoice.environment, invoice.customer, null);
             note.referencedDocumentId = invoice.id;
             note.correctionConcept = concept;
             note.correctionDescription = description;

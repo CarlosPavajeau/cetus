@@ -3882,7 +3882,7 @@ export interface components {
             amount: number;
         };
         /** @enum {string} */
-        DocumentType: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE" | "POS_TICKET";
+        DocumentType: "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE" | "POS_TICKET" | "POS_ADJUSTMENT_NOTE";
         /** @description Lo que Cetus encontró al revisar una factura o una nota sin emitirla. */
         DocumentValidation: {
             /** @description Verdadero si ningún hallazgo es `ERROR`: la emisión la aceptaría ahora. */
