@@ -11,7 +11,9 @@ class OverageAlertsTest {
     void onlyTheHighestShareReachedIsTold() {
         assertThat(OverageAlerts.reached(389, 780)).isEmpty();
         assertThat(OverageAlerts.reached(390, 780)).contains(50);
-        assertThat(OverageAlerts.reached(779, 780)).contains(50);
+        assertThat(OverageAlerts.reached(623, 780)).contains(50);
+        assertThat(OverageAlerts.reached(624, 780)).contains(80);
+        assertThat(OverageAlerts.reached(779, 780)).contains(80);
         assertThat(OverageAlerts.reached(780, 780)).contains(100);
     }
 

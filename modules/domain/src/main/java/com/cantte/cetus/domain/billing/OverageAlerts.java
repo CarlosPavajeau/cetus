@@ -6,7 +6,7 @@ import java.util.Optional;
 /** The shares of a subscription's overage limit whose use the billing contact hears about. */
 public final class OverageAlerts {
 
-    public static final List<Integer> PERCENTS = List.of(50, 100);
+    public static final List<Integer> PERCENTS = List.of(50, 80, 100);
 
     private OverageAlerts() {}
 

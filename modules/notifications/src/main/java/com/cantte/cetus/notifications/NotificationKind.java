@@ -35,7 +35,7 @@ public enum NotificationKind {
     SUBSCRIPTION_PAST_DUE(Set.of(Category.BILLING)),
     /** The subscription ended, unpaid or as its owner chose; the lots already granted keep their validity. */
     SUBSCRIPTION_CANCELED(Set.of(Category.BILLING)),
-    /** The subscription's period ran up 50 % or 100 % of its overage limit. */
+    /** The subscription's period ran up 50 %, 80 % or 100 % of its overage limit. */
     SUBSCRIPTION_OVERAGE(Set.of(Category.BILLING)),
     /** A subscription period closed and its renewal, with the closed period's overage, is charged to the saved card. */
     SUBSCRIPTION_CHARGE_SCHEDULED(Set.of(Category.BILLING)),
