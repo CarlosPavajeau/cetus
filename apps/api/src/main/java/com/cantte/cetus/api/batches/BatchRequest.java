@@ -64,7 +64,7 @@ public record BatchRequest(
             List<@Valid @NotNull Line> lines,
 
             @Schema(description = "Notas libres que aparecen en el documento.") @Size(max = 20)
-            List<@Size(max = 500) String> notes) {}
+            List<@NotNull @Size(max = 500) String> notes) {}
 
     @Schema(
             name = "BatchCustomer",

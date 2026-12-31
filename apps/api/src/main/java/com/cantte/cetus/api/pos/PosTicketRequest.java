@@ -52,11 +52,14 @@ public record PosTicketRequest(
         List<InvoiceRequest.@Valid @NotNull Line> lines,
 
         @Schema(description = "Notas libres que aparecen en el documento.") @Size(max = 20)
-        List<@Size(max = 500) String> notes) {
+        List<@NotNull @Size(max = 500) String> notes) {
 
-    /** One line with something in it: what goes on a single line of the XML and the PDF. */
+    /**
+     * One line with something in it: what goes on a single line of the XML and the PDF. The first run takes only
+     * blanks, so there is one way to match and a long value is refused in linear time.
+     */
     static final String SINGLE_LINE =
-            "[^\\r\\n\\u0085\\u2028\\u2029]*[^\\s\\u0085\\u2028\\u2029][^\\r\\n\\u0085\\u2028\\u2029]*";
+            "[^\\S\\r\\n\\u0085\\u2028\\u2029]*[^\\s\\u0085\\u2028\\u2029][^\\r\\n\\u0085\\u2028\\u2029]*";
 
     @Schema(name = "PosRegister", description = "Los datos de la caja que la DIAN exige en el tiquete.")
     public record Register(

@@ -14,11 +14,16 @@ import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
+import java.time.Duration;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** POS tickets through the public API. */
 @QuarkusTest
@@ -170,6 +175,44 @@ class PosTicketResourceTest {
         Map<String, Object> points = ticket();
         points.put("buyerPoints", -1);
         create(key, points).statusCode(400).body("errors.field", org.hamcrest.Matchers.hasItem("buyerPoints"));
+    }
+
+    /** The size limit does not stop the pattern: every constraint of a field runs, on up to 1 MB of body. */
+    @Test
+    void aLongRegisterFieldIsRefusedInLinearTime() {
+        String value = "x".repeat(50_000) + "\n";
+        long started = System.nanoTime();
+
+        assertThat(value.matches(PosTicketRequest.SINGLE_LINE)).isFalse();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"a, true", "' a b ', true", "'a\tb', true", "'', false", "' ', false", "'\t', false"})
+    void aRegisterFieldIsOneLineWithSomethingInIt(String value, boolean accepted) {
+        assertThat(value.matches(PosTicketRequest.SINGLE_LINE)).isEqualTo(accepted);
+        for (String lineBreak : List.of("\n", "\r", "\u0085", "\u2028", "\u2029")) {
+            assertThat((value + lineBreak).matches(PosTicketRequest.SINGLE_LINE))
+                    .isFalse();
+            assertThat((lineBreak + value).matches(PosTicketRequest.SINGLE_LINE))
+                    .isFalse();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pos-tickets", "invoices", "invoices/validate", "credit-notes", "debit-notes"})
+    void aNullNoteIsABadRequest(String path) {
+        Map<String, Object> body = path.equals("pos-tickets") ? ticket() : invoice();
+        body.put("notes", Collections.singletonList(null));
+
+        api(sandboxKey())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .body(body)
+                .post("/v1/" + path)
+                .then()
+                .statusCode(400)
+                .body("errors.field", org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.startsWith("notes")));
     }
 
     @Test

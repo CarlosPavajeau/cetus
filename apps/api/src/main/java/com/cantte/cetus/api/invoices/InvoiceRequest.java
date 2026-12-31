@@ -52,7 +52,7 @@ public record InvoiceRequest(
         List<@Valid @NotNull Line> lines,
 
         @Schema(description = "Notas libres que aparecen en el documento.") @Size(max = 20)
-        List<@Size(max = 500) String> notes) {
+        List<@NotNull @Size(max = 500) String> notes) {
 
     /** Fiscal responsibilities a customer can declare (annex table 13.2.6.1). */
     public static final String TAX_LEVEL_CODE = "O-13|O-15|O-23|O-47|R-99-PN";
