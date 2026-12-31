@@ -6,8 +6,8 @@ import java.time.LocalTime;
 import java.util.List;
 
 /**
- * Everything needed to build the UBL of a credit note that references an invoice. Assembled by the
- * worker. Notes carry no numbering authorization and are identified by a CUDE instead of a CUFE.
+ * Everything needed to build the UBL of a credit note that references an invoice, or of an adjustment note that
+ * references a POS ticket. Assembled by the worker. Notes carry no numbering authorization and are identified by a CUDE instead of a CUFE.
  */
 public record ElectronicCreditNote(
         Environment environment,
@@ -21,7 +21,7 @@ public record ElectronicCreditNote(
         PaymentInfo payment,
         CalculationResult calculation,
         BillingReference reference,
-        CreditNoteConcept concept,
+        CorrectionConcept concept,
         String correctionDescription,
         SoftwareInfo software,
         String cude,
