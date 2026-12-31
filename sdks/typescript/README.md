@@ -3,8 +3,12 @@
 Cliente de la API pública de Cetus (`/v1`), generado de su especificación OpenAPI. Las rutas, los parámetros y los
 cuerpos se revisan contra la especificación al compilar.
 
+```sh
+npm install cetus-sdk
+```
+
 ```ts
-import { CetusApiError, createClient, idempotencyKey } from "@cetus/sdk";
+import { CetusApiError, createClient, idempotencyKey } from "cetus-sdk";
 
 const cetus = createClient({ apiKey: process.env.CETUS_API_KEY! });
 

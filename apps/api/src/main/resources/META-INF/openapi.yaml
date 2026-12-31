@@ -462,6 +462,7 @@ components:
           statusCode: null
           statusMessage: null
           errors: []
+          rules: []
           validatedAt: null
         externalReference: null
         createdAt: "2026-10-25T15:15:30.123Z"
@@ -489,6 +490,7 @@ components:
           statusCode: "00"
           statusMessage: Procesado Correctamente.
           errors: []
+          rules: []
           validatedAt: "2026-10-25T15:15:32.481Z"
         externalReference: null
         createdAt: "2026-10-25T15:15:30.123Z"
@@ -503,6 +505,47 @@ components:
             error: null
             sentAt: "2026-10-25T15:15:33.010Z"
             lastEventAt: "2026-10-25T15:15:35.200Z"
+    InvoiceRejected:
+      summary: Factura rechazada por la DIAN
+      description: Cada regla incumplida trae en `fixHint` su causa y cómo corregirla.
+      value:
+        id: 0199f6b4-7c1e-7a52-b0d3-1e2f3a4b5c6d
+        environment: TEST
+        issuerId: 0199f6a2-5b1c-7c3e-9a51-2f8d4c6e7a10
+        number: SETP990000001
+        status: REJECTED
+        cufe: 8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d3f1a9c0e8b7d6a5f4e3d2c1b0a9f
+        issueDate: "2026-10-25"
+        currency: COP
+        totals:
+          lineExtension: 100000.00
+          taxExclusive: 100000.00
+          taxInclusive: 119000.00
+          payable: 119000.00
+        dian:
+          statusCode: "99"
+          statusMessage: Validación contiene errores en campos mandatorios.
+          errors:
+            - "Regla: FAK26, Rechazo: Responsabilidad informada para receptor no valida según lista."
+          rules:
+            - code: FAK26
+              kind: REJECTION
+              message: Responsabilidad informada para receptor no valida según lista.
+              fixHint:
+                cause: Una responsabilidad tributaria del cliente no está en la lista de la DIAN.
+                action: >-
+                  Revisa las responsabilidades del cliente contra su RUT. Si no las conoces, deja solo R-99-PN (no
+                  responsable).
+                field: customer.taxLevelCodes
+                fixIn: CUSTOMER
+                docsUrl: https://cetus-docs.cantte.com/errores#fak26
+          validatedAt: "2026-10-25T15:20:12.904Z"
+        externalReference: null
+        createdAt: "2026-10-25T15:20:09.517Z"
+        creditNotes: []
+        debitNotes: []
+        balance: 119000.00
+        deliveries: []
     CancellationCreditNote:
       summary: Anulación total de una factura
       description: Una anulación sin líneas acredita la factura completa.

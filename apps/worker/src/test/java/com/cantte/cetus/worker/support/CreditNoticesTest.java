@@ -129,7 +129,7 @@ class CreditNoticesTest {
         settlement.apply(approved(order));
         QuarkusTransaction.requiringNew().run(() -> {
             SubscriptionEntity.<SubscriptionEntity>find("accountId", accountId).firstResult().overageLimitCents =
-                    4 * 15_000;
+                    5 * 15_000;
             ledger.adjust(accountId, -200, null, Actor.system(), "Consumo", OffsetDateTime.now());
         });
         UUID periodId = QuarkusTransaction.requiringNew()
@@ -137,19 +137,20 @@ class CreditNoticesTest {
                         .firstResult()
                         .id);
 
-        documents(accountId, first, 4).forEach(this::issue);
+        documents(accountId, first, 5).forEach(this::issue);
 
         assertThat(notices(accountId, NotificationKind.SUBSCRIPTION_OVERAGE))
                 .extracting(notice -> notice.dedupKey)
                 .containsExactlyInAnyOrder(
                         "subscription_overage:%s:50".formatted(periodId),
+                        "subscription_overage:%s:80".formatted(periodId),
                         "subscription_overage:%s:100".formatted(periodId));
         assertThat(notices(accountId, NotificationKind.SUBSCRIPTION_OVERAGE))
                 .filteredOn(notice -> notice.dedupKey.endsWith(":100"))
                 .singleElement()
                 .satisfies(notice -> assertThat(notice.data)
-                        .containsEntry("used", "4")
-                        .containsEntry("limit", "4")
+                        .containsEntry("used", "5")
+                        .containsEntry("limit", "5")
                         .containsEntry("plan", "Inicial"));
         assertThat(notices(accountId, NotificationKind.CREDITS_USAGE)).isEmpty();
         assertThat(notices(accountId, NotificationKind.CREDITS_GRACE)).isEmpty();

@@ -156,7 +156,10 @@ public class InvoiceResource {
                     @Content(
                             mediaType = MediaType.APPLICATION_JSON,
                             schema = @Schema(implementation = InvoiceResponse.class),
-                            examples = @ExampleObject(name = "aceptada", ref = "InvoiceAccepted")))
+                            examples = {
+                                @ExampleObject(name = "aceptada", ref = "InvoiceAccepted"),
+                                @ExampleObject(name = "rechazada", ref = "InvoiceRejected")
+                            }))
     @APIResponse(responseCode = "404", ref = "NotFound")
     public InvoiceResponse get(@Parameter(ref = "DocumentId") @PathParam("id") UUID id) {
         return DocumentEntity.findForAccount(principal.accountId(), id, principal.environment())
