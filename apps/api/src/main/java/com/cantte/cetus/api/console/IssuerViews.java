@@ -93,7 +93,14 @@ public final class IssuerViews {
     public record SoftwareRequest(
             @NotBlank @Pattern(regexp = DIAN_UUID) String softwareId,
             @NotBlank @Size(max = 100) String pin,
-            @Pattern(regexp = DIAN_UUID) String testSetId) {}
+            @Pattern(regexp = DIAN_UUID) String testSetId,
+
+            @Schema(description = "What the DIAN registered the software for; INVOICING when it is not said")
+            SoftwarePurpose purpose) {
+        public SoftwareRequest {
+            purpose = purpose == null ? SoftwarePurpose.INVOICING : purpose;
+        }
+    }
 
     public record CertificateRequest(
             @NotBlank @Size(max = MAX_PKCS12_BASE64) String pkcs12Base64,
@@ -171,13 +178,20 @@ public final class IssuerViews {
             @Schema(nullable = true) SoftwareView software,
             @Schema(nullable = true) CertificateView certificate,
             List<NumberingRangeView> ranges,
-            @Schema(nullable = true) TestSetProgressView testSet) {
+            @Schema(nullable = true) TestSetProgressView testSet,
+
+            @Schema(nullable = true, description = "The software the DIAN registered for POS tickets")
+            SoftwareView posSoftware,
+
+            @Schema(nullable = true) TestSetProgressView posTestSet) {
         public static IssuerDetailView from(IssuerEntity issuer) {
             List<String> taxLevelCodes = issuer.taxLevelCodes == null || issuer.taxLevelCodes.isBlank()
                     ? List.of()
                     : List.of(issuer.taxLevelCodes.split(";"));
             SoftwareCredentialEntity software = SoftwareCredentialEntity.findActive(
                             issuer.id, SoftwarePurpose.INVOICING)
+                    .orElse(null);
+            SoftwareCredentialEntity posSoftware = SoftwareCredentialEntity.findActive(issuer.id, SoftwarePurpose.POS)
                     .orElse(null);
             TestSetProgressView testSet = TestSetProgressView.of(issuer, software);
             return new IssuerDetailView(
@@ -204,12 +218,14 @@ public final class IssuerViews {
                     NumberingRangeEntity.listByIssuer(issuer.id).stream()
                             .map(NumberingRangeView::from)
                             .toList(),
-                    testSet);
+                    testSet,
+                    posSoftware == null ? null : SoftwareView.from(posSoftware),
+                    TestSetProgressView.of(issuer, posSoftware));
         }
     }
 
     /**
-     * What Cetus sent to the issuer's current test set, by document type. Only the DIAN portal knows
+     * What Cetus sent to the current test set of one of the issuer's softwares, by document type. Only the DIAN portal knows
      * how many documents the set asks for and whether habilitación is done; this is what to compare
      * it against.
      */
@@ -227,18 +243,16 @@ public final class IssuerViews {
                 return null;
             }
             OffsetDateTime since =
-                    SoftwareCredentialEntity.testSetStart(issuer.id, SoftwarePurpose.INVOICING, software.testSetId);
+                    SoftwareCredentialEntity.testSetStart(issuer.id, software.purpose, software.testSetId);
             List<DocumentEntity.StatusCount> counts = DocumentEntity.countTestDocuments(issuer.id, since);
-            // The invoicing set only: the POS software has its own.
             List<TestSetCountView> documents = Arrays.stream(DocumentType.values())
-                    .filter(type -> type.softwarePurpose() == SoftwarePurpose.INVOICING)
+                    .filter(type -> type.softwarePurpose() == software.purpose)
                     .map(type -> TestSetCountView.of(type, counts))
                     .toList();
             return new TestSetProgressView(
                     software.testSetId,
                     since,
-                    SoftwareCredentialEntity.testSetAcceptedAt(
-                            issuer.id, SoftwarePurpose.INVOICING, software.testSetId),
+                    SoftwareCredentialEntity.testSetAcceptedAt(issuer.id, software.purpose, software.testSetId),
                     documents);
         }
 

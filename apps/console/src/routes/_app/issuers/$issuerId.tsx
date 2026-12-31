@@ -27,6 +27,7 @@ import { dateFormat } from "~/features/api-keys/formats";
 import { AddNoteRange } from "~/features/issuers/AddNoteRange";
 import { IssuerStatusBadge } from "~/features/issuers/IssuerStatusBadge";
 import { issuerName, personTypeLabel } from "~/features/issuers/labels";
+import { PosSetup } from "~/features/issuers/PosSetup";
 import { PromoteIssuer } from "~/features/issuers/PromoteIssuer";
 import { issuerDetailQuery, issuersQuery } from "~/features/issuers/queries";
 import { RangeVerification } from "~/features/issuers/RangeVerification";
@@ -205,7 +206,7 @@ function IssuerDetailPage() {
 
       {issuer.testSet && (
         <Section id="test-set" title="Avance del set de pruebas">
-          <TestSetProgress testSet={issuer.testSet} />
+          <TestSetProgress testSet={issuer.testSet} purpose="INVOICING" />
         </Section>
       )}
 
@@ -355,6 +356,8 @@ function IssuerDetailPage() {
           </Table>
         </div>
       </Section>
+
+      {!sandbox && issuer.status !== "ONBOARDING" && <PosSetup issuer={issuer} manage={manage} />}
 
       <p className="mt-auto text-2xs text-muted-foreground">
         Los cambios en este emisor se registran en la{" "}

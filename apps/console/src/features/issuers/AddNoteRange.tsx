@@ -1,22 +1,9 @@
 import { arktypeResolver } from "@hookform/resolvers/arktype";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
-import { Alert, AlertDescription } from "~/components/ui/alert";
-import { Button } from "~/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "~/components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import {
   Select,
@@ -26,11 +13,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { Spinner } from "~/components/ui/spinner";
-import { auditLogKey } from "~/features/audit-log/queries";
 
 import { type NoteRangeValues, noteRangeSchema } from "./noteRangeSchema";
 import { addNoteRange } from "./server";
+import { SetupDialog } from "./SetupDialog";
+import { useIssuerMutation } from "./useIssuerMutation";
 
 type NoteType = NoteRangeValues["documentType"];
 
@@ -57,20 +44,12 @@ export function AddNoteRange({
   initialType?: NoteType;
 }) {
   const [open, setOpen] = useState(false);
-  const queryClient = useQueryClient();
-  const add = useMutation({
-    mutationFn: addNoteRange,
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["issuers"] }),
-        queryClient.invalidateQueries({ queryKey: auditLogKey }),
-      ]),
-  });
+  const add = useIssuerMutation(addNoteRange);
   const form = useForm({
     resolver: arktypeResolver(noteRangeSchema),
     defaultValues: defaults(initialType),
   });
-  const { isSubmitting } = form.formState;
+  const { isSubmitting, errors } = form.formState;
 
   const onAdd = form.handleSubmit(async (values) => {
     try {
@@ -84,7 +63,7 @@ export function AddNoteRange({
   });
 
   return (
-    <Dialog
+    <SetupDialog
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -92,130 +71,111 @@ export function AddNoteRange({
           form.reset(defaults(initialType));
         }
       }}
+      trigger={
+        <>
+          <PlusIcon data-icon="inline-start" />
+          Rango de notas
+        </>
+      }
+      title="Nuevo rango de notas"
+      lead="Las notas crédito y débito no necesitan resolución de la DIAN: solo un prefijo propio y su consecutivo."
+      submit="Agregar rango"
+      submitting={isSubmitting}
+      error={errors.root?.message}
+      onSubmit={onAdd}
     >
-      <DialogTrigger render={<Button variant="outline" size="sm" />}>
-        <PlusIcon data-icon="inline-start" />
-        Rango de notas
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={onAdd} noValidate className="grid gap-4">
-          <DialogHeader>
-            <DialogTitle>Nuevo rango de notas</DialogTitle>
-            <DialogDescription>
-              Las notas crédito y débito no necesitan resolución de la DIAN: solo un prefijo propio
-              y su consecutivo.
-            </DialogDescription>
-          </DialogHeader>
-          <FieldGroup>
-            <Controller
-              name="documentType"
-              control={form.control}
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor="note-range-type">Tipo de documento</FieldLabel>
-                  <Select
-                    items={typeItems}
-                    name={field.name}
-                    value={field.value}
-                    onValueChange={(value) => {
-                      const next = typeItems.find((item) => item.value === value)?.value;
-                      if (!next) {
-                        return;
-                      }
-                      field.onChange(next);
-                      // Keep the suggested prefix in step with the type unless the person changed it.
-                      if (!form.getFieldState("prefix").isDirty) {
-                        form.setValue("prefix", defaultPrefix[next]);
-                      }
-                    }}
-                  >
-                    <SelectTrigger id="note-range-type" className="w-full" onBlur={field.onBlur}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {typeItems.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
+      <Controller
+        name="documentType"
+        control={form.control}
+        render={({ field }) => (
+          <Field>
+            <FieldLabel htmlFor="note-range-type">Tipo de documento</FieldLabel>
+            <Select
+              items={typeItems}
+              name={field.name}
+              value={field.value}
+              onValueChange={(value) => {
+                const next = typeItems.find((item) => item.value === value)?.value;
+                if (!next) {
+                  return;
+                }
+                field.onChange(next);
+                // Keep the suggested prefix in step with the type unless the person changed it.
+                if (!form.getFieldState("prefix").isDirty) {
+                  form.setValue("prefix", defaultPrefix[next]);
+                }
+              }}
+            >
+              <SelectTrigger id="note-range-type" className="w-full" onBlur={field.onBlur}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {typeItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
+      />
+      <Controller
+        name="prefix"
+        control={form.control}
+        render={({ field, fieldState }) => (
+          <Field data-invalid={fieldState.invalid}>
+            <FieldLabel htmlFor="note-range-prefix">Prefijo</FieldLabel>
+            <Input
+              {...field}
+              id="note-range-prefix"
+              maxLength={4}
+              className="uppercase"
+              aria-invalid={fieldState.invalid}
             />
-            <Controller
-              name="prefix"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="note-range-prefix">Prefijo</FieldLabel>
-                  <Input
-                    {...field}
-                    id="note-range-prefix"
-                    maxLength={4}
-                    className="uppercase"
-                    aria-invalid={fieldState.invalid}
-                  />
-                  <FieldDescription>
-                    Distinto del de las facturas, para que los números no se confundan.
-                  </FieldDescription>
-                  <FieldError errors={[fieldState.error]} />
-                </Field>
-              )}
-            />
-            <div className="grid grid-cols-2 gap-4">
-              <Controller
-                name="from"
-                control={form.control}
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="note-range-from">Desde</FieldLabel>
-                    <Input
-                      {...field}
-                      id="note-range-from"
-                      inputMode="numeric"
-                      aria-invalid={fieldState.invalid}
-                    />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
+            <FieldDescription>
+              Distinto del de las facturas, para que los números no se confundan.
+            </FieldDescription>
+            <FieldError errors={[fieldState.error]} />
+          </Field>
+        )}
+      />
+      <div className="grid grid-cols-2 gap-4">
+        <Controller
+          name="from"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="note-range-from">Desde</FieldLabel>
+              <Input
+                {...field}
+                id="note-range-from"
+                inputMode="numeric"
+                aria-invalid={fieldState.invalid}
               />
-              <Controller
-                name="to"
-                control={form.control}
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="note-range-to">Hasta</FieldLabel>
-                    <Input
-                      {...field}
-                      id="note-range-to"
-                      inputMode="numeric"
-                      aria-invalid={fieldState.invalid}
-                    />
-                    <FieldError errors={[fieldState.error]} />
-                  </Field>
-                )}
-              />
-            </div>
-          </FieldGroup>
-          {form.formState.errors.root && (
-            <Alert variant="destructive">
-              <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-            </Alert>
+              <FieldError errors={[fieldState.error]} />
+            </Field>
           )}
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />} disabled={isSubmitting}>
-              Cancelar
-            </DialogClose>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Spinner data-icon="inline-start" />}
-              {isSubmitting ? "Agregando…" : "Agregar rango"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        />
+        <Controller
+          name="to"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="note-range-to">Hasta</FieldLabel>
+              <Input
+                {...field}
+                id="note-range-to"
+                inputMode="numeric"
+                aria-invalid={fieldState.invalid}
+              />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+      </div>
+    </SetupDialog>
   );
 }

@@ -1,4 +1,4 @@
-import { type } from "arktype";
+import { type Traversal, type } from "arktype";
 
 import { nitCheckDigit } from "~/features/issuance/nitCheckDigit";
 import { splitNit } from "~/features/issuance/schema";
@@ -77,8 +77,7 @@ export type CertificateValues = typeof certificateSchema.infer;
 
 const rangeNumber = type(/^\d{1,15}$/).configure({ message: "Escribe solo números." });
 
-export const numberingSchema = type({
-  "+": "delete",
+const resolutionFields = {
   resolutionNumber: type(/^\d{1,20}$/).configure({
     message: "Escribe el número de la resolución.",
   }),
@@ -90,9 +89,11 @@ export const numberingSchema = type({
   to: rangeNumber,
   validFrom: isoDate,
   validTo: isoDate,
-  // Empty in production: the DIAN portal does not show it, so Cetus takes it from GetNumberingRange.
-  technicalKey: "string",
-}).narrow((range, ctx) => {
+} as const;
+
+type RangeLimits = { from: string; to: string; validFrom: string; validTo: string };
+
+function limitsInOrder(range: RangeLimits, ctx: Traversal) {
   if (Number(range.from) > Number(range.to)) {
     return ctx.reject({ path: ["to"], message: "Debe ser mayor o igual al número inicial." });
   }
@@ -101,7 +102,19 @@ export const numberingSchema = type({
     return ctx.reject({ path: ["validTo"], message: "Debe ser posterior a la fecha inicial." });
   }
   return true;
-});
+}
+
+export const numberingSchema = type({
+  "+": "delete",
+  ...resolutionFields,
+  // Empty in production: the DIAN portal does not show it, so Cetus takes it from GetNumberingRange.
+  technicalKey: "string",
+}).narrow(limitsInOrder);
+
+/** A range for POS tickets: under a resolution like an invoice's, but their CUDE takes no technical key. */
+export const posRangeSchema = type({ "+": "delete", ...resolutionFields }).narrow(limitsInOrder);
+
+export type PosRangeValues = typeof posRangeSchema.infer;
 
 export type NumberingValues = typeof numberingSchema.infer;
 
