@@ -66,6 +66,31 @@ El botón de probar peticiones de la referencia llama a la API desde el navegado
 solo el origen de la documentación (`CETUS_DOCS_ORIGIN`, por defecto `https://cetus-docs.cantte.com`), y en
 desarrollo `localhost:3001`.
 
+## SDKs (npm y PyPI)
+
+`.github/workflows/release-sdks.yml` publica `cetus-sdk` en npm y en PyPI, con la misma versión, al subir una
+etiqueta `sdks-vX.Y.Z`. No hay tokens: cada registro confía en ese archivo y en su ambiente de GitHub (`npm` y
+`pypi`) por OIDC (*trusted publishing*).
+
+Para publicar una versión:
+
+1. En un PR, `mise run sdks-version 0.2.0`, y fusionarlo.
+2. En `main` actualizada: `git tag sdks-v0.2.0 && git push origin sdks-v0.2.0`.
+
+Una versión publicada no se puede reemplazar: un error se corrige con otra versión. Si falla solo uno de los dos
+registros, se repite ese job (*Re-run failed jobs*).
+
+- **Una vez, en PyPI** ([Publishing](https://pypi.org/manage/account/publishing/)): agregar un *pending publisher* de
+  GitHub con proyecto `cetus-sdk`, dueño `CarlosPavajeau`, repositorio `cetus`, workflow `release-sdks.yml` y ambiente
+  `pypi`. No reserva el nombre hasta la primera publicación.
+- **Una vez, en npm:** el paquete debe existir antes de configurar la confianza, así que la primera versión, la
+  preliminar `0.1.0-rc.0`, se publica a mano: `mise run sdks-build`, cambiar la versión en una copia del paquete y
+  `npm publish --tag next` desde ella (npm exige `--tag` en una preliminar). Después, con 2FA activo en la cuenta y
+  npm 11.15 o superior (`mise exec -- npm`),
+  `npm trust github cetus-sdk --file release-sdks.yml --repo CarlosPavajeau/cetus --env npm --allow-publish`. La
+  configuración vence si no publica nada en 2 días.
+- **Una vez, en GitHub:** crear los ambientes `npm` y `pypi`, limitados a las etiquetas `sdks-v*`.
+
 ## Red
 
 - `/console/*` y `/q/*` solo responden a hosts privados (`cetus.private-hosts`): la red privada de Railway

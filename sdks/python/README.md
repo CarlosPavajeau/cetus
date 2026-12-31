@@ -4,7 +4,13 @@ Cliente de la API pública de Cetus (`/v1`), generado de su especificación Open
 [openapi-python-client](https://github.com/openapi-generators/openapi-python-client). Necesita Python 3.11 o
 superior.
 
+```sh
+pip install cetus-sdk
+```
+
 ```python
+import os
+
 import cetus
 from cetus.api.invoices import create, get
 from cetus.models import DocumentStatus, InvoiceRequest

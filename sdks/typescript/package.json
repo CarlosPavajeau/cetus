@@ -1,9 +1,20 @@
 {
-  "name": "@cetus/sdk",
+  "name": "cetus-sdk",
   "version": "0.1.0",
   "description": "Cliente de la API de Cetus (facturación electrónica DIAN) para TypeScript y JavaScript.",
-  "private": true,
+  "keywords": [
+    "cetus",
+    "dian",
+    "facturacion-electronica",
+    "colombia"
+  ],
   "license": "MIT",
+  "homepage": "https://cetus-docs.cantte.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CarlosPavajeau/cetus.git",
+    "directory": "sdks/typescript"
+  },
   "type": "module",
   "engines": {
     "node": ">=20"

@@ -14,6 +14,7 @@ node_modules/
 .output/
 .vinxi/
 dist/
+dist-package/
 .tanstack/
 test-results/
 playwright-report/

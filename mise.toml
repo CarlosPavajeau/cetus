@@ -134,7 +134,7 @@ run = ["./gradlew :apps:api:build -x test --console=plain", "node scripts/openap
 description = "Regenerate the TypeScript and Python SDKs (sdks/) from apps/docs/public/openapi.public.json"
 tools = { uv = "0.13.7" }
 run = """
-pnpm --filter @cetus/sdk generate
+pnpm --filter cetus-sdk generate
 cd sdks/python
 uv run --locked --group generate scripts/generate.py
 """
@@ -143,13 +143,29 @@ uv run --locked --group generate scripts/generate.py
 description = "Typecheck, lint and test both SDKs"
 tools = { uv = "0.13.7" }
 run = """
-pnpm --filter @cetus/sdk typecheck
-pnpm --filter @cetus/sdk test
+pnpm --filter cetus-sdk typecheck
+pnpm --filter cetus-sdk test
 cd sdks/python
 uv run --locked ruff check .
 uv run --locked ruff format --check .
 uv run --locked pytest -q
 """
+
+[tasks.sdks-build]
+description = "Build the packages of both SDKs as they are published: sdks/typescript/dist-package and sdks/python/dist"
+tools = { uv = "0.13.7" }
+run = """
+rm -rf sdks/typescript/dist sdks/typescript/dist-package sdks/python/dist
+pnpm --filter cetus-sdk build
+mkdir sdks/typescript/dist-package
+npm pack ./sdks/typescript --pack-destination sdks/typescript/dist-package
+cd sdks/python
+uv build --no-create-gitignore
+"""
+
+[tasks.sdks-version]
+description = "Write the version both SDKs are published with, e.g. mise run sdks-version 0.2.0 (docs/deploy.md, SDKs)"
+run = "node scripts/sdks-version.mjs"
 
 [tasks.batch-template]
 description = "Write the batch invoicing template (apps/console/public/plantillas) with scripts/batch-template.py"
