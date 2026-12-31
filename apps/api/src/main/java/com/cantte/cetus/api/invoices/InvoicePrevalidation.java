@@ -125,7 +125,7 @@ public class InvoicePrevalidation {
                     .ifPresent(refusal -> findings.add(Finding.of(
                             DocumentDrafts.SandboxDailyLimit.CODE, Severity.ERROR, refusal.getMessage(), null, null)));
         }
-        if (environment == Environment.LIVE && type != DocumentType.CREDIT_NOTE) {
+        if (environment == Environment.LIVE && !type.credits()) {
             credits.refusalNow(accountId, OffsetDateTime.now())
                     .ifPresent(refusal -> findings.add(
                             Finding.of(refusal.reason.code, Severity.ERROR, refusal.getMessage(), null, null)));
@@ -194,6 +194,7 @@ public class InvoicePrevalidation {
             case CREDIT_NOTE -> "credit notes";
             case DEBIT_NOTE -> "debit notes";
             case POS_TICKET -> "POS tickets";
+            case POS_ADJUSTMENT_NOTE -> "POS adjustment notes";
         };
     }
 

@@ -273,7 +273,7 @@ public class ResultRecorder {
         CreditLedger.Balance balance = credits.balance(doc.accountId, doc.validatedAt);
         Optional<Entitlements.Subscribed> subscription = balance.entitlement().subscription();
         if (subscription.isPresent()) {
-            boolean overage = doc.documentType != DocumentType.CREDIT_NOTE
+            boolean overage = !doc.documentType.credits()
                     && reservations.stream()
                             .anyMatch(r -> r.kind == CreditReservationEntity.Kind.OVERAGE
                                     && r.status == CreditReservationEntity.Status.CONFIRMED
@@ -286,7 +286,7 @@ public class ResultRecorder {
         if (balance.grantLastId() == null) {
             return;
         }
-        boolean grace = doc.documentType != DocumentType.CREDIT_NOTE
+        boolean grace = !doc.documentType.credits()
                 && reservations.stream()
                         .anyMatch(r -> r.kind == CreditReservationEntity.Kind.GRACE
                                 && r.status == CreditReservationEntity.Status.CONFIRMED

@@ -16,7 +16,7 @@ public enum SimulatedScenario {
     TIMEOUT,
     /** A server fault on the first two sends, then accepted. */
     TEMPORARY_FAILURE,
-    /** A credit note rejected for its correction description (CBF04); other documents are accepted. */
+    /** A credit note rejected for its correction (CBF04), or an adjustment note (NABF03); the rest are accepted. */
     CREDIT_NOTE_REJECTED;
 
     private static final Map<String, SimulatedScenario> BY_CUSTOMER = Map.of(
@@ -31,7 +31,9 @@ public enum SimulatedScenario {
             return ACCEPTED;
         }
         SimulatedScenario scenario = BY_CUSTOMER.getOrDefault(document.customerId(), ACCEPTED);
-        if (scenario == CREDIT_NOTE_REJECTED && document.kind() != SimulatedDocument.Kind.CREDIT_NOTE) {
+        if (scenario == CREDIT_NOTE_REJECTED
+                && document.kind() != SimulatedDocument.Kind.CREDIT_NOTE
+                && document.kind() != SimulatedDocument.Kind.POS_ADJUSTMENT_NOTE) {
             return ACCEPTED;
         }
         return scenario;

@@ -1,5 +1,6 @@
 package com.cantte.cetus.worker.delivery;
 
+import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.worker.support.DeliverySnapshot;
@@ -43,11 +44,13 @@ public record DeliveryEmail(String subject, String html, String text) {
             case CREDIT_NOTE -> "la nota crédito electrónica";
             case DEBIT_NOTE -> "la nota débito electrónica";
             case POS_TICKET -> "el tiquete P.O.S. electrónico";
+            case POS_ADJUSTMENT_NOTE -> "la nota de ajuste electrónica";
         };
         String total = money(ctx.calculation().totals().payableAmount()) + " " + ctx.currency();
         String reference = ctx.reference() == null
                 ? ""
-                : " sobre la factura " + ctx.reference().number();
+                : (ctx.documentType() == DocumentType.POS_ADJUSTMENT_NOTE ? " sobre el tiquete " : " sobre la factura ")
+                        + ctx.reference().number();
 
         String text = """
                 Hola, %s:

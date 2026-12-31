@@ -47,10 +47,15 @@ public final class SimulatedDian {
     private static final List<String> CREDIT_NOTE_REJECTION = List.of(
             "Regla: CBF04, Rechazo: La descripción de la corrección no corresponde al concepto de corrección informado.");
 
+    private static final List<String> ADJUSTMENT_NOTE_REJECTION =
+            List.of("Regla: NABF03, Rechazo: El tipo de Nota de Ajuste informado no se encuentra en la lista");
+
     private static final String FAD09E =
             "Regla: FAD09e, Rechazo: La fecha de generación de la factura es diferente a la fecha de firma de la factura";
     private static final String DEAD09E = "Regla: DEAD09e, Rechazo: La fecha de generación del documento equivalente es"
             + " diferente a la fecha de firma";
+    private static final String NAAD09C =
+            "Regla: NAAD09c, Rechazo: La fecha de generación de la NDA es diferente a la fecha de firma de la NDA";
     private static final String CAD09E =
             "Regla: CAD09e, Rechazo: La fecha de generación de la NC es diferente a la fecha de firma de la NC";
     private static final String DAD09E =
@@ -116,7 +121,10 @@ public final class SimulatedDian {
         List<String> errors = signedAnotherDay.map(List::of).orElseGet(() -> switch (scenario) {
             case ACCEPTED_WITH_NOTIFICATIONS -> List.of(FAJ43B);
             case REJECTED -> REJECTION;
-            case CREDIT_NOTE_REJECTED -> CREDIT_NOTE_REJECTION;
+            case CREDIT_NOTE_REJECTED ->
+                document.kind() == SimulatedDocument.Kind.POS_ADJUSTMENT_NOTE
+                        ? ADJUSTMENT_NOTE_REJECTION
+                        : CREDIT_NOTE_REJECTION;
             default -> List.of();
         });
         boolean valid = signedAnotherDay.isEmpty()
@@ -159,6 +167,7 @@ public final class SimulatedDian {
                     case CREDIT_NOTE -> CAD09E;
                     case DEBIT_NOTE -> DAD09E;
                     case POS_TICKET -> DEAD09E;
+                    case POS_ADJUSTMENT_NOTE -> NAAD09C;
                 });
     }
 

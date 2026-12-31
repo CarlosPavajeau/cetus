@@ -228,12 +228,13 @@ public final class PdfRenderer {
     private static PdfPTable reference(DeliverySnapshot ctx) {
         PdfPTable table = table(new float[] {1});
         PdfPCell cell = boxed();
-        cell.addElement(line("FACTURA QUE SE CORRIGE", SMALL_BOLD));
+        boolean ticket = ctx.documentType() == DocumentType.POS_ADJUSTMENT_NOTE;
+        cell.addElement(line((ticket ? "TIQUETE" : "FACTURA") + " QUE SE CORRIGE", SMALL_BOLD));
         cell.addElement(labelled(
                 "Número",
                 ctx.reference().number() + "   Fecha: "
                         + DianTime.date(ctx.reference().issueDate())));
-        cell.addElement(labelled("CUFE", ctx.reference().cufe()));
+        cell.addElement(labelled(ticket ? "CUDE" : "CUFE", ctx.reference().cufe()));
         if (ctx.correctionConcept() != null) {
             cell.addElement(labelled(
                     "Concepto",
@@ -436,6 +437,7 @@ public final class PdfRenderer {
             case CREDIT_NOTE -> "Nota crédito electrónica";
             case DEBIT_NOTE -> "Nota débito electrónica";
             case POS_TICKET -> "Documento equivalente electrónico tiquete de máquina registradora con sistema P.O.S.";
+            case POS_ADJUSTMENT_NOTE -> "Nota de ajuste al documento equivalente electrónico";
         };
     }
 

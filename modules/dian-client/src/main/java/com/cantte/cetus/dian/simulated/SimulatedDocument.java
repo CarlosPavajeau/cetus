@@ -43,7 +43,8 @@ public record SimulatedDocument(
         INVOICE("Factura electrónica", "CUFE-SHA384"),
         CREDIT_NOTE("Nota Crédito electrónica", "CUDE-SHA384"),
         DEBIT_NOTE("Nota Débito electrónica", "CUDE-SHA384"),
-        POS_TICKET("Documento equivalente electrónico", "CUDE-SHA384");
+        POS_TICKET("Documento equivalente electrónico", "CUDE-SHA384"),
+        POS_ADJUSTMENT_NOTE("Nota de ajuste al documento equivalente electrónico", "CUDE-SHA384");
 
         private final String label;
         private final String uniqueCodeScheme;
@@ -83,7 +84,10 @@ public record SimulatedDocument(
                 DocumentType.POS_TICKET.dianCode().equals(text(child(root, CBC, "InvoiceTypeCode")))
                         ? Kind.POS_TICKET
                         : Kind.INVOICE;
-            case "CreditNote" -> Kind.CREDIT_NOTE;
+            case "CreditNote" ->
+                DocumentType.POS_ADJUSTMENT_NOTE.dianCode().equals(text(child(root, CBC, "CreditNoteTypeCode")))
+                        ? Kind.POS_ADJUSTMENT_NOTE
+                        : Kind.CREDIT_NOTE;
             case "DebitNote" -> Kind.DEBIT_NOTE;
             default -> throw new IllegalArgumentException("Not a UBL document: " + root.getLocalName());
         };

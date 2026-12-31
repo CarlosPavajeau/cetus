@@ -282,6 +282,7 @@ public class DocumentEntity extends PanacheEntityBase {
             case CREDIT_NOTE -> "credit notes";
             case DEBIT_NOTE -> "debit notes";
             case POS_TICKET -> "POS tickets";
+            case POS_ADJUSTMENT_NOTE -> "POS adjustment notes";
         };
     }
 
@@ -370,7 +371,7 @@ public class DocumentEntity extends PanacheEntityBase {
     }
 
     /**
-     * What credit notes can still take from the invoice: its payable amount plus its accepted debit notes,
+     * What credit notes can still take from the invoice, or adjustment notes from the ticket: its payable amount plus its accepted debit notes,
      * minus the credit notes that count against it.
      */
     public static BigDecimal creditableBalance(DocumentEntity invoice) {
@@ -386,10 +387,10 @@ public class DocumentEntity extends PanacheEntityBase {
                 .createQuery("""
                         select coalesce(sum(d.payableAmount), 0)
                         from DocumentEntity d
-                        where d.referencedDocumentId = :invoiceId and d.documentType = :type
+                        where d.referencedDocumentId = :invoiceId and d.documentType in :types
                           and d.status not in (:rejected, :failed)""", BigDecimal.class)
                 .setParameter("invoiceId", invoiceId)
-                .setParameter("type", DocumentType.CREDIT_NOTE)
+                .setParameter("types", List.of(DocumentType.CREDIT_NOTE, DocumentType.POS_ADJUSTMENT_NOTE))
                 .setParameter("rejected", DocumentStatus.REJECTED)
                 .setParameter("failed", DocumentStatus.FAILED)
                 .getSingleResult();
