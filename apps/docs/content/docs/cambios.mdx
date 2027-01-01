@@ -11,13 +11,16 @@ cuáles pueden llegar sin aviso.
 - Tiquetes POS: `POST /v1/pos-tickets`, `GET /v1/pos-tickets/{id}` y sus archivos emiten el documento
   equivalente electrónico tiquete de máquina registradora con sistema P.O.S., y avisan con los webhooks
   `pos_ticket.accepted`, `pos_ticket.rejected` y `pos_ticket.failed`. Las listas por tipo de documento suman
-  `POS_TICKET`. Todavía no hay PDF de recibo, contingencia ni respuesta síncrona; fuera del sandbox hace falta
+  `POS_TICKET`. Todavía no hay PDF de recibo ni contingencia; fuera del sandbox hace falta
   el software POS registrado ante la DIAN, que la consola aún no permite guardar. Ver
   [Tiquete POS electrónico](/guias/tiquete-pos).
 - Notas de ajuste POS: `POST /v1/pos-adjustment-notes`, `GET /v1/pos-adjustment-notes/{id}` y sus archivos anulan o
   disminuyen el valor de un tiquete aceptado, y avisan con los webhooks `pos_adjustment_note.accepted`,
   `pos_adjustment_note.rejected` y `pos_adjustment_note.failed`. Las listas por tipo de documento suman
   `POS_ADJUSTMENT_NOTE`. Ver [Corregir o anular un tiquete](/guias/tiquete-pos#corregir-o-anular-un-tiquete).
+- `?wait=N` en `POST /v1/pos-tickets` y `POST /v1/pos-adjustment-notes`: la respuesta espera hasta N segundos, de 1
+  a 30, y es `200` con el resultado de la DIAN si llega a tiempo. Sin `wait`, nada cambia. Ver
+  [Esperar el resultado en la caja](/guias/tiquete-pos#esperar-el-resultado-en-la-caja).
 
 ## 2026-12-15
 

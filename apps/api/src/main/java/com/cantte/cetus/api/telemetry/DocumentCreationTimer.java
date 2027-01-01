@@ -43,12 +43,20 @@ public class DocumentCreationTimer implements ContainerRequestFilter, ContainerR
     @Inject
     MeterRegistry meters;
 
+    /** A request that waits for the result measures the DIAN, not the creation: SynchronousCreation times it. */
     @Override
     public void filter(ContainerRequestContext request) {
         if ("POST".equals(request.getMethod())
-                && CREATION.containsKey(request.getUriInfo().getPath())) {
+                && CREATION.containsKey(request.getUriInfo().getPath())
+                && !waits(request)) {
             request.setProperty(STARTED_NANOS, System.nanoTime());
         }
+    }
+
+    /** An empty {@code ?wait=} is no wait, as for the endpoint. */
+    private static boolean waits(ContainerRequestContext request) {
+        String seconds = request.getUriInfo().getQueryParameters().getFirst("wait");
+        return seconds != null && !seconds.isEmpty();
     }
 
     /** Only accepted documents: a rejected request says nothing about how long creating one takes. */

@@ -2,15 +2,18 @@ package com.cantte.cetus.api.pos;
 
 import com.cantte.cetus.api.auth.ApiPrincipal;
 import com.cantte.cetus.api.documents.DocumentFiles;
-import com.cantte.cetus.api.documents.IdempotentCreation;
+import com.cantte.cetus.api.documents.SynchronousCreation;
 import com.cantte.cetus.domain.model.DocumentType;
+import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
-import com.fasterxml.jackson.core.JsonProcessingException;
+import io.smallrye.common.annotation.Blocking;
+import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
@@ -19,6 +22,7 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.UUID;
@@ -50,20 +54,34 @@ public class PosAdjustmentNoteResource {
     PosAdjustmentNoteService service;
 
     @Inject
-    IdempotentCreation idempotentCreation;
+    SynchronousCreation creation;
 
     @Inject
     DocumentFiles files;
 
     @POST
-    @Transactional
+    @Blocking
     @Operation(
             summary = "Crear una nota de ajuste POS",
             description = "Anula un tiquete aceptado o disminuye su valor, por ejemplo por una devolución. La "
                     + "suma de sus notas no puede superar el total del tiquete. Responde 202 con estado `RECEIVED`; "
-                    + "Cetus firma la nota, la envía a la DIAN y, si el comprador tiene correo, se la entrega. Consulta el resultado con "
+                    + "Cetus firma la nota, la envía a la DIAN y, si el comprador tiene correo, se la entrega. Con `wait`, "
+                    + "responde 200 con el resultado si llega a tiempo. Si no, consúltalo con "
                     + "`GET /v1/pos-adjustment-notes/{id}` o con el webhook `pos_adjustment_note.accepted`. Fuera del "
                     + "sandbox, el emisor necesita un rango de notas de ajuste, que no lleva resolución.")
+    @APIResponse(
+            responseCode = "200",
+            description =
+                    "La nota con su resultado: la respuesta con `wait`, si llega a tiempo. Mira `status`, que puede ser "
+                            + "`ACCEPTED`, `REJECTED` o `FAILED`.",
+            headers = {
+                @Header(name = "X-Request-Id", ref = "X-Request-Id"),
+                @Header(name = "Idempotent-Replayed", ref = "Idempotent-Replayed")
+            },
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_JSON,
+                            schema = @Schema(implementation = PosAdjustmentNoteResponse.class)))
     @APIResponse(
             responseCode = "202",
             description = "Nota recibida y encolada. Repetir la petición con la misma `Idempotency-Key` "
@@ -83,9 +101,11 @@ public class PosAdjustmentNoteResource {
     @APIResponse(responseCode = "409", ref = "IdempotencyConflict")
     @APIResponse(responseCode = "422", ref = "PosAdjustmentNoteRejected")
     @APIResponse(responseCode = "429", ref = "TooManyDocuments")
-    public Response create(
+    public Uni<Response> create(
             @Parameter(ref = "IdempotencyKey") @HeaderParam("Idempotency-Key") @NotBlank @Size(max = 100)
                     String idempotencyKey,
+            @Parameter(ref = "WaitSeconds") @QueryParam("wait") @Pattern(regexp = SynchronousCreation.SECONDS)
+                    String wait,
             @RequestBody(
                             content =
                                     @Content(
@@ -100,15 +120,18 @@ public class PosAdjustmentNoteResource {
                                             }))
                     @Valid
                     @NotNull
-                    PosAdjustmentNoteRequest request)
-            throws JsonProcessingException {
-        return idempotentCreation.accept(
-                principal.accountId(),
-                principal.environment(),
+                    PosAdjustmentNoteRequest request) {
+        UUID accountId = principal.accountId();
+        Environment environment = principal.environment();
+        return creation.accept(
+                wait,
+                accountId,
+                environment,
+                DocumentType.POS_ADJUSTMENT_NOTE,
                 idempotencyKey,
                 request,
-                rawJson -> PosAdjustmentNoteResponse.from(
-                        service.create(principal.accountId(), principal.environment(), request, rawJson)));
+                rawJson -> PosAdjustmentNoteResponse.from(service.create(accountId, environment, request, rawJson)),
+                PosAdjustmentNoteResponse::from);
     }
 
     @GET

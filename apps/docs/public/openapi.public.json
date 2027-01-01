@@ -1363,7 +1363,7 @@
     "/v1/pos-adjustment-notes": {
       "post": {
         "summary": "Crear una nota de ajuste POS",
-        "description": "Anula un tiquete aceptado o disminuye su valor, por ejemplo por una devolución. La suma de sus notas no puede superar el total del tiquete. Responde 202 con estado `RECEIVED`; Cetus firma la nota, la envía a la DIAN y, si el comprador tiene correo, se la entrega. Consulta el resultado con `GET /v1/pos-adjustment-notes/{id}` o con el webhook `pos_adjustment_note.accepted`. Fuera del sandbox, el emisor necesita un rango de notas de ajuste, que no lleva resolución.",
+        "description": "Anula un tiquete aceptado o disminuye su valor, por ejemplo por una devolución. La suma de sus notas no puede superar el total del tiquete. Responde 202 con estado `RECEIVED`; Cetus firma la nota, la envía a la DIAN y, si el comprador tiene correo, se la entrega. Con `wait`, responde 200 con el resultado si llega a tiempo. Si no, consúltalo con `GET /v1/pos-adjustment-notes/{id}` o con el webhook `pos_adjustment_note.accepted`. Fuera del sandbox, el emisor necesita un rango de notas de ajuste, que no lleva resolución.",
         "operationId": "PosAdjustmentNoteResource_create",
         "tags": [
           "Notas de ajuste POS"
@@ -1371,6 +1371,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WaitSeconds"
           }
         ],
         "requestBody": {
@@ -1392,6 +1395,24 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "La nota con su resultado: la respuesta con `wait`, si llega a tiempo. Mira `status`, que puede ser `ACCEPTED`, `REJECTED` o `FAILED`.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosAdjustmentNoteResponse"
+                }
+              }
+            }
+          },
           "202": {
             "description": "Nota recibida y encolada. Repetir la petición con la misma `Idempotency-Key` devuelve esta misma respuesta.",
             "headers": {
@@ -1550,7 +1571,7 @@
     "/v1/pos-tickets": {
       "post": {
         "summary": "Crear un tiquete POS",
-        "description": "Valida la venta, le asigna el siguiente número del rango de tiquetes del emisor y la encola. Responde 202 con estado `RECEIVED`; Cetus firma el documento equivalente, lo envía a la DIAN y, si el comprador tiene correo, se lo entrega. Consulta el resultado con `GET /v1/pos-tickets/{id}` o con el webhook `pos_ticket.accepted`. Fuera del sandbox, el emisor necesita el software registrado ante la DIAN para el documento POS.",
+        "description": "Valida la venta, le asigna el siguiente número del rango de tiquetes del emisor y la encola. Responde 202 con estado `RECEIVED`; Cetus firma el documento equivalente, lo envía a la DIAN y, si el comprador tiene correo, se lo entrega. Con `wait`, responde 200 con el resultado si llega a tiempo. Si no, consúltalo con `GET /v1/pos-tickets/{id}` o con el webhook `pos_ticket.accepted`. Fuera del sandbox, el emisor necesita el software registrado ante la DIAN para el documento POS.",
         "operationId": "PosTicketResource_create",
         "tags": [
           "Tiquetes POS"
@@ -1558,6 +1579,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/WaitSeconds"
           }
         ],
         "requestBody": {
@@ -1579,6 +1603,29 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "El tiquete con su resultado: la respuesta con `wait`, si llega a tiempo. Mira `status`, que puede ser `ACCEPTED`, `REJECTED` o `FAILED`.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "examples": {
+                  "aceptado": {
+                    "$ref": "#/components/examples/PosTicketAccepted"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PosTicketResponse"
+                }
+              }
+            }
+          },
           "202": {
             "description": "Tiquete recibido y encolado. Repetir la petición con la misma `Idempotency-Key` devuelve esta misma respuesta.",
             "headers": {
@@ -2715,6 +2762,19 @@
           "type": "string",
           "format": "uuid"
         }
+      },
+      "WaitSeconds": {
+        "name": "wait",
+        "in": "query",
+        "required": false,
+        "description": "Segundos que la respuesta puede esperar el resultado de la DIAN, de 1 a 30. Si llega a tiempo, la\nrespuesta es 200 con el resultado; si no, 202, y el documento sigue en proceso. Sin `wait`, la respuesta\nes inmediata.\n",
+        "schema": {
+          "type": "integer",
+          "format": "int32",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "example": 10
       }
     },
     "responses": {

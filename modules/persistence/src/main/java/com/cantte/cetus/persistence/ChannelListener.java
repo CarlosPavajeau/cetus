@@ -4,7 +4,9 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import java.util.Map;
 import java.util.Properties;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import org.jboss.logging.Logger;
 import org.postgresql.Driver;
@@ -12,7 +14,7 @@ import org.postgresql.PGConnection;
 import org.postgresql.PGNotification;
 
 /**
- * LISTENs on a Postgres channel from a connection of its own, outside the pool, on a thread of its own, and
+ * LISTENs on one or more Postgres channels from a connection of its own, outside the pool, on a thread of its own, and
  * reconnects with backoff when the connection drops. A NOTIFY reaches it once the transaction that sent it commits.
  *
  * <p>LISTEN needs a session that lasts: through a transaction-mode pooler (PgBouncer, PlanetScale's port 6432) it
@@ -31,16 +33,20 @@ public final class ChannelListener {
 
     /**
      * @param onConnect runs each time it starts listening, for whatever was missed while it was not
-     * @param onNotification gets each payload
+     * @param channels what gets each payload, by channel
      */
     public record Settings(
-            String channel,
             String applicationName,
             String url,
             String username,
             String password,
             Runnable onConnect,
-            Consumer<String> onNotification) {}
+            Map<String, Consumer<String>> channels) {
+
+        String names() {
+            return String.join(", ", new TreeSet<>(channels.keySet()));
+        }
+    }
 
     private final Settings settings;
     private volatile boolean running;
@@ -55,7 +61,7 @@ public final class ChannelListener {
     public void start() {
         running = true;
         thread = Thread.ofPlatform()
-                .name("listen-" + settings.channel())
+                .name("listen-" + settings.applicationName())
                 .daemon()
                 .start(this::listen);
     }
@@ -81,12 +87,14 @@ public final class ChannelListener {
                 connection = opened;
                 try {
                     try (Statement statement = opened.createStatement()) {
-                        statement.execute("LISTEN " + settings.channel());
+                        for (String channel : settings.channels().keySet()) {
+                            statement.execute("LISTEN " + statement.enquoteIdentifier(channel, true));
+                        }
                     }
                     listening = true;
-                    LOG.infof("Listening on %s", settings.channel());
+                    LOG.infof("Listening on %s", settings.names());
                     backoff = Duration.ofSeconds(1);
-                    settings.onConnect().run();
+                    connected();
                     waitForNotifications(opened);
                 } finally {
                     listening = false;
@@ -97,10 +105,18 @@ public final class ChannelListener {
                 }
                 LOG.warnf(
                         "Lost the connection listening on %s (%s); retrying in %ds",
-                        settings.channel(), e.getMessage(), backoff.toSeconds());
+                        settings.names(), e.getMessage(), backoff.toSeconds());
                 sleep(backoff);
                 backoff = backoff.multipliedBy(2).compareTo(MAX_BACKOFF) > 0 ? MAX_BACKOFF : backoff.multipliedBy(2);
             }
+        }
+    }
+
+    private void connected() {
+        try {
+            settings.onConnect().run();
+        } catch (RuntimeException e) {
+            LOG.warnf(e, "Could not catch up after connecting to %s", settings.names());
         }
     }
 
@@ -111,9 +127,9 @@ public final class ChannelListener {
             if (notifications != null && notifications.length > 0) {
                 for (PGNotification notification : notifications) {
                     try {
-                        settings.onNotification().accept(notification.getParameter());
+                        settings.channels().get(notification.getName()).accept(notification.getParameter());
                     } catch (RuntimeException e) {
-                        LOG.warnf(e, "Could not act on a notification of %s", settings.channel());
+                        LOG.warnf(e, "Could not act on a notification of %s", notification.getName());
                     }
                 }
             } else {
