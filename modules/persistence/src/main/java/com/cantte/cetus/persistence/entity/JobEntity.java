@@ -7,6 +7,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -36,7 +37,13 @@ public class JobEntity extends PanacheEntityBase {
     @Column(name = "max_attempts")
     public int maxAttempts = 10;
 
+    /**
+     * When the job is due. Null on insert is now by the database's clock, the one the claim compares it with: by the
+     * application's, a job could seem not due yet when its NOTIFY arrives, and would wait for the next poll.
+     * clock_timestamp() keeps the jobs of one transaction in order, which now() would not.
+     */
     @Column(name = "run_at")
+    @ColumnTransformer(write = "coalesce(cast(? as timestamptz), clock_timestamp())")
     public OffsetDateTime runAt;
 
     @Column(name = "locked_until")

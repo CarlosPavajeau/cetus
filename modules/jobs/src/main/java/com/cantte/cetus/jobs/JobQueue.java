@@ -39,7 +39,7 @@ public class JobQueue {
         job.jobType = type;
         job.referenceId = referenceId;
         job.accountId = accountId;
-        job.runAt = OffsetDateTime.now().plus(delay);
+        job.runAt = delay.isPositive() ? OffsetDateTime.now().plus(delay) : null;
         job.updatedAt = OffsetDateTime.now();
         job.traceContext = JobTraces.traceparent(Context.current());
         job.persist();
