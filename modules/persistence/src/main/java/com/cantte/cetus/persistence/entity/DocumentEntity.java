@@ -11,6 +11,7 @@ import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PaymentInfo;
+import com.cantte.cetus.domain.model.PosSale;
 import com.cantte.cetus.persistence.TenantScoped;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import io.quarkus.runtime.annotations.RegisterForReflection;
@@ -90,6 +91,10 @@ public class DocumentEntity extends PanacheEntityBase {
     @JdbcTypeCode(SqlTypes.JSON)
     public PaymentInfo payment;
 
+    /** The register and buyer points of a POS ticket; null for every other type. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    public PosSale pos;
+
     @Column(name = "line_extension_amount")
     public BigDecimal lineExtensionAmount;
 
@@ -119,7 +124,7 @@ public class DocumentEntity extends PanacheEntityBase {
 
     @Column(name = "correction_description")
     public String correctionDescription;
-    /** CUFE for invoices, CUDE for notes. */
+    /** CUFE for invoices, CUDE for notes and POS tickets. */
     public String cufe;
 
     @Column(name = "dian_track_id")
@@ -276,6 +281,7 @@ public class DocumentEntity extends PanacheEntityBase {
             case INVOICE -> "invoices";
             case CREDIT_NOTE -> "credit notes";
             case DEBIT_NOTE -> "debit notes";
+            case POS_TICKET -> "POS tickets";
         };
     }
 

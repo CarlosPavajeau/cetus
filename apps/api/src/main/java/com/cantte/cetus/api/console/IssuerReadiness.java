@@ -3,6 +3,7 @@ package com.cantte.cetus.api.console;
 import com.cantte.cetus.domain.dian.DianTime;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.persistence.entity.IssuerEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity;
 import com.cantte.cetus.persistence.entity.NumberingRangeEntity.VerificationStatus;
@@ -42,7 +43,8 @@ public record IssuerReadiness(
             return new IssuerReadiness(true, List.of());
         }
         List<Gap> missing = new ArrayList<>();
-        if (SoftwareCredentialEntity.findActive(issuer.id).isEmpty()) {
+        if (SoftwareCredentialEntity.findActive(issuer.id, SoftwarePurpose.INVOICING)
+                .isEmpty()) {
             missing.add(Gap.SOFTWARE_MISSING);
         }
         Optional<SigningCertificateEntity> certificate = SigningCertificateEntity.findActive(issuer.id);

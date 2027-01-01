@@ -28,7 +28,8 @@ public class DocumentCreationTimer implements ContainerRequestFilter, ContainerR
     private static final Map<String, DocumentType> CREATION = Map.of(
             "/v1/invoices", DocumentType.INVOICE,
             "/v1/credit-notes", DocumentType.CREDIT_NOTE,
-            "/v1/debit-notes", DocumentType.DEBIT_NOTE);
+            "/v1/debit-notes", DocumentType.DEBIT_NOTE,
+            "/v1/pos-tickets", DocumentType.POS_TICKET);
     private static final Duration[] BUCKETS = {
         Duration.ofMillis(100),
         Duration.ofMillis(250),

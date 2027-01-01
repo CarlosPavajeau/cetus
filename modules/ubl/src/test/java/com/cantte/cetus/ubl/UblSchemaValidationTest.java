@@ -84,6 +84,21 @@ class UblSchemaValidationTest {
     }
 
     @Test
+    void signedPosTicketIsValidAgainstUblSchema() throws Exception {
+        Optional<Path> invoiceXsd = findByName("UBL-Invoice-2.1.xsd");
+        assumeTrue(invoiceXsd.isPresent(), "UBL-Invoice-2.1.xsd not found in src/main/xsd");
+
+        byte[] xml = XmlSupport.serialize(PosTicketUblMapperTest.signed());
+        Files.createDirectories(OUTPUT);
+        Files.write(OUTPUT.resolve("sample-pos-ticket-signed.xml"), xml);
+
+        List<String> errors = validate(invoiceXsd.get(), new StreamSource(new ByteArrayInputStream(xml)));
+        assertThat(errors)
+                .as("XSD errors, see build/ubl/sample-pos-ticket-signed.xml")
+                .isEmpty();
+    }
+
+    @Test
     void creditNoteIsValidAgainstUblSchema() throws Exception {
         Optional<Path> creditNoteXsd = findByName("UBL-CreditNote-2.1.xsd");
         assumeTrue(creditNoteXsd.isPresent(), "UBL-CreditNote-2.1.xsd not found in src/main/xsd");

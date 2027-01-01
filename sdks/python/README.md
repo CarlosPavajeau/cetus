@@ -30,7 +30,7 @@ if current.status == DocumentStatus.REJECTED:
 ```
 
 - **Funciones**: una por operación en `cetus.api.<recurso>` (`invoices`, `credit_notes`, `debit_notes`,
-  `invoice_batches`, `customers`, `products`, `issuers`), cada una con `sync` y `asyncio`.
+  `pos_tickets`, `invoice_batches`, `customers`, `products`, `issuers`), cada una con `sync` y `asyncio`.
 - **Llave**: la que creas en la consola. Su prefijo decide el ambiente (`cetus_sandbox_`, `cetus_test_`, `cetus_live_`).
 - **Respuestas**: cada función devuelve el cuerpo como modelo de `cetus.models`. Fuera de 2xx lanza
   `cetus.CetusApiError` con `status`, `code` (decide según este campo), `errors` (los campos inválidos) y

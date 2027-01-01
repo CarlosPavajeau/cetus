@@ -4,6 +4,7 @@ import com.cantte.cetus.aws.SecretCipher;
 import com.cantte.cetus.dian.DianFaultException;
 import com.cantte.cetus.dian.NumberingRangeResponse;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.jobs.JobTypes;
 import com.cantte.cetus.notifications.NotificationKind;
 import com.cantte.cetus.notifications.Notifications;
@@ -162,7 +163,7 @@ public class VerifyNumberingRangeHandler implements JobHandler {
             throw new GiveUp("Numbering range " + rangeId + " no longer exists");
         }
         IssuerEntity issuer = IssuerEntity.findById(range.issuerId);
-        SoftwareCredentialEntity software = SoftwareCredentialEntity.findActive(issuer.id)
+        SoftwareCredentialEntity software = SoftwareCredentialEntity.findActive(issuer.id, SoftwarePurpose.INVOICING)
                 .orElseThrow(() -> new GiveUp("El emisor no tiene software DIAN registrado"));
         SigningCertificateEntity certificate = SigningCertificateEntity.findActive(issuer.id)
                 .orElseThrow(() -> new GiveUp("El emisor no tiene certificado de firma"));

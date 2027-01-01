@@ -9,6 +9,7 @@ import com.cantte.cetus.domain.calc.CalculationResult;
 import com.cantte.cetus.domain.calc.InvoiceCalculator;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.IssuerEntity;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -39,7 +40,7 @@ public class DebitNoteService {
         DocumentEntity invoice = drafts.lockCorrectedInvoice(accountId, environment, request, "debited");
         IssuerEntity issuer =
                 IssuerEntity.findForAccount(accountId, invoice.issuerId).orElseThrow();
-        drafts.ensureReady(issuer, environment);
+        drafts.ensureReady(issuer, environment, SoftwarePurpose.INVOICING);
 
         CalculationResult calculation = calculator.calculate(InvoiceService.toLines(request.lines()));
         DocumentEntity note = drafts.draft(accountId, issuer, environment, DocumentType.DEBIT_NOTE, calculation);

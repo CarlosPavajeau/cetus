@@ -23,14 +23,14 @@ Solo el dueño y los administradores de la organización registran, desactivan y
 
 ## Eventos
 
-| Evento                                                            | Cuándo                                                                                                            |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `invoice.accepted`, `credit_note.accepted`, `debit_note.accepted` | La DIAN aceptó el documento.                                                                                      |
-| `invoice.rejected`, `credit_note.rejected`, `debit_note.rejected` | La DIAN lo rechazó. `data.dian.errors` dice por qué.                                                              |
-| `invoice.failed`, `credit_note.failed`, `debit_note.failed`       | Cetus no pudo enviarlo después de todos sus reintentos.                                                           |
-| `document.delivered`                                              | El correo con el documento llegó al cliente. Ver [Entrega por correo](/guias/entrega-por-correo).                 |
-| `document.delivery_failed`                                        | El correo no llegó (rebotó, fue marcado como no deseado o no había a quién enviarlo): entrégalo por otro medio.   |
-| `batch.completed`                                                 | Un lote de facturas terminó: `COMPLETED`, `PARTIAL` o `FAILED`. Ver [Emitir lotes por API](/guias/lotes-por-api). |
+| Evento                                                                                   | Cuándo                                                                                                            |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `invoice.accepted`, `credit_note.accepted`, `debit_note.accepted`, `pos_ticket.accepted` | La DIAN aceptó el documento.                                                                                      |
+| `invoice.rejected`, `credit_note.rejected`, `debit_note.rejected`, `pos_ticket.rejected` | La DIAN lo rechazó. `data.dian.errors` dice por qué.                                                              |
+| `invoice.failed`, `credit_note.failed`, `debit_note.failed`, `pos_ticket.failed`         | Cetus no pudo enviarlo después de todos sus reintentos.                                                           |
+| `document.delivered`                                                                     | El correo con el documento llegó al cliente. Ver [Entrega por correo](/guias/entrega-por-correo).                 |
+| `document.delivery_failed`                                                               | El correo no llegó (rebotó, fue marcado como no deseado o no había a quién enviarlo): entrégalo por otro medio.   |
+| `batch.completed`                                                                        | Un lote de facturas terminó: `COMPLETED`, `PARTIAL` o `FAILED`. Ver [Emitir lotes por API](/guias/lotes-por-api). |
 
 Cada hecho se publica **una sola vez**, con un `id` propio.
 

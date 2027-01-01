@@ -1,0 +1,145 @@
+package com.cantte.cetus.api.pos;
+
+import com.cantte.cetus.api.auth.ApiPrincipal;
+import com.cantte.cetus.api.documents.DocumentFiles;
+import com.cantte.cetus.api.documents.IdempotentCreation;
+import com.cantte.cetus.domain.model.DocumentType;
+import com.cantte.cetus.persistence.entity.DocumentEntity;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
+import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import java.util.UUID;
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.ExampleObject;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.security.SecurityRequirement;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+
+@Path("/v1/pos-tickets")
+@Produces(MediaType.APPLICATION_JSON)
+@Tag(name = "Tiquetes POS")
+@SecurityRequirement(name = "apiKey")
+@APIResponse(responseCode = "401", ref = "Unauthorized")
+@APIResponse(responseCode = "403", ref = "Forbidden")
+@APIResponse(responseCode = "429", ref = "TooManyRequests")
+@APIResponse(responseCode = "500", ref = "InternalError")
+public class PosTicketResource {
+
+    @Inject
+    ApiPrincipal principal;
+
+    @Inject
+    PosTicketService service;
+
+    @Inject
+    IdempotentCreation idempotentCreation;
+
+    @Inject
+    DocumentFiles files;
+
+    @POST
+    @Transactional
+    @Operation(
+            summary = "Crear un tiquete POS",
+            description = "Valida la venta, le asigna el siguiente número del rango de tiquetes del emisor y la "
+                    + "encola. Responde 202 con estado `RECEIVED`; Cetus firma el documento equivalente, lo envía a "
+                    + "la DIAN y, si el comprador tiene correo, se lo entrega. Consulta el resultado con "
+                    + "`GET /v1/pos-tickets/{id}` o con el webhook `pos_ticket.accepted`. Fuera del sandbox, el "
+                    + "emisor necesita el software registrado ante la DIAN para el documento POS.")
+    @APIResponse(
+            responseCode = "202",
+            description = "Tiquete recibido y encolado. Repetir la petición con la misma `Idempotency-Key` "
+                    + "devuelve esta misma respuesta.",
+            headers = {
+                @Header(name = "X-Request-Id", ref = "X-Request-Id"),
+                @Header(name = "Idempotent-Replayed", ref = "Idempotent-Replayed")
+            },
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_JSON,
+                            schema = @Schema(implementation = PosTicketResponse.class),
+                            examples = @ExampleObject(name = "recibido", ref = "PosTicketReceived")))
+    @APIResponse(responseCode = "400", ref = "BadRequest")
+    @APIResponse(responseCode = "402", ref = "CreditsRefused")
+    @APIResponse(responseCode = "409", ref = "IdempotencyConflict")
+    @APIResponse(responseCode = "422", ref = "PosTicketRejected")
+    @APIResponse(responseCode = "429", ref = "TooManyDocuments")
+    public Response create(
+            @Parameter(ref = "IdempotencyKey") @HeaderParam("Idempotency-Key") @NotBlank @Size(max = 100)
+                    String idempotencyKey,
+            @RequestBody(
+                            content =
+                                    @Content(
+                                            mediaType = MediaType.APPLICATION_JSON,
+                                            examples = {
+                                                @ExampleObject(name = "minimo", ref = "MinimalPosTicket"),
+                                                @ExampleObject(name = "identificado", ref = "IdentifiedPosTicket")
+                                            }))
+                    @Valid
+                    @NotNull
+                    PosTicketRequest request)
+            throws JsonProcessingException {
+        return idempotentCreation.accept(
+                principal.accountId(),
+                principal.environment(),
+                idempotencyKey,
+                request,
+                rawJson -> PosTicketResponse.created(
+                        service.create(principal.accountId(), principal.environment(), request, rawJson)));
+    }
+
+    @GET
+    @Path("/{id}")
+    @Transactional
+    @Operation(
+            summary = "Consultar un tiquete POS",
+            description = "El tiquete con su estado ante la DIAN y sus entregas al comprador.")
+    @APIResponse(
+            responseCode = "200",
+            description = "El tiquete.",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_JSON,
+                            schema = @Schema(implementation = PosTicketResponse.class),
+                            examples = @ExampleObject(name = "aceptado", ref = "PosTicketAccepted")))
+    @APIResponse(responseCode = "404", ref = "NotFound")
+    public PosTicketResponse get(@Parameter(ref = "DocumentId") @PathParam("id") UUID id) {
+        return DocumentEntity.findForAccount(principal.accountId(), id, principal.environment())
+                .filter(doc -> doc.documentType == DocumentType.POS_TICKET)
+                .map(PosTicketResponse::from)
+                .orElseThrow(() -> new NotFoundException("POS ticket not found"));
+    }
+
+    @GET
+    @Path("/{id}/files/{file}")
+    @Transactional
+    @Operation(
+            summary = "Descargar un archivo del tiquete POS",
+            description =
+                    "Una URL temporal para descargar el XML firmado, el PDF o el AttachedDocument del " + "tiquete.")
+    @APIResponse(responseCode = "200", description = "La URL de descarga.")
+    @APIResponse(responseCode = "404", ref = "FileNotFound")
+    public DocumentFiles.DocumentFileResponse file(
+            @Parameter(ref = "DocumentId") @PathParam("id") UUID id,
+            @Parameter(ref = "DocumentFile") @PathParam("file") String file) {
+        return files.presign(principal.accountId(), principal.environment(), id, DocumentType.POS_TICKET, file);
+    }
+}

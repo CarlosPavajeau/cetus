@@ -104,6 +104,7 @@ final class DocumentExportCsv {
             case INVOICE -> "Factura";
             case CREDIT_NOTE -> "Nota crédito";
             case DEBIT_NOTE -> "Nota débito";
+            case POS_TICKET -> "Tiquete POS";
         };
     }
 

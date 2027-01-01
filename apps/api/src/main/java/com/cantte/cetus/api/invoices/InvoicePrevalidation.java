@@ -98,7 +98,7 @@ public class InvoicePrevalidation {
     @Transactional(Transactional.TxType.MANDATORY)
     public void readiness(
             UUID accountId, Environment environment, IssuerEntity issuer, DocumentType type, List<Finding> findings) {
-        check(findings, null, null, () -> drafts.ensureReady(issuer, environment));
+        check(findings, null, null, () -> drafts.ensureReady(issuer, environment, type.softwarePurpose()));
 
         LocalDate today = LocalDate.now(DianTime.ZONE);
         List<NumberingRangeEntity> ranges = NumberingRangeEntity.listUsable(issuer.id, type, today);
@@ -193,6 +193,7 @@ public class InvoicePrevalidation {
             case INVOICE -> "invoices";
             case CREDIT_NOTE -> "credit notes";
             case DEBIT_NOTE -> "debit notes";
+            case POS_TICKET -> "POS tickets";
         };
     }
 

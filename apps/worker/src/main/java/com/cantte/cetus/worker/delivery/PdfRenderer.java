@@ -13,6 +13,8 @@ import com.cantte.cetus.domain.model.IdentificationType;
 import com.cantte.cetus.domain.model.NumberingAuthorization;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PaymentInfo;
+import com.cantte.cetus.domain.model.PosRegister;
+import com.cantte.cetus.domain.model.PosSale;
 import com.cantte.cetus.worker.support.DeliverySnapshot;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
@@ -88,10 +90,17 @@ public final class PdfRenderer {
     /**
      * @param softwareName name of the software that generated the document
      * @param providerName technology provider (the issuer itself with "software propio")
+     * @param makerName    who made the software, printed on POS tickets
      */
-    public record Legend(String softwareName, String providerName, String providerNit) {}
+    public record Legend(String softwareName, String providerName, String providerNit, String makerName) {
 
-    /** @param uniqueCode the CUFE (invoice) or CUDE (notes) the DIAN validated */
+        /** With the maker named after the provider. */
+        public Legend(String softwareName, String providerName, String providerNit) {
+            this(softwareName, providerName, providerNit, providerName);
+        }
+    }
+
+    /** @param uniqueCode the CUFE (invoice) or CUDE (notes and POS tickets) the DIAN validated */
     public byte[] render(DeliverySnapshot ctx, String uniqueCode, Legend legend) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document pdf = new Document(PageSize.LETTER, 36, 36, 36, 36);
@@ -107,13 +116,17 @@ public final class PdfRenderer {
         if (ctx.reference() != null) {
             pdf.add(reference(ctx));
         }
+        if (ctx.pos() != null) {
+            pdf.add(pointOfSale(ctx.pos(), legend));
+        }
         pdf.add(lines(ctx));
         pdf.add(totals(ctx));
         if (!ctx.notes().isEmpty()) {
             pdf.add(notes(ctx.notes()));
         }
-        if (ctx.documentType() == DocumentType.INVOICE && ctx.authorization() != null) {
-            pdf.add(resolution(ctx.authorization()));
+        // Invoices and POS tickets are numbered under a resolution; notes are not.
+        if (isSale(ctx.documentType()) && ctx.authorization() != null) {
+            pdf.add(resolution(ctx.documentType(), ctx.authorization()));
         }
         pdf.add(validation(ctx, uniqueCode, legend, writer.getDirectContent()));
         pdf.close();
@@ -235,6 +248,30 @@ public final class PdfRenderer {
         return table;
     }
 
+    /** What Res. 000227 de 2025 asks a POS ticket to say about the register and the maker of its software. */
+    private static PdfPTable pointOfSale(PosSale pos, Legend legend) {
+        PosRegister register = pos.register();
+        PdfPTable table = table(new float[] {1, 1});
+        PdfPCell sale = boxed();
+        sale.addElement(line("PUNTO DE VENTA", SMALL_BOLD));
+        sale.addElement(labelled("Placa de la caja", register.plate()));
+        sale.addElement(labelled("Tipo de caja", register.type()));
+        sale.addElement(labelled("Ubicación", register.location()));
+        sale.addElement(labelled("Cajero", register.cashier()));
+        sale.addElement(labelled("Código de venta", register.saleCode()));
+        sale.addElement(labelled("Puntos del comprador", Long.toString(pos.buyerPoints())));
+        table.addCell(sale);
+        PdfPCell maker = boxed();
+        maker.addElement(line("FABRICANTE DEL SOFTWARE", SMALL_BOLD));
+        maker.addElement(labelled("Nombre", legend.makerName()));
+        maker.addElement(labelled("Razón social", legend.providerName()));
+        maker.addElement(labelled("NIT", legend.providerNit()));
+        maker.addElement(labelled("Software", legend.softwareName()));
+        table.addCell(maker);
+        table.setSpacingAfter(10);
+        return table;
+    }
+
     private static PdfPTable lines(DeliverySnapshot ctx) {
         PdfPTable table = table(new float[] {0.4f, 1.1f, 3.6f, 0.8f, 0.6f, 1.3f, 0.7f, 1.4f});
         table.setHeaderRows(1);
@@ -275,11 +312,7 @@ public final class PdfRenderer {
             }
         }
         addTotal(table, "Total impuestos", totals.taxInclusiveAmount().subtract(totals.taxExclusiveAmount()), false);
-        addTotal(
-                table,
-                ctx.documentType() == DocumentType.INVOICE ? "Total a pagar" : "Total nota",
-                totals.payableAmount(),
-                true);
+        addTotal(table, isSale(ctx.documentType()) ? "Total a pagar" : "Total nota", totals.payableAmount(), true);
         table.setSpacingAfter(10);
         return table;
     }
@@ -292,8 +325,9 @@ public final class PdfRenderer {
         return paragraph;
     }
 
-    private static Paragraph resolution(NumberingAuthorization authorization) {
-        String text = "Autorización de numeración de facturación DIAN No. " + authorization.resolutionNumber()
+    private static Paragraph resolution(DocumentType type, NumberingAuthorization authorization) {
+        String numbering = type == DocumentType.INVOICE ? "de facturación " : "";
+        String text = "Autorización de numeración " + numbering + "DIAN No. " + authorization.resolutionNumber()
                 + " vigente del " + authorization.startDate() + " al " + authorization.endDate()
                 + ", prefijo " + authorization.prefix() + " del " + authorization.from() + " al " + authorization.to()
                 + ".";
@@ -331,6 +365,8 @@ public final class PdfRenderer {
 
         PdfPCell details = cell();
         String codeName = ctx.documentType() == DocumentType.INVOICE ? "CUFE" : "CUDE";
+        // Only the first letter goes down: "P.O.S." stays as it is.
+        String name = title(ctx.documentType());
         details.addElement(line(codeName + ":", SMALL_BOLD));
         details.addElement(line(uniqueCode, SMALL));
         boolean sandbox = ctx.environment() == Environment.SANDBOX;
@@ -347,8 +383,9 @@ public final class PdfRenderer {
                         : "Escanee el código QR para consultar el documento en el catálogo de la DIAN.",
                 SMALL));
         details.addElement(line(
-                "Representación gráfica de " + title(ctx.documentType()).toLowerCase(COLOMBIA)
-                        + ". Software: " + legend.softwareName() + " · Proveedor tecnológico: " + legend.providerName()
+                "Representación gráfica de " + name.substring(0, 1).toLowerCase(COLOMBIA) + name.substring(1)
+                        + (name.endsWith(".") ? "" : ".") + " Software: " + legend.softwareName()
+                        + " · Proveedor tecnológico: " + legend.providerName()
                         + " NIT " + legend.providerNit(),
                 SMALL));
         table.addCell(details);
@@ -388,11 +425,17 @@ public final class PdfRenderer {
         }
     }
 
+    /** Invoices and POS tickets record a sale, under a numbering resolution; notes correct one. */
+    private static boolean isSale(DocumentType type) {
+        return type == DocumentType.INVOICE || type == DocumentType.POS_TICKET;
+    }
+
     private static String title(DocumentType type) {
         return switch (type) {
             case INVOICE -> "Factura electrónica de venta";
             case CREDIT_NOTE -> "Nota crédito electrónica";
             case DEBIT_NOTE -> "Nota débito electrónica";
+            case POS_TICKET -> "Documento equivalente electrónico tiquete de máquina registradora con sistema P.O.S.";
         };
     }
 

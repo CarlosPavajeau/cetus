@@ -3,6 +3,7 @@ package com.cantte.cetus.worker.handlers;
 import com.cantte.cetus.dian.DianFaultException;
 import com.cantte.cetus.dian.NumberingRangeResponse;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.jobs.JobTypes;
 import com.cantte.cetus.persistence.entity.DianRangeLookupEntity;
 import com.cantte.cetus.persistence.entity.DianRangeLookupEntity.LookupStatus;
@@ -123,7 +124,7 @@ public class LookupDianRangesHandler implements JobHandler {
         if (lookup == null || issuer == null) {
             throw new GiveUp("No DIAN range lookup for issuer " + issuerId);
         }
-        SoftwareCredentialEntity software = SoftwareCredentialEntity.findActive(issuer.id)
+        SoftwareCredentialEntity software = SoftwareCredentialEntity.findActive(issuer.id, SoftwarePurpose.INVOICING)
                 .orElseThrow(() -> new GiveUp("El emisor no tiene software DIAN registrado"));
         SigningCertificateEntity certificate = SigningCertificateEntity.findActive(issuer.id)
                 .orElseThrow(() -> new GiveUp("El emisor no tiene certificado de firma"));

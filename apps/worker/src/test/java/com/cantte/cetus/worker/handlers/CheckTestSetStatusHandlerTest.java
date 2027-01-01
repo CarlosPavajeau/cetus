@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import com.cantte.cetus.dian.DianFaultException;
 import com.cantte.cetus.domain.model.DocumentStatus;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.persistence.entity.DocumentArtifactEntity;
 import com.cantte.cetus.persistence.entity.DocumentArtifactEntity.Kind;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
@@ -143,7 +144,8 @@ class CheckTestSetStatusHandlerTest {
 
         UUID issuerId = document(id).issuerId;
         SoftwareCredentialEntity software = QuarkusTransaction.requiringNew()
-                .call(() -> SoftwareCredentialEntity.findActive(issuerId).orElseThrow());
+                .call(() -> SoftwareCredentialEntity.findActive(issuerId, SoftwarePurpose.INVOICING)
+                        .orElseThrow());
         assertThat(software.testSetAcceptedAt).isNotNull();
     }
 
@@ -266,9 +268,10 @@ class CheckTestSetStatusHandlerTest {
     private static void replaceSoftware(UUID documentId, String testSetId) {
         QuarkusTransaction.requiringNew().run(() -> {
             DocumentEntity doc = DocumentEntity.findById(documentId);
-            SoftwareCredentialEntity current =
-                    SoftwareCredentialEntity.findActive(doc.issuerId).orElseThrow();
-            SoftwareCredentialEntity.deactivateAll(doc.issuerId);
+            SoftwareCredentialEntity current = SoftwareCredentialEntity.findActive(
+                            doc.issuerId, SoftwarePurpose.INVOICING)
+                    .orElseThrow();
+            SoftwareCredentialEntity.deactivateAll(doc.issuerId, SoftwarePurpose.INVOICING);
             SoftwareCredentialEntity replacement = new SoftwareCredentialEntity();
             replacement.id = UUID.randomUUID();
             replacement.issuerId = doc.issuerId;
@@ -281,14 +284,15 @@ class CheckTestSetStatusHandlerTest {
 
     private static OffsetDateTime acceptedAt(UUID issuerId, String testSetId) {
         return QuarkusTransaction.requiringNew()
-                .call(() -> SoftwareCredentialEntity.testSetAcceptedAt(issuerId, testSetId));
+                .call(() -> SoftwareCredentialEntity.testSetAcceptedAt(issuerId, SoftwarePurpose.INVOICING, testSetId));
     }
 
     private static void useTestSet(UUID documentId, String testSetId) {
         QuarkusTransaction.requiringNew().run(() -> {
             DocumentEntity doc = DocumentEntity.findById(documentId);
-            SoftwareCredentialEntity software =
-                    SoftwareCredentialEntity.findActive(doc.issuerId).orElseThrow();
+            SoftwareCredentialEntity software = SoftwareCredentialEntity.findActive(
+                            doc.issuerId, SoftwarePurpose.INVOICING)
+                    .orElseThrow();
             software.testSetId = testSetId;
             software.testSetAcceptedAt = null;
         });

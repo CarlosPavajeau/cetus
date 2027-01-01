@@ -49,6 +49,8 @@ public final class SimulatedDian {
 
     private static final String FAD09E =
             "Regla: FAD09e, Rechazo: La fecha de generación de la factura es diferente a la fecha de firma de la factura";
+    private static final String DEAD09E = "Regla: DEAD09e, Rechazo: La fecha de generación del documento equivalente es"
+            + " diferente a la fecha de firma";
     private static final String CAD09E =
             "Regla: CAD09e, Rechazo: La fecha de generación de la NC es diferente a la fecha de firma de la NC";
     private static final String DAD09E =
@@ -122,8 +124,10 @@ public final class SimulatedDian {
                 && scenario != SimulatedScenario.CREDIT_NOTE_REJECTED;
         String statusCode = valid ? "00" : "99";
         String description = valid ? "Procesado Correctamente." : "Validación contiene errores en campos mandatorios.";
+        boolean ticket = document.kind() == SimulatedDocument.Kind.POS_TICKET;
         String message = valid
-                ? "La " + document.kind().label() + " " + document.displayNumber() + ", ha sido autorizada."
+                ? (ticket ? "El " : "La ") + document.kind().label() + " " + document.displayNumber()
+                        + (ticket ? ", ha sido autorizado." : ", ha sido autorizada.")
                 : "Documento con errores en campos mandatorios.";
         String applicationResponse = Base64.getEncoder().encodeToString(applicationResponse(document, valid, errors));
 
@@ -154,6 +158,7 @@ public final class SimulatedDian {
                     case INVOICE -> FAD09E;
                     case CREDIT_NOTE -> CAD09E;
                     case DEBIT_NOTE -> DAD09E;
+                    case POS_TICKET -> DEAD09E;
                 });
     }
 

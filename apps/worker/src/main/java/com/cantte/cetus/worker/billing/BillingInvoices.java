@@ -7,6 +7,7 @@ import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.LineInput;
 import com.cantte.cetus.domain.model.PaymentInfo;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.jobs.JobQueue;
 import com.cantte.cetus.jobs.JobTypes;
 import com.cantte.cetus.persistence.AfterCommit;
@@ -172,7 +173,8 @@ public class BillingInvoices {
         if (issuer.environment == Environment.SANDBOX) {
             return;
         }
-        if (SoftwareCredentialEntity.findActive(issuer.id).isEmpty()
+        if (SoftwareCredentialEntity.findActive(issuer.id, SoftwarePurpose.INVOICING)
+                        .isEmpty()
                 || SigningCertificateEntity.findActive(issuer.id).isEmpty()) {
             throw new IllegalStateException(
                     "The billing issuer " + issuer.id + " has no DIAN software credentials or certificate");

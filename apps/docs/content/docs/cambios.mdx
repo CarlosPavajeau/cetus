@@ -6,6 +6,15 @@ description: Los cambios de la API, del más reciente al más antiguo.
 Los cambios de la API `/v1`, del más reciente al más antiguo. Ver [Versionado](/versionado) para saber
 cuáles pueden llegar sin aviso.
 
+## 2026-12-31
+
+- Tiquetes POS: `POST /v1/pos-tickets`, `GET /v1/pos-tickets/{id}` y sus archivos emiten el documento
+  equivalente electrónico tiquete de máquina registradora con sistema P.O.S., y avisan con los webhooks
+  `pos_ticket.accepted`, `pos_ticket.rejected` y `pos_ticket.failed`. Las listas por tipo de documento suman
+  `POS_TICKET`. Todavía no hay notas de ajuste, PDF de recibo, contingencia ni respuesta síncrona; fuera del
+  sandbox hace falta el software POS registrado ante la DIAN, que la consola aún no permite guardar. Ver
+  [Tiquete POS electrónico](/guias/tiquete-pos).
+
 ## 2026-12-15
 
 - `POST /v1/invoices/validate`: revisa una factura sin emitirla, sin tomar número ni consumir créditos, y

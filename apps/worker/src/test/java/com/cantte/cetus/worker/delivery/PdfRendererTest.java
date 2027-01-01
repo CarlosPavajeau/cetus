@@ -16,6 +16,8 @@ import com.cantte.cetus.domain.model.NumberingAuthorization;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PaymentInfo;
 import com.cantte.cetus.domain.model.PersonType;
+import com.cantte.cetus.domain.model.PosRegister;
+import com.cantte.cetus.domain.model.PosSale;
 import com.cantte.cetus.persistence.entity.DianSubmissionEntity;
 import com.cantte.cetus.worker.support.ProcessingContext;
 import com.cantte.cetus.worker.support.WorkerFixtures;
@@ -89,6 +91,35 @@ class PdfRendererTest {
     }
 
     @Test
+    void aPosTicketShowsItsRegisterItsMakerAndItsCude() throws IOException {
+        byte[] pdf = new PdfRenderer()
+                .render(
+                        context(DocumentType.POS_TICKET, "POS", 7, null),
+                        CUFE,
+                        new PdfRenderer.Legend("Cetus", "Cetus Pruebas SAS", "900123456", "Carlos Gómez"));
+        write("sample-pos-ticket.pdf", pdf);
+
+        String text = text(pdf);
+        assertThat(text.replace("\n", " "))
+                .contains("DOCUMENTO EQUIVALENTE ELECTRÓNICO", "P.O.S.", "No. POS7")
+                .contains("CAJA-001", "Tienda centro", "Ana Pérez", "V-100", "250")
+                .contains("FABRICANTE DEL SOFTWARE", "Carlos Gómez")
+                .contains("Total a pagar", "CUDE:", CUFE)
+                .contains("Autorización de numeración DIAN No. 18760000001");
+    }
+
+    @Test
+    void aTicketToTheFinalConsumerRendersWithoutAddressNorEmail() throws IOException {
+        byte[] pdf = new PdfRenderer()
+                .render(
+                        context(Environment.LIVE, DocumentType.POS_TICKET, "POS", 8, null, Party.finalConsumer()),
+                        CUFE,
+                        LEGEND);
+
+        assertThat(text(pdf)).contains("Consumidor Final", "222222222222").doesNotContain("null");
+    }
+
+    @Test
     void documentsWithoutFiscalValueSaySoOnEveryPage() throws IOException {
         byte[] sandbox = new PdfRenderer()
                 .render(context(Environment.SANDBOX, DocumentType.INVOICE, "SIM", 1, null), CUFE, LEGEND);
@@ -124,6 +155,20 @@ class PdfRendererTest {
         return text.toString().replace("\n", "");
     }
 
+    private static final Party CUSTOMER = new Party(
+            PersonType.LEGAL_ENTITY,
+            IdentificationType.NIT,
+            "900108281",
+            "3",
+            "OPTICAS GMO COLOMBIA S A S",
+            null,
+            List.of("R-99-PN"),
+            "01",
+            "IVA",
+            ADDRESS,
+            "compras@example.com",
+            null);
+
     private static ProcessingContext context(
             DocumentType type, String prefix, long number, BillingReference reference) {
         return context(Environment.TEST, type, prefix, number, reference);
@@ -131,6 +176,16 @@ class PdfRendererTest {
 
     private static ProcessingContext context(
             Environment environment, DocumentType type, String prefix, long number, BillingReference reference) {
+        return context(environment, type, prefix, number, reference, CUSTOMER);
+    }
+
+    private static ProcessingContext context(
+            Environment environment,
+            DocumentType type,
+            String prefix,
+            long number,
+            BillingReference reference,
+            Party customer) {
         Party supplier = new Party(
                 PersonType.LEGAL_ENTITY,
                 IdentificationType.NIT,
@@ -144,29 +199,18 @@ class PdfRendererTest {
                 ADDRESS,
                 "facturas@cetus.test",
                 "3001234567");
-        Party customer = new Party(
-                PersonType.LEGAL_ENTITY,
-                IdentificationType.NIT,
-                "900108281",
-                "3",
-                "OPTICAS GMO COLOMBIA S A S",
-                null,
-                List.of("R-99-PN"),
-                "01",
-                "IVA",
-                ADDRESS,
-                "compras@example.com",
-                null);
-        boolean note = type != DocumentType.INVOICE;
+        boolean note = type != DocumentType.INVOICE && type != DocumentType.POS_TICKET;
         CorrectionConcept concept = switch (type) {
             case INVOICE -> null;
             case CREDIT_NOTE -> CreditNoteConcept.CANCELLATION;
             case DEBIT_NOTE -> DebitNoteConcept.INTEREST;
+            case POS_TICKET -> null;
         };
         String reason = switch (type) {
             case INVOICE -> null;
             case CREDIT_NOTE -> "Anulación por error en el valor";
             case DEBIT_NOTE -> "Intereses de mora";
+            case POS_TICKET -> null;
         };
         return new ProcessingContext(
                 Ids.newId(),
@@ -183,6 +227,9 @@ class PdfRendererTest {
                 supplier,
                 customer,
                 new PaymentInfo("1", "10", null),
+                type == DocumentType.POS_TICKET
+                        ? new PosSale(new PosRegister("CAJA-001", "Tienda centro", "Ana Pérez", "Caja", "V-100"), 250)
+                        : null,
                 List.of(),
                 WorkerFixtures.calculation(),
                 note

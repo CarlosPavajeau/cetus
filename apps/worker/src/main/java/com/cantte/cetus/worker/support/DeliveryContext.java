@@ -9,6 +9,7 @@ import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.NumberingAuthorization;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PaymentInfo;
+import com.cantte.cetus.domain.model.PosSale;
 import com.cantte.cetus.worker.support.ProcessingContext.CertificateRef;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -31,6 +32,7 @@ public record DeliveryContext(
         Party supplier,
         Party customer,
         PaymentInfo payment,
+        PosSale pos,
         List<String> notes,
         CalculationResult calculation,
         NumberingAuthorization authorization,

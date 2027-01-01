@@ -87,14 +87,16 @@ public final class UblMarshaller {
     }
 
     /**
-     * The ExtensionContent where the signature goes: the second UBLExtension of invoices and notes (the
-     * first holds the DIAN extensions), the only one of an AttachedDocument. The schema forbids an
-     * empty ExtensionContent, so the slot is not marshalled: it is appended here, right before signing.
+     * The ExtensionContent where the signature goes: a UBLExtension of its own after the document's other
+     * extensions, however many those are. The schema forbids an empty ExtensionContent, so the slot is not
+     * marshalled: it is appended here, right before signing. A slot appended before is reused.
      */
     public static Element signatureSlot(Document document) {
         NodeList contents = document.getElementsByTagNameNS(Ns.EXT, "ExtensionContent");
-        if (contents.getLength() >= 2) {
-            return (Element) contents.item(1);
+        for (int i = 0; i < contents.getLength(); i++) {
+            if (!contents.item(i).hasChildNodes()) {
+                return (Element) contents.item(i);
+            }
         }
         NodeList extensions = document.getElementsByTagNameNS(Ns.EXT, "UBLExtensions");
         if (extensions.getLength() == 0) {

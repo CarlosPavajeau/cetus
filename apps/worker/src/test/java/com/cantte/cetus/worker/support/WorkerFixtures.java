@@ -20,6 +20,9 @@ import com.cantte.cetus.domain.model.LineInput;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PaymentInfo;
 import com.cantte.cetus.domain.model.PersonType;
+import com.cantte.cetus.domain.model.PosRegister;
+import com.cantte.cetus.domain.model.PosSale;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.domain.model.TaxType;
 import com.cantte.cetus.jobs.JobTypes;
 import com.cantte.cetus.persistence.entity.AccountContactEntity;
@@ -294,6 +297,80 @@ public class WorkerFixtures {
         });
     }
 
+    /**
+     * A SANDBOX POS ticket to the final consumer in RECEIVED, from a new sandbox issuer and its POS range; {@code email}
+     * is the buyer's, or null.
+     */
+    public UUID sandboxPosTicket(String email) {
+        UUID invoiceId = sandboxInvoice("900108281");
+        return QuarkusTransaction.requiringNew().call(() -> {
+            DocumentEntity invoice = DocumentEntity.findById(invoiceId);
+            return posTicket(invoice, email).id;
+        });
+    }
+
+    /**
+     * A TEST POS ticket in RECEIVED, from the issuer {@link #invoice} creates, which also gets a software of its own
+     * for POS documents, with PIN 54321.
+     */
+    public UUID posTicket() {
+        UUID invoiceId = invoice();
+        return QuarkusTransaction.requiringNew().call(() -> {
+            DocumentEntity invoice = DocumentEntity.findById(invoiceId);
+            SoftwareCredentialEntity software = new SoftwareCredentialEntity();
+            software.id = Ids.newId();
+            software.issuerId = invoice.issuerId;
+            software.purpose = SoftwarePurpose.POS;
+            software.softwareId = UUID.randomUUID().toString();
+            software.pinSealed = cipher.sealText("54321");
+            software.persist();
+            return posTicket(invoice, null).id;
+        });
+    }
+
+    /** A ticket with the calculation and issuer of the invoice, numbered in a new POS range. */
+    private DocumentEntity posTicket(DocumentEntity invoice, String email) {
+        NumberingRangeEntity range = new NumberingRangeEntity();
+        range.id = Ids.newId();
+        range.issuerId = invoice.issuerId;
+        range.documentType = DocumentType.POS_TICKET;
+        range.resolutionNumber = "18760000002";
+        range.resolutionDate = LocalDate.of(2026, 1, 1);
+        range.prefix = "POS";
+        range.rangeFrom = 1;
+        range.rangeTo = 999999999;
+        range.nextNumber = ThreadLocalRandom.current().nextLong(1, 999999999);
+        range.validFrom = LocalDate.of(2026, 1, 1);
+        range.validTo = LocalDate.of(2036, 1, 1);
+        range.persist();
+
+        Party buyer = Party.finalConsumer();
+        if (email != null) {
+            buyer = new Party(
+                    buyer.personType(),
+                    IdentificationType.CITIZEN_ID,
+                    "1020304050",
+                    null,
+                    "Carlos Gómez",
+                    null,
+                    buyer.taxLevelCodes(),
+                    buyer.taxSchemeId(),
+                    buyer.taxSchemeName(),
+                    null,
+                    email,
+                    null);
+        }
+        DocumentEntity ticket = document(
+                invoice.accountId,
+                invoice.issuerId,
+                range,
+                DocumentType.POS_TICKET,
+                invoice.environment,
+                buyer,
+                new PosSale(new PosRegister("CAJA-001", "Tienda centro", "Ana Pérez", "Caja", "V-100"), 250));
+        return ticket;
+    }
+
     /** Another SANDBOX invoice of the account, from the issuer and range {@link #sandboxInvoice} created. */
     public UUID sandboxInvoiceFor(UUID accountId) {
         return QuarkusTransaction.requiringNew().call(() -> {
@@ -510,6 +587,30 @@ public class WorkerFixtures {
             DocumentType type,
             Environment environment,
             String customerId) {
+        Party customer = new Party(
+                PersonType.LEGAL_ENTITY,
+                IdentificationType.NIT,
+                customerId,
+                "3",
+                "OPTICAS GMO COLOMBIA S A S",
+                null,
+                List.of("R-99-PN"),
+                "01",
+                "IVA",
+                ADDRESS,
+                "compras@example.com",
+                null);
+        return document(accountId, issuerId, range, type, environment, customer, null);
+    }
+
+    private static DocumentEntity document(
+            UUID accountId,
+            UUID issuerId,
+            NumberingRangeEntity range,
+            DocumentType type,
+            Environment environment,
+            Party customer,
+            PosSale pos) {
         CalculationResult calculation = calculation();
 
         DocumentEntity doc = new DocumentEntity();
@@ -523,19 +624,8 @@ public class WorkerFixtures {
         doc.number = range.take();
         doc.issueDate = LocalDate.now(DianTime.ZONE);
         doc.issueTime = LocalTime.of(10, 30);
-        doc.customer = new Party(
-                PersonType.LEGAL_ENTITY,
-                IdentificationType.NIT,
-                customerId,
-                "3",
-                "OPTICAS GMO COLOMBIA S A S",
-                null,
-                List.of("R-99-PN"),
-                "01",
-                "IVA",
-                ADDRESS,
-                "compras@example.com",
-                null);
+        doc.customer = customer;
+        doc.pos = pos;
         doc.payment = new PaymentInfo("1", "10", null);
         doc.lineExtensionAmount = calculation.totals().lineExtensionAmount();
         doc.taxExclusiveAmount = calculation.totals().taxExclusiveAmount();

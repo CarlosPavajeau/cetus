@@ -51,6 +51,9 @@ from .line_tax import LineTax
 from .payment import Payment
 from .payment_method import PaymentMethod
 from .person_type import PersonType
+from .pos_register import PosRegister
+from .pos_ticket_request import PosTicketRequest
+from .pos_ticket_response import PosTicketResponse
 from .problem_detail import ProblemDetail
 from .product_page import ProductPage
 from .product_request import ProductRequest
@@ -114,6 +117,9 @@ __all__ = (
     "Payment",
     "PaymentMethod",
     "PersonType",
+    "PosRegister",
+    "PosTicketRequest",
+    "PosTicketResponse",
     "ProblemDetail",
     "ProductPage",
     "ProductRequest",

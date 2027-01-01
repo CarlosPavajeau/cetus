@@ -5,6 +5,8 @@ import com.cantte.cetus.domain.model.Address;
 import com.cantte.cetus.domain.model.LineInput;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PaymentInfo;
+import com.cantte.cetus.domain.model.PosRegister;
+import com.cantte.cetus.domain.model.PosSale;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /**
@@ -17,6 +19,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
             Party.class,
             Address.class,
             PaymentInfo.class,
+            PosSale.class,
+            PosRegister.class,
             LineInput.class,
             LineInput.LineTax.class,
             DocumentBatchItemEntity.Payload.class,

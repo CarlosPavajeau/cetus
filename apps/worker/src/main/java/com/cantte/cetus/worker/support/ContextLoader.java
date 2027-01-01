@@ -9,6 +9,7 @@ import com.cantte.cetus.domain.model.BillingReference;
 import com.cantte.cetus.domain.model.DocumentStatus;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.NumberingAuthorization;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.domain.model.TaxType;
 import com.cantte.cetus.persistence.entity.DianSubmissionEntity;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
@@ -97,6 +98,7 @@ public class ContextLoader {
                 data.issuer().toParty(),
                 doc.customer,
                 doc.payment,
+                doc.pos,
                 List.copyOf(doc.notes),
                 calculation(doc),
                 new NumberingAuthorization(
@@ -141,12 +143,14 @@ public class ContextLoader {
                 select new com.cantte.cetus.worker.support.ContextLoader$ProcessingData(i, r, s, c)
                 from IssuerEntity i
                 join NumberingRangeEntity r on r.id = :rangeId
-                left join SoftwareCredentialEntity s on s.issuerId = i.id and s.active = true
+                left join SoftwareCredentialEntity s
+                    on s.issuerId = i.id and s.purpose = :purpose and s.active = true
                 left join SigningCertificateEntity c on c.issuerId = i.id and c.active = true
                 where i.id = :issuerId
                 """, ProcessingData.class)
                 .setParameter("rangeId", doc.numberingRangeId)
                 .setParameter("issuerId", doc.issuerId)
+                .setParameter("purpose", doc.documentType.softwarePurpose())
                 .getSingleResult();
         IssuerEntity issuer = data.issuer();
         NumberingRangeEntity range = data.range();
@@ -165,7 +169,7 @@ public class ContextLoader {
                 range.technicalKeySealed,
                 software.softwareId,
                 software.pinSealed,
-                activeTestSet(issuer.id, software.testSetId),
+                activeTestSet(issuer.id, software.purpose, software.testSetId),
                 new ProcessingContext.CertificateRef(certificate.id, certificate.s3Key, certificate.passwordSealed));
     }
 
@@ -194,6 +198,7 @@ public class ContextLoader {
                 issuer.toParty(),
                 doc.customer,
                 doc.payment,
+                doc.pos,
                 List.copyOf(doc.notes),
                 calculation(doc),
                 range.toAuthorization(),
@@ -217,14 +222,14 @@ public class ContextLoader {
      * The test set documents still go to, or null once the DIAN accepted it: from then on the issuer's
      * documents are sent with SendBillSync, even if the software keeps its TestSetId.
      */
-    private static String activeTestSet(UUID issuerId, String testSetId) {
+    private static String activeTestSet(UUID issuerId, SoftwarePurpose purpose, String testSetId) {
         if (testSetId == null || testSetId.isBlank()) {
             return null;
         }
-        return SoftwareCredentialEntity.testSetAcceptedAt(issuerId, testSetId) == null ? testSetId : null;
+        return SoftwareCredentialEntity.testSetAcceptedAt(issuerId, purpose, testSetId) == null ? testSetId : null;
     }
 
-    /** The invoice a note corrects, or null for an invoice. */
+    /** The invoice a note corrects, or null for an invoice or a ticket. */
     private static BillingReference reference(DocumentEntity doc) {
         if (doc.referencedDocumentId == null) {
             return null;

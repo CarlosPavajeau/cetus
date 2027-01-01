@@ -7,6 +7,7 @@ import com.cantte.cetus.domain.model.Address;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
 import com.cantte.cetus.domain.model.PersonType;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.persistence.entity.DianRangeLookupEntity;
 import com.cantte.cetus.persistence.entity.DocumentEntity;
 import com.cantte.cetus.persistence.entity.IssuerEntity;
@@ -175,8 +176,9 @@ public final class IssuerViews {
             List<String> taxLevelCodes = issuer.taxLevelCodes == null || issuer.taxLevelCodes.isBlank()
                     ? List.of()
                     : List.of(issuer.taxLevelCodes.split(";"));
-            SoftwareCredentialEntity software =
-                    SoftwareCredentialEntity.findActive(issuer.id).orElse(null);
+            SoftwareCredentialEntity software = SoftwareCredentialEntity.findActive(
+                            issuer.id, SoftwarePurpose.INVOICING)
+                    .orElse(null);
             TestSetProgressView testSet = TestSetProgressView.of(issuer, software);
             return new IssuerDetailView(
                     issuer.id,
@@ -224,24 +226,31 @@ public final class IssuerViews {
             if (!sendsToTestSet(issuer, software)) {
                 return null;
             }
-            OffsetDateTime since = SoftwareCredentialEntity.testSetStart(issuer.id, software.testSetId);
+            OffsetDateTime since =
+                    SoftwareCredentialEntity.testSetStart(issuer.id, SoftwarePurpose.INVOICING, software.testSetId);
             List<DocumentEntity.StatusCount> counts = DocumentEntity.countTestDocuments(issuer.id, since);
+            // The invoicing set only: the POS software has its own.
             List<TestSetCountView> documents = Arrays.stream(DocumentType.values())
+                    .filter(type -> type.softwarePurpose() == SoftwarePurpose.INVOICING)
                     .map(type -> TestSetCountView.of(type, counts))
                     .toList();
             return new TestSetProgressView(
                     software.testSetId,
                     since,
-                    SoftwareCredentialEntity.testSetAcceptedAt(issuer.id, software.testSetId),
+                    SoftwareCredentialEntity.testSetAcceptedAt(
+                            issuer.id, SoftwarePurpose.INVOICING, software.testSetId),
                     documents);
         }
 
         /** Whether the DIAN accepted the test set the issuer sends to now, without counting its documents. */
         static boolean accepted(IssuerEntity issuer) {
-            SoftwareCredentialEntity software =
-                    SoftwareCredentialEntity.findActive(issuer.id).orElse(null);
+            SoftwareCredentialEntity software = SoftwareCredentialEntity.findActive(
+                            issuer.id, SoftwarePurpose.INVOICING)
+                    .orElse(null);
             return sendsToTestSet(issuer, software)
-                    && SoftwareCredentialEntity.testSetAcceptedAt(issuer.id, software.testSetId) != null;
+                    && SoftwareCredentialEntity.testSetAcceptedAt(
+                                    issuer.id, SoftwarePurpose.INVOICING, software.testSetId)
+                            != null;
         }
 
         private static boolean sendsToTestSet(IssuerEntity issuer, SoftwareCredentialEntity software) {

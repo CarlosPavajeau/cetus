@@ -9,6 +9,13 @@ public final class DianCodes {
     public static final String DIAN_CHECK_DIGIT = "4";
     public static final String UBL_VERSION = "UBL 2.1";
     public static final String INVOICE_PROFILE = "DIAN 2.1: Factura Electrónica de Venta";
+    /** InvoiceTypeCode of a sales invoice (annex table 13.1.3). */
+    public static final String INVOICE_TYPE = "01";
+
+    public static final String POS_TICKET_PROFILE = "DIAN 2.1: Documento Equivalente POS";
+    /** InvoiceTypeCode of a POS ticket (table 16.3 of the equivalent document's annex). */
+    public static final String POS_TICKET_TYPE = "20";
+
     public static final String CREDIT_NOTE_PROFILE = "DIAN 2.1: Nota Crédito de Factura Electrónica de Venta";
     /** Credit note that references an electronic invoice (annex table 13.1.5.2). */
     public static final String CREDIT_NOTE_CUSTOMIZATION = "20";

@@ -10,6 +10,7 @@ import com.cantte.cetus.domain.billing.OverageAlerts;
 import com.cantte.cetus.domain.model.DocumentStatus;
 import com.cantte.cetus.domain.model.DocumentType;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.domain.usage.UsagePeriod;
 import com.cantte.cetus.jobs.JobQueue;
 import com.cantte.cetus.jobs.JobTypes;
@@ -332,8 +333,8 @@ public class ResultRecorder {
 
     /** The DIAN accepted the issuer's test set; the API stops taking test invoices for it. */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void testSetAccepted(UUID issuerId, String testSetId) {
-        SoftwareCredentialEntity.markTestSetAccepted(issuerId, testSetId);
+    public void testSetAccepted(UUID issuerId, SoftwarePurpose purpose, String testSetId) {
+        SoftwareCredentialEntity.markTestSetAccepted(issuerId, purpose, testSetId);
     }
 
     /**

@@ -11,6 +11,7 @@ import com.cantte.cetus.dian.DianTransportException;
 import com.cantte.cetus.domain.dian.Cufe;
 import com.cantte.cetus.domain.model.DocumentStatus;
 import com.cantte.cetus.domain.model.Environment;
+import com.cantte.cetus.domain.model.SoftwarePurpose;
 import com.cantte.cetus.persistence.entity.AccountEntity;
 import com.cantte.cetus.persistence.entity.DianSubmissionEntity;
 import com.cantte.cetus.persistence.entity.DianSubmissionEntity.ErrorKind;
@@ -145,8 +146,9 @@ class ProcessDocumentHandlerTest {
     private static void useTestSet(UUID documentId, String testSetId, OffsetDateTime acceptedAt) {
         QuarkusTransaction.requiringNew().run(() -> {
             DocumentEntity doc = DocumentEntity.findById(documentId);
-            SoftwareCredentialEntity software =
-                    SoftwareCredentialEntity.findActive(doc.issuerId).orElseThrow();
+            SoftwareCredentialEntity software = SoftwareCredentialEntity.findActive(
+                            doc.issuerId, SoftwarePurpose.INVOICING)
+                    .orElseThrow();
             software.testSetId = testSetId;
             software.testSetAcceptedAt = acceptedAt;
         });

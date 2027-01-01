@@ -1,6 +1,7 @@
 package com.cantte.cetus.api.isolation;
 
 import com.cantte.cetus.api.support.ConsoleFixtures;
+import com.cantte.cetus.api.support.TwoAccounts;
 import com.cantte.cetus.api.support.TwoAccounts.Tenant;
 import com.cantte.cetus.domain.dian.DianTime;
 import java.time.LocalDate;
@@ -146,6 +147,18 @@ final class CrossAccountMatrix {
         api.add(
                 "GET /v1/debit-notes/{id}/files/{file}",
                 (self, target) -> Call.to("/v1/debit-notes/" + target.debitNoteId() + "/files/xml"),
+                NOT_FOUND);
+        api.add(
+                "POST /v1/pos-tickets",
+                (self, target) -> Call.to("/v1/pos-tickets").body(TwoAccounts.posTicketRequest(target.issuerId())),
+                new Expect(422, "issuer_not_found"));
+        api.add(
+                "GET /v1/pos-tickets/{id}",
+                (self, target) -> Call.to("/v1/pos-tickets/" + target.posTicketId()),
+                NOT_FOUND);
+        api.add(
+                "GET /v1/pos-tickets/{id}/files/{file}",
+                (self, target) -> Call.to("/v1/pos-tickets/" + target.posTicketId() + "/files/xml"),
                 NOT_FOUND);
         api.add("GET /v1/issuers/{id}", (self, target) -> Call.to("/v1/issuers/" + target.issuerId()), NOT_FOUND);
         api.add("GET /v1/customers/{id}", (self, target) -> Call.to("/v1/customers/" + target.customerId()), NOT_FOUND);

@@ -81,7 +81,7 @@ public final class DocumentViews {
             String number,
             DocumentStatus status,
 
-            @Schema(nullable = true, description = "CUFE of an invoice, CUDE of a note")
+            @Schema(nullable = true, description = "CUFE of an invoice, CUDE of a note or a POS ticket")
             String cufe,
 
             LocalDate issueDate,
@@ -143,7 +143,9 @@ public final class DocumentViews {
                     doc.currency,
                     new DocumentIssuer(issuer.id, issuer.legalName, issuer.nit, issuer.checkDigit),
                     DocumentCustomer.from(doc.customer),
-                    invoice && doc.payment != null ? DocumentPayment.from(doc.payment) : null,
+                    (invoice || doc.documentType == DocumentType.POS_TICKET) && doc.payment != null
+                            ? DocumentPayment.from(doc.payment)
+                            : null,
                     doc.lines.stream()
                             .map(line -> DocumentLine.from(line, doc.taxes))
                             .toList(),
