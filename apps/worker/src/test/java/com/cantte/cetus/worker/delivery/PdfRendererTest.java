@@ -16,6 +16,7 @@ import com.cantte.cetus.domain.model.NumberingAuthorization;
 import com.cantte.cetus.domain.model.Party;
 import com.cantte.cetus.domain.model.PaymentInfo;
 import com.cantte.cetus.domain.model.PersonType;
+import com.cantte.cetus.domain.model.PosAdjustmentConcept;
 import com.cantte.cetus.domain.model.PosRegister;
 import com.cantte.cetus.domain.model.PosSale;
 import com.cantte.cetus.persistence.entity.DianSubmissionEntity;
@@ -120,6 +121,21 @@ class PdfRendererTest {
     }
 
     @Test
+    void anAdjustmentNoteNamesTheTicketItCorrectsByItsCude() throws IOException {
+        BillingReference reference = new BillingReference("POS7", "c".repeat(96), LocalDate.of(2026, 10, 17));
+
+        byte[] pdf =
+                new PdfRenderer().render(context(DocumentType.POS_ADJUSTMENT_NOTE, "NAP", 1, reference), CUFE, LEGEND);
+        write("sample-pos-adjustment-note.pdf", pdf);
+
+        assertThat(text(pdf).replace("\n", " "))
+                .contains("NOTA DE AJUSTE AL DOCUMENTO EQUIVALENTE ELECTRÓNICO", "No. NAP1")
+                .contains("TIQUETE QUE SE CORRIGE", "POS7", "c".repeat(96))
+                .contains("2 - Anulación del documento equivalente electrónico", "Total nota")
+                .doesNotContain("FACTURA QUE SE CORRIGE", "CUFE", "Autorización de numeración");
+    }
+
+    @Test
     void documentsWithoutFiscalValueSaySoOnEveryPage() throws IOException {
         byte[] sandbox = new PdfRenderer()
                 .render(context(Environment.SANDBOX, DocumentType.INVOICE, "SIM", 1, null), CUFE, LEGEND);
@@ -205,12 +221,14 @@ class PdfRendererTest {
             case CREDIT_NOTE -> CreditNoteConcept.CANCELLATION;
             case DEBIT_NOTE -> DebitNoteConcept.INTEREST;
             case POS_TICKET -> null;
+            case POS_ADJUSTMENT_NOTE -> PosAdjustmentConcept.CANCELLATION;
         };
         String reason = switch (type) {
             case INVOICE -> null;
             case CREDIT_NOTE -> "Anulación por error en el valor";
             case DEBIT_NOTE -> "Intereses de mora";
             case POS_TICKET -> null;
+            case POS_ADJUSTMENT_NOTE -> "El cliente devolvió la compra";
         };
         return new ProcessingContext(
                 Ids.newId(),

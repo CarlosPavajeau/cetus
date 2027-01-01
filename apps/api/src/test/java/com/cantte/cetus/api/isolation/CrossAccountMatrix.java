@@ -160,6 +160,19 @@ final class CrossAccountMatrix {
                 "GET /v1/pos-tickets/{id}/files/{file}",
                 (self, target) -> Call.to("/v1/pos-tickets/" + target.posTicketId() + "/files/xml"),
                 NOT_FOUND);
+        api.add(
+                "POST /v1/pos-adjustment-notes",
+                (self, target) -> Call.to("/v1/pos-adjustment-notes")
+                        .body(TwoAccounts.posAdjustmentNoteRequest(target.posTicketId())),
+                NOT_FOUND);
+        api.add(
+                "GET /v1/pos-adjustment-notes/{id}",
+                (self, target) -> Call.to("/v1/pos-adjustment-notes/" + target.posAdjustmentNoteId()),
+                NOT_FOUND);
+        api.add(
+                "GET /v1/pos-adjustment-notes/{id}/files/{file}",
+                (self, target) -> Call.to("/v1/pos-adjustment-notes/" + target.posAdjustmentNoteId() + "/files/xml"),
+                NOT_FOUND);
         api.add("GET /v1/issuers/{id}", (self, target) -> Call.to("/v1/issuers/" + target.issuerId()), NOT_FOUND);
         api.add("GET /v1/customers/{id}", (self, target) -> Call.to("/v1/customers/" + target.customerId()), NOT_FOUND);
         api.add(

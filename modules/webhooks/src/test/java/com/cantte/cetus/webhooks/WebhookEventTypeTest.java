@@ -19,6 +19,9 @@ class WebhookEventTypeTest {
         assertThat(WebhookEventType.forDocument(DocumentType.DEBIT_NOTE, Outcome.FAILED)
                         .wireName())
                 .isEqualTo("debit_note.failed");
+        assertThat(WebhookEventType.forDocument(DocumentType.POS_ADJUSTMENT_NOTE, Outcome.ACCEPTED)
+                        .wireName())
+                .isEqualTo("pos_adjustment_note.accepted");
     }
 
     @Test

@@ -121,6 +121,26 @@ class CreditNoticesTest {
     }
 
     @Test
+    void anAdjustmentNoteOfATicketNeverStartsTheGraceMargin() {
+        UUID ticket = live(fixtures.posTicket());
+        UUID accountId = accountOf(ticket);
+        grant(accountId, 100);
+        UUID note = live(fixtures.posAdjustmentNote(ticket));
+        QuarkusTransaction.requiringNew().run(() -> {
+            ledger.adjust(accountId, -100, null, Actor.system(), "Prueba", OffsetDateTime.now());
+            ledger.reserve(accountId, note, DocumentType.POS_ADJUSTMENT_NOTE, OffsetDateTime.now());
+        });
+
+        recorder.completed(note, ACCEPTED);
+
+        assertThat(notices(accountId, NotificationKind.CREDITS_GRACE)).isEmpty();
+        assertThat(QuarkusTransaction.requiringNew()
+                        .call(() ->
+                                ledger.balance(accountId, OffsetDateTime.now()).graceUsed()))
+                .isZero();
+    }
+
+    @Test
     void aSubscriptionToldEachShareOfItsOverageLimitOncePerPeriodAndNothingOfItsCredits() {
         UUID first = live(fixtures.invoice());
         UUID accountId = accountOf(first);

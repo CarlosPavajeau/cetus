@@ -16,6 +16,7 @@ public interface CorrectionConcept {
         return switch (type) {
             case CREDIT_NOTE -> CreditNoteConcept.valueOf(name);
             case DEBIT_NOTE -> DebitNoteConcept.valueOf(name);
+            case POS_ADJUSTMENT_NOTE -> PosAdjustmentConcept.valueOf(name);
             case INVOICE, POS_TICKET ->
                 throw new IllegalArgumentException("Invoices and POS tickets have no correction concept");
         };

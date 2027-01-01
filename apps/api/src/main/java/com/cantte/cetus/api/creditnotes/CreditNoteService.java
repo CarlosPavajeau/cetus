@@ -123,13 +123,13 @@ public class CreditNoteService {
         return copiedLines(invoice);
     }
 
-    /** Every line of the invoice, as a cancellation without lines credits them. */
-    private static List<LineInput> copiedLines(DocumentEntity invoice) {
-        return invoice.lines.stream().map(line -> copy(line, invoice)).toList();
+    /** Every line of the invoice or ticket, as a cancellation without lines credits them. */
+    public static List<LineInput> copiedLines(DocumentEntity sale) {
+        return sale.lines.stream().map(line -> copy(line, sale)).toList();
     }
 
-    private static LineInput copy(DocumentLineEntity line, DocumentEntity invoice) {
-        List<LineInput.LineTax> taxes = invoice.taxes.stream()
+    private static LineInput copy(DocumentLineEntity line, DocumentEntity sale) {
+        List<LineInput.LineTax> taxes = sale.taxes.stream()
                 .filter(tax -> tax.line != null && tax.line.id.equals(line.id))
                 .map(tax -> new LineInput.LineTax(tax.taxType, tax.percent))
                 .toList();

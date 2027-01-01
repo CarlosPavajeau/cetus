@@ -1,6 +1,6 @@
 package com.cantte.cetus.api.creditnotes;
 
-import com.cantte.cetus.api.documents.CorrectionRequest;
+import com.cantte.cetus.api.documents.InvoiceCorrectionRequest;
 import com.cantte.cetus.api.invoices.InvoiceRequest;
 import com.cantte.cetus.domain.model.CreditNoteConcept;
 import jakarta.validation.Valid;
@@ -38,4 +38,4 @@ public record CreditNoteRequest(
 
         @Schema(description = "Notas libres que aparecen en el documento.") @Size(max = 20)
         List<@NotNull @Size(max = 500) String> notes)
-        implements CorrectionRequest {}
+        implements InvoiceCorrectionRequest {}

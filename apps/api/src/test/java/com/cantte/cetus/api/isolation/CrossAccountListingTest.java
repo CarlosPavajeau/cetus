@@ -192,7 +192,8 @@ class CrossAccountListingTest {
                 .isEqualByComparingTo(
                         acceptedTotal(own, DocumentType.INVOICE).add(acceptedTotal(own, DocumentType.POS_TICKET)));
         assertThat(new BigDecimal(metrics.getString("amounts[0].credited")))
-                .isEqualByComparingTo(acceptedTotal(own, DocumentType.CREDIT_NOTE));
+                .isEqualByComparingTo(acceptedTotal(own, DocumentType.CREDIT_NOTE)
+                        .add(acceptedTotal(own, DocumentType.POS_ADJUSTMENT_NOTE)));
         assertThat(new BigDecimal(metrics.getString("amounts[0].debited")))
                 .isEqualByComparingTo(acceptedTotal(own, DocumentType.DEBIT_NOTE));
     }

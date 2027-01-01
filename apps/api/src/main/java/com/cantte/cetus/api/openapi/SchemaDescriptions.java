@@ -3,6 +3,7 @@ package com.cantte.cetus.api.openapi;
 import com.cantte.cetus.domain.model.CorrectionConcept;
 import com.cantte.cetus.domain.model.CreditNoteConcept;
 import com.cantte.cetus.domain.model.DebitNoteConcept;
+import com.cantte.cetus.domain.model.PosAdjustmentConcept;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -86,6 +87,9 @@ final class SchemaDescriptions {
             Map.entry("CreditNoteConcept", concepts("nota crédito", "13.2.4", CreditNoteConcept.values())),
             Map.entry("DebitNoteConcept", concepts("nota débito", "13.2.5", DebitNoteConcept.values())),
             Map.entry(
+                    "PosAdjustmentConcept",
+                    concepts("nota de ajuste POS", "16.6", "documento equivalente", PosAdjustmentConcept.values())),
+            Map.entry(
                     "IssuerStatus",
                     new EnumDescription(
                             "Estado de configuración del emisor ante la DIAN.",
@@ -166,11 +170,20 @@ final class SchemaDescriptions {
 
     private static <E extends Enum<E> & CorrectionConcept> EnumDescription concepts(
             String document, String table, E[] values) {
+        return concepts(document, table, null, values);
+    }
+
+    /** @param annex which annex the table is in, or null for the invoice's */
+    private static <E extends Enum<E> & CorrectionConcept> EnumDescription concepts(
+            String document, String table, String annex, E[] values) {
         Map<String, String> described = new LinkedHashMap<>();
         Arrays.stream(values)
                 .forEach(concept ->
                         described.put(concept.name(), concept.dianName() + " (" + concept.dianCode() + ")."));
-        return new EnumDescription("Concepto de la " + document + " (tabla " + table + " del anexo).", described);
+        return new EnumDescription(
+                "Concepto de la " + document + " (tabla " + table + " del anexo"
+                        + (annex == null ? "" : " del " + annex) + ").",
+                described);
     }
 
     private static Map<String, String> ordered(String... pairs) {

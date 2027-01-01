@@ -346,7 +346,15 @@ public final class Cac {
     /** The last three elements are only used by the AttachedDocument, to embed the DIAN's ApplicationResponse. */
     @XmlType(
             name = "DocumentReference",
-            propOrder = {"id", "uuid", "issueDate", "documentType", "attachment", "resultOfVerification"})
+            propOrder = {
+                "id",
+                "uuid",
+                "issueDate",
+                "documentTypeCode",
+                "documentType",
+                "attachment",
+                "resultOfVerification"
+            })
     public static class DocumentReference {
         @XmlElement(name = "ID", namespace = Ns.CBC)
         public String id;
@@ -356,6 +364,9 @@ public final class Cac {
 
         @XmlElement(name = "IssueDate", namespace = Ns.CBC)
         public String issueDate;
+
+        @XmlElement(name = "DocumentTypeCode", namespace = Ns.CBC)
+        public String documentTypeCode;
 
         @XmlElement(name = "DocumentType", namespace = Ns.CBC)
         public String documentType;

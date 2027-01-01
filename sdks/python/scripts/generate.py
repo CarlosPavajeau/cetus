@@ -25,6 +25,7 @@ RESOURCES = {
     "CreditNoteResource": "credit_notes",
     "DebitNoteResource": "debit_notes",
     "PosTicketResource": "pos_tickets",
+    "PosAdjustmentNoteResource": "pos_adjustment_notes",
     "InvoiceBatchResource": "invoice_batches",
     "CustomerResource": "customers",
     "ProductResource": "products",

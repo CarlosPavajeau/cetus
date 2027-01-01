@@ -6,9 +6,9 @@ filtro opcional de eventos). El secreto `whsec_…` se muestra una sola vez, al 
 
 | Evento | Cuándo |
 |---|---|
-| `invoice.accepted`, `credit_note.accepted`, `debit_note.accepted`, `pos_ticket.accepted` | La DIAN validó el documento |
-| `invoice.rejected`, `credit_note.rejected`, `debit_note.rejected`, `pos_ticket.rejected` | La DIAN lo rechazó |
-| `invoice.failed`, `credit_note.failed`, `debit_note.failed`, `pos_ticket.failed` | El worker se rindió (sin más reintentos) |
+| `invoice.accepted`, `credit_note.accepted`, `debit_note.accepted`, `pos_ticket.accepted`, `pos_adjustment_note.accepted` | La DIAN validó el documento |
+| `invoice.rejected`, `credit_note.rejected`, `debit_note.rejected`, `pos_ticket.rejected`, `pos_adjustment_note.rejected` | La DIAN lo rechazó |
+| `invoice.failed`, `credit_note.failed`, `debit_note.failed`, `pos_ticket.failed`, `pos_adjustment_note.failed` | El worker se rindió (sin más reintentos) |
 | `document.delivered` | El correo con el `AttachedDocument` y el PDF llegó al adquiriente |
 | `document.delivery_failed` | El correo rebotó, fue marcado como spam, falló o no había a quién enviarlo: hay que entregar el documento por otro medio |
 

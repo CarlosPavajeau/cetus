@@ -18,6 +18,9 @@ public enum WebhookEventType {
     POS_TICKET_ACCEPTED("pos_ticket.accepted"),
     POS_TICKET_REJECTED("pos_ticket.rejected"),
     POS_TICKET_FAILED("pos_ticket.failed"),
+    POS_ADJUSTMENT_NOTE_ACCEPTED("pos_adjustment_note.accepted"),
+    POS_ADJUSTMENT_NOTE_REJECTED("pos_adjustment_note.rejected"),
+    POS_ADJUSTMENT_NOTE_FAILED("pos_adjustment_note.failed"),
     /** The customer's mail server took the email with the AttachedDocument and the PDF. */
     DOCUMENT_DELIVERED("document.delivered"),
     /** The email could not be delivered (bounced, complaint, skipped or failed): deliver it by other means. */
@@ -48,6 +51,7 @@ public enum WebhookEventType {
             case CREDIT_NOTE -> "CREDIT_NOTE";
             case DEBIT_NOTE -> "DEBIT_NOTE";
             case POS_TICKET -> "POS_TICKET";
+            case POS_ADJUSTMENT_NOTE -> "POS_ADJUSTMENT_NOTE";
         };
         return valueOf(prefix + "_" + outcome.name());
     }

@@ -34,6 +34,10 @@
       "description": "El documento equivalente electrónico tiquete de máquina registradora con sistema P.O.S. Se numeran\ncon su propio rango y se emiten con el software POS del emisor.\n"
     },
     {
+      "name": "Notas de ajuste POS",
+      "description": "Anulan o disminuyen el valor de un tiquete POS aceptado por la DIAN."
+    },
+    {
       "name": "Lotes de facturas",
       "description": "Hasta 1000 facturas de un mismo emisor en una sola petición. Se validan todas al recibirlas y se\nnumeran en el orden del lote. Cada ítem puede tomar del catálogo el adquiriente (por su\nidentificación) y las líneas (por el código del producto).\n"
     },
@@ -1356,6 +1360,193 @@
         ]
       }
     },
+    "/v1/pos-adjustment-notes": {
+      "post": {
+        "summary": "Crear una nota de ajuste POS",
+        "description": "Anula un tiquete aceptado o disminuye su valor, por ejemplo por una devolución. La suma de sus notas no puede superar el total del tiquete. Responde 202 con estado `RECEIVED`; Cetus firma la nota, la envía a la DIAN y, si el comprador tiene correo, se la entrega. Consulta el resultado con `GET /v1/pos-adjustment-notes/{id}` o con el webhook `pos_adjustment_note.accepted`. Fuera del sandbox, el emisor necesita un rango de notas de ajuste, que no lleva resolución.",
+        "operationId": "PosAdjustmentNoteResource_create",
+        "tags": [
+          "Notas de ajuste POS"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "anulacion": {
+                  "$ref": "#/components/examples/CancellationPosAdjustmentNote"
+                },
+                "devolucion": {
+                  "$ref": "#/components/examples/PartialReturnPosAdjustmentNote"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PosAdjustmentNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Nota recibida y encolada. Repetir la petición con la misma `Idempotency-Key` devuelve esta misma respuesta.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "examples": {
+                  "recibida": {
+                    "$ref": "#/components/examples/PosAdjustmentNoteReceived"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PosAdjustmentNoteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/CreditsRefused"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/PosAdjustmentNoteRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyDocuments"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/pos-adjustment-notes/{id}": {
+      "get": {
+        "summary": "Consultar una nota de ajuste POS",
+        "description": "La nota con su estado ante la DIAN, el tiquete que corrige y sus entregas al comprador.",
+        "operationId": "PosAdjustmentNoteResource_get",
+        "tags": [
+          "Notas de ajuste POS"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La nota.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosAdjustmentNoteResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/pos-adjustment-notes/{id}/files/{file}": {
+      "get": {
+        "summary": "Descargar un archivo de la nota de ajuste POS",
+        "description": "Una URL temporal para descargar el XML firmado, el PDF o el AttachedDocument de la nota.",
+        "operationId": "PosAdjustmentNoteResource_file",
+        "tags": [
+          "Notas de ajuste POS"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DocumentFile"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La URL de descarga.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentFileResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/FileNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
     "/v1/pos-tickets": {
       "post": {
         "summary": "Crear un tiquete POS",
@@ -1860,6 +2051,15 @@
           "description": "Factura emitida por error"
         }
       },
+      "CancellationPosAdjustmentNote": {
+        "summary": "Anulación total de un tiquete",
+        "description": "Una anulación sin líneas acredita el tiquete completo.",
+        "value": {
+          "posTicketId": "0199f6b0-0a2e-7d41-8c3f-5e6a7b8c9d02",
+          "concept": "CANCELLATION",
+          "description": "El cliente devolvió la compra"
+        }
+      },
       "CatalogBatch": {
         "summary": "Dos facturas, una con el cliente y el producto del catálogo",
         "description": "La primera factura toma del catálogo el cliente con NIT `900123456` y el producto `PROD-001`. En una\ncuenta nueva, créalos antes con la misma llave: `POST /v1/customers` con el ejemplo del cliente y\n`POST /v1/products` con el del producto.\n",
@@ -2302,6 +2502,65 @@
           ]
         }
       },
+      "PartialReturnPosAdjustmentNote": {
+        "summary": "Devolución parcial",
+        "value": {
+          "posTicketId": "0199f6b0-0a2e-7d41-8c3f-5e6a7b8c9d02",
+          "concept": "PARTIAL_RETURN",
+          "description": "El cliente devolvió una bolsa",
+          "lines": [
+            {
+              "itemCode": "CAFE-500",
+              "description": "Café molido 500 g",
+              "quantity": 1,
+              "unitPrice": 20000,
+              "taxes": [
+                {
+                  "type": "IVA",
+                  "percent": 19
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "PosAdjustmentNoteReceived": {
+        "summary": "Nota de ajuste recibida",
+        "value": {
+          "id": "0199f6b4-7c15-7e02-b6d8-1a2b3c4d5e6f",
+          "environment": "SANDBOX",
+          "issuerId": "0199f6a2-5b1c-7c3e-9a51-2f8d4c6e7a10",
+          "number": "NAPS1",
+          "status": "RECEIVED",
+          "cude": null,
+          "qrUrl": null,
+          "issueDate": "2026-12-31",
+          "currency": "COP",
+          "posTicket": {
+            "id": "0199f6b0-0a2e-7d41-8c3f-5e6a7b8c9d02",
+            "number": "POSS1",
+            "cude": "8bb918b19ba22a694f1da11c643b5e9de39adf60311cf179179e9b33381030bcd4c3c3f156c506ed5908f9276f5bd9b4"
+          },
+          "concept": "CANCELLATION",
+          "description": "El cliente devolvió la compra",
+          "totals": {
+            "lineExtension": 20000,
+            "taxExclusive": 20000,
+            "taxInclusive": 23800,
+            "payable": 23800
+          },
+          "dian": {
+            "statusCode": null,
+            "statusMessage": null,
+            "errors": [],
+            "rules": [],
+            "validatedAt": null
+          },
+          "externalReference": null,
+          "createdAt": "2026-12-31T15:20:10.456Z",
+          "deliveries": []
+        }
+      },
       "PosTicketAccepted": {
         "summary": "Tiquete aceptado",
         "value": {
@@ -2678,6 +2937,21 @@
       },
       "NotFound": {
         "description": "`not_found`: no existe en el ambiente de la llave. Un recurso de otro ambiente tampoco se encuentra.\n",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetail"
+            }
+          }
+        }
+      },
+      "PosAdjustmentNoteRejected": {
+        "description": "La nota de ajuste no se puede emitir:\n\n- `idempotency_mismatch`: la `Idempotency-Key` ya se usó con un cuerpo distinto.\n- `pos_ticket_not_accepted`: el tiquete todavía no está aceptado por la DIAN.\n- `adjustment_note_exceeds_balance`: la nota supera el saldo que le queda al tiquete.\n- `adjustment_note_lines_required`: solo una anulación (`CANCELLATION`) puede omitir las líneas.\n- `issuer_not_ready`, `issuer_missing_pos_software`, `issuer_missing_certificate`,\n  `no_active_numbering_range`: el emisor no puede emitir este tipo de documento.\n- `lines_required`, `line_description_required`, `line_quantity_invalid`, `line_price_invalid`,\n  `line_tax_invalid`, `amount_too_large`: alguna línea o el total no es válido.\n",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/X-Request-Id"
@@ -4909,6 +5183,191 @@
         ],
         "description": "Tipo de persona.\n\n- `LEGAL_ENTITY`: Persona jurídica.\n- `NATURAL_PERSON`: Persona natural."
       },
+      "PosAdjustmentConcept": {
+        "type": "string",
+        "enum": [
+          "PARTIAL_RETURN",
+          "CANCELLATION",
+          "REBATE",
+          "PRICE_ADJUSTMENT",
+          "OTHER"
+        ],
+        "description": "Concepto de la nota de ajuste POS (tabla 16.6 del anexo del documento equivalente).\n\n- `PARTIAL_RETURN`: Devolución parcial de los bienes y/o no aceptación parcial del servicio (1).\n- `CANCELLATION`: Anulación del documento equivalente electrónico (2).\n- `REBATE`: Rebaja o descuento parcial o total (3).\n- `PRICE_ADJUSTMENT`: Ajuste de precio (4).\n- `OTHER`: Otros (5)."
+      },
+      "PosAdjustmentNoteRequest": {
+        "type": "object",
+        "required": [
+          "posTicketId",
+          "concept",
+          "description"
+        ],
+        "properties": {
+          "posTicketId": {
+            "description": "El tiquete que se corrige. Debe estar aceptado por la DIAN.",
+            "type": "string",
+            "$ref": "#/components/schemas/UUID"
+          },
+          "concept": {
+            "description": "Concepto de la nota (tabla 16.6 del anexo del documento equivalente).",
+            "type": "string",
+            "$ref": "#/components/schemas/PosAdjustmentConcept"
+          },
+          "description": {
+            "type": "string",
+            "description": "Motivo de la nota; aparece en el documento.",
+            "examples": [
+              "El cliente devolvió la compra"
+            ],
+            "pattern": "\\S",
+            "maxLength": 500
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "description": "Líneas que se acreditan. Una anulación (`CANCELLATION`) sin líneas acredita el tiquete completo.",
+            "maxItems": 500
+          },
+          "externalReference": {
+            "type": "string",
+            "description": "Tu referencia. Vuelve en las respuestas y los webhooks.",
+            "maxLength": 100
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "description": "Notas libres que aparecen en el documento.",
+            "maxItems": 20
+          }
+        }
+      },
+      "PosAdjustmentNoteResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Identificador de la nota en Cetus.",
+            "type": "string",
+            "$ref": "#/components/schemas/UUID"
+          },
+          "environment": {
+            "description": "Ambiente en que se emitió: el de la llave.",
+            "type": "string",
+            "$ref": "#/components/schemas/Environment"
+          },
+          "issuerId": {
+            "description": "Emisor que la emitió.",
+            "type": "string",
+            "$ref": "#/components/schemas/UUID"
+          },
+          "number": {
+            "type": "string",
+            "description": "Número completo, con el prefijo del rango.",
+            "examples": [
+              "NAPS1"
+            ]
+          },
+          "status": {
+            "description": "Estado ante la DIAN.",
+            "type": "string",
+            "$ref": "#/components/schemas/DocumentStatus"
+          },
+          "cude": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "CUDE: código único de la nota ante la DIAN. Nulo hasta que Cetus lo firma."
+          },
+          "qrUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "La dirección del código QR, para imprimirla en tu recibo. Nula mientras no hay CUDE."
+          },
+          "issueDate": {
+            "description": "Fecha de emisión, en hora de Colombia. Puede cambiar si Cetus firma el documento un día distinto al de su creación, porque la DIAN exige que sea la fecha de la firma: la definitiva es la del evento `*.accepted` y la de `GET`.",
+            "type": "string",
+            "examples": [
+              "2022-03-10"
+            ],
+            "$ref": "#/components/schemas/LocalDate"
+          },
+          "currency": {
+            "type": "string",
+            "description": "Moneda ISO 4217.",
+            "examples": [
+              "COP"
+            ]
+          },
+          "posTicket": {
+            "description": "El tiquete que corrige.",
+            "type": "object",
+            "$ref": "#/components/schemas/PosTicketRef"
+          },
+          "concept": {
+            "description": "Concepto de la nota.",
+            "type": "string",
+            "$ref": "#/components/schemas/PosAdjustmentConcept"
+          },
+          "description": {
+            "type": "string",
+            "description": "Motivo de la nota, como lo enviaste."
+          },
+          "totals": {
+            "description": "Totales calculados por Cetus.",
+            "type": "object",
+            "$ref": "#/components/schemas/Totals"
+          },
+          "dian": {
+            "description": "Respuesta de la DIAN.",
+            "type": "object",
+            "$ref": "#/components/schemas/Dian"
+          },
+          "externalReference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tu referencia, si la enviaste."
+          },
+          "createdAt": {
+            "description": "Cuándo Cetus la recibió.",
+            "type": "string",
+            "$ref": "#/components/schemas/OffsetDateTime"
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryView"
+            },
+            "description": "Entregas de la nota aceptada al comprador."
+          }
+        },
+        "required": [
+          "id",
+          "environment",
+          "issuerId",
+          "number",
+          "status",
+          "cude",
+          "qrUrl",
+          "issueDate",
+          "currency",
+          "posTicket",
+          "concept",
+          "description",
+          "totals",
+          "dian",
+          "externalReference",
+          "createdAt",
+          "deliveries"
+        ]
+      },
       "PosRegister": {
         "type": "object",
         "description": "Los datos de la caja que la DIAN exige en el tiquete.",
@@ -4965,6 +5424,33 @@
             "maxLength": 100
           }
         }
+      },
+      "PosTicketRef": {
+        "description": "El tiquete que corrige una nota de ajuste.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Identificador del tiquete.",
+            "type": "string",
+            "$ref": "#/components/schemas/UUID"
+          },
+          "number": {
+            "type": "string",
+            "description": "Número del tiquete.",
+            "examples": [
+              "POSS1"
+            ]
+          },
+          "cude": {
+            "type": "string",
+            "description": "CUDE del tiquete."
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "cude"
+        ]
       },
       "PosTicketRequest": {
         "description": "Un tiquete POS: el documento equivalente electrónico de una venta en caja.",

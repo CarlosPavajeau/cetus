@@ -151,6 +151,33 @@ class SimulatedDianTest {
     }
 
     @Test
+    void anAdjustmentNoteIsToldFromACreditNoteByItsType() {
+        SimulatedDocument accepted = adjustmentNote("222222222222", "2026-10-23T10:00:00-05:00");
+        assertThat(accepted.kind()).isEqualTo(SimulatedDocument.Kind.POS_ADJUSTMENT_NOTE);
+        assertThat(dian.sendBillSync(accepted, 0).statusMessage())
+                .isEqualTo("La Nota de ajuste al documento equivalente electrónico SIM-1, ha sido autorizada.");
+
+        assertThat(dian.sendBillSync(adjustmentNote("1000000005", "2026-10-23T10:00:00-05:00"), 0)
+                        .errors())
+                .containsExactly(
+                        "Regla: NABF03, Rechazo: El tipo de Nota de Ajuste informado no se encuentra en la lista");
+        assertThat(dian.sendBillSync(adjustmentNote("222222222222", "2026-10-24T00:00:01-05:00"), 0)
+                        .errors())
+                .singleElement()
+                .asString()
+                .startsWith("Regla: NAAD09c, Rechazo:");
+    }
+
+    private static SimulatedDocument adjustmentNote(String customerId, String signingTime) {
+        String xml =
+                new String(xml("CreditNote", "SIM1", customerId, "2026-10-23", signingTime), StandardCharsets.UTF_8);
+        return SimulatedDocument.fromXml(
+                "ncs1",
+                xml.replace("<cbc:ID>", "<cbc:CreditNoteTypeCode>94</cbc:CreditNoteTypeCode><cbc:ID>")
+                        .getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
     void readsTheIssueDateAndTheDayOfTheSignature() {
         SimulatedDocument document = SimulatedDocument.fromZip(
                 zip("Invoice", "SIM1", "222222222222", "2026-10-23", "2026-10-24T00:00:01-05:00"));
@@ -209,29 +236,34 @@ class SimulatedDianTest {
         return zip(root, number, customerId, null, null);
     }
 
-    private static byte[] zip(String root, String number, String customerId, String issueDate, String signingTime) {
+    private static byte[] xml(String root, String number, String customerId, String issueDate, String signingTime) {
         String signature = signingTime == null
                 ? ""
                 : "<ext:UBLExtensions xmlns:ext=\"urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2\">"
                         + "<ext:UBLExtension><ext:ExtensionContent><xades:SigningTime xmlns:xades=\""
                         + XadesSigner.XADES_NS + "\">" + signingTime + "</xades:SigningTime></ext:ExtensionContent>"
                         + "</ext:UBLExtension></ext:UBLExtensions>";
-        String xml = "<" + root + " xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:" + root + "-2\""
-                + " xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\""
-                + " xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">"
-                + signature + "<cbc:ID>" + number + "</cbc:ID>"
-                + (issueDate == null ? "" : "<cbc:IssueDate>" + issueDate + "</cbc:IssueDate>")
-                + "<cbc:UUID schemeName=\"CUFE-SHA384\">" + CUFE + "</cbc:UUID>"
-                + "<cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:RegistrationName>Acme SAS"
-                + "</cbc:RegistrationName><cbc:CompanyID>900123456</cbc:CompanyID></cac:PartyTaxScheme></cac:Party>"
-                + "</cac:AccountingSupplierParty><cac:AccountingCustomerParty><cac:Party><cac:PartyTaxScheme>"
-                + "<cbc:RegistrationName>Cliente</cbc:RegistrationName><cbc:CompanyID>" + customerId
-                + "</cbc:CompanyID></cac:PartyTaxScheme></cac:Party></cac:AccountingCustomerParty></" + root + ">";
+        return ("<" + root + " xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:" + root + "-2\""
+                        + " xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\""
+                        + " xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">"
+                        + signature + "<cbc:ID>" + number + "</cbc:ID>"
+                        + (issueDate == null ? "" : "<cbc:IssueDate>" + issueDate + "</cbc:IssueDate>")
+                        + "<cbc:UUID schemeName=\"CUFE-SHA384\">" + CUFE + "</cbc:UUID>"
+                        + "<cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:RegistrationName>Acme SAS"
+                        + "</cbc:RegistrationName><cbc:CompanyID>900123456</cbc:CompanyID></cac:PartyTaxScheme></cac:Party>"
+                        + "</cac:AccountingSupplierParty><cac:AccountingCustomerParty><cac:Party><cac:PartyTaxScheme>"
+                        + "<cbc:RegistrationName>Cliente</cbc:RegistrationName><cbc:CompanyID>" + customerId
+                        + "</cbc:CompanyID></cac:PartyTaxScheme></cac:Party></cac:AccountingCustomerParty></" + root
+                        + ">")
+                .getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static byte[] zip(String root, String number, String customerId, String issueDate, String signingTime) {
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             try (ZipOutputStream zip = new ZipOutputStream(out)) {
                 zip.putNextEntry(new ZipEntry("nc09001234560002600000001.xml"));
-                zip.write(xml.getBytes(StandardCharsets.UTF_8));
+                zip.write(xml(root, number, customerId, issueDate, signingTime));
                 zip.closeEntry();
             }
             return out.toByteArray();

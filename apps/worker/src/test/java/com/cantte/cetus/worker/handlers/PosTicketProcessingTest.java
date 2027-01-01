@@ -30,6 +30,8 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.w3c.dom.Document;
 
 /** POS tickets through the worker pipeline. */
@@ -111,9 +113,55 @@ class PosTicketProcessingTest {
     }
 
     @Test
-    void aTicketWithoutACustomerEmailFinishesWithoutSendingOne() {
+    void aSandboxAdjustmentNoteReferencesItsTicketAndPublishesItsOwnEvent() {
+        UUID ticketId = fixtures.sandboxPosTicket(null);
+        UUID id = fixtures.posAdjustmentNote(ticketId);
+        fixtures.webhookEndpoint(id, Environment.SANDBOX, "http://localhost:4000/hooks");
+
+        handler.handle(fixtures.job(id, 1));
+
+        DocumentEntity doc = document(id);
+        DocumentEntity ticket = document(ticketId);
+        assertThat(doc.status).isEqualTo(DocumentStatus.ACCEPTED);
+        assertThat(doc.cufe).isEqualTo(cude(doc, sandbox.secrets(doc.issuerId).pin()));
+        assertThat(new String(storage.get(artifact(id, Kind.DIAN_RESPONSE).s3Key), StandardCharsets.UTF_8))
+                .contains("La Nota de ajuste al documento equivalente electrónico NAP-" + doc.number
+                        + ", ha sido autorizada.");
+        DocumentArtifactEntity signed = artifact(id, Kind.SIGNED_XML);
+        assertThat(signed.s3Key).contains("/ncs0900123456");
+        Document xml = XmlSupport.parse(storage.get(signed.s3Key));
+        assertThat(text(xml, "CreditNoteTypeCode")).isEqualTo("94");
+        assertThat(text(xml, "DocumentTypeCode")).isEqualTo("20");
+        assertThat(new String(storage.get(signed.s3Key), StandardCharsets.UTF_8))
+                .contains(ticket.cufe);
+        List<WebhookEventEntity> events =
+                QuarkusTransaction.requiringNew().call(() -> WebhookEventEntity.list("documentId", id));
+        assertThat(events).singleElement().satisfies(event -> {
+            assertThat(event.type).isEqualTo("pos_adjustment_note.accepted");
+            assertThat(event.payload).contains("\"documentType\":\"POS_ADJUSTMENT_NOTE\"", ticketId.toString());
+        });
+    }
+
+    @Test
+    void anAdjustmentNoteUsesThePosSoftware() {
         dian.reply("SendBillSync", Reply.fixture("send-bill-sync-accepted.xml"));
-        UUID id = fixtures.posTicket();
+        UUID id = fixtures.posAdjustmentNote(fixtures.posTicket());
+
+        handler.handle(fixtures.job(id, 1));
+
+        DocumentEntity doc = document(id);
+        assertThat(doc.status).isEqualTo(DocumentStatus.ACCEPTED);
+        assertThat(doc.cufe).isEqualTo(cude(doc, "54321"));
+        assertThat(new String(storage.get(artifact(id, Kind.SIGNED_XML).s3Key), StandardCharsets.UTF_8))
+                .contains(softwareId(doc.issuerId, SoftwarePurpose.POS));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aPosDocumentWithoutACustomerEmailFinishesWithoutSendingOne(boolean adjustmentNote) {
+        dian.reply("SendBillSync", Reply.fixture("send-bill-sync-accepted.xml"));
+        UUID ticketId = fixtures.posTicket();
+        UUID id = adjustmentNote ? fixtures.posAdjustmentNote(ticketId) : ticketId;
         handler.handle(fixtures.job(id, 1));
         // Only production emails the customer.
         QuarkusTransaction.requiringNew()

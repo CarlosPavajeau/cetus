@@ -40,6 +40,8 @@ tags:
     description: |
       El documento equivalente electrónico tiquete de máquina registradora con sistema P.O.S. Se numeran
       con su propio rango y se emiten con el software POS del emisor.
+  - name: Notas de ajuste POS
+    description: Anulan o disminuyen el valor de un tiquete POS aceptado por la DIAN.
   - name: Lotes de facturas
     description: |
       Hasta 1000 facturas de un mismo emisor en una sola petición. Se validan todas al recibirlas y se
@@ -234,6 +236,25 @@ components:
         - `customer_identification_invalid`, `customer_check_digit_invalid`: la identificación del
           comprador no tiene el formato de su tipo o el dígito de verificación no corresponde.
         - `payment_due_date_required`: un pago a crédito necesita `dueDate`.
+        - `lines_required`, `line_description_required`, `line_quantity_invalid`, `line_price_invalid`,
+          `line_tax_invalid`, `amount_too_large`: alguna línea o el total no es válido.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    PosAdjustmentNoteRejected:
+      description: |
+        La nota de ajuste no se puede emitir:
+
+        - `idempotency_mismatch`: la `Idempotency-Key` ya se usó con un cuerpo distinto.
+        - `pos_ticket_not_accepted`: el tiquete todavía no está aceptado por la DIAN.
+        - `adjustment_note_exceeds_balance`: la nota supera el saldo que le queda al tiquete.
+        - `adjustment_note_lines_required`: solo una anulación (`CANCELLATION`) puede omitir las líneas.
+        - `issuer_not_ready`, `issuer_missing_pos_software`, `issuer_missing_certificate`,
+          `no_active_numbering_range`: el emisor no puede emitir este tipo de documento.
         - `lines_required`, `line_description_required`, `line_quantity_invalid`, `line_price_invalid`,
           `line_tax_invalid`, `amount_too_large`: alguna línea o el total no es válido.
       headers:
@@ -672,6 +693,59 @@ components:
           validatedAt: "2026-12-31T15:15:33.456Z"
         externalReference: null
         createdAt: "2026-12-31T15:15:30.123Z"
+        deliveries: []
+    CancellationPosAdjustmentNote:
+      summary: Anulación total de un tiquete
+      description: Una anulación sin líneas acredita el tiquete completo.
+      value:
+        posTicketId: 0199f6b0-0a2e-7d41-8c3f-5e6a7b8c9d02
+        concept: CANCELLATION
+        description: El cliente devolvió la compra
+    PartialReturnPosAdjustmentNote:
+      summary: Devolución parcial
+      value:
+        posTicketId: 0199f6b0-0a2e-7d41-8c3f-5e6a7b8c9d02
+        concept: PARTIAL_RETURN
+        description: El cliente devolvió una bolsa
+        lines:
+          - itemCode: CAFE-500
+            description: Café molido 500 g
+            quantity: 1
+            unitPrice: 20000
+            taxes:
+              - type: IVA
+                percent: 19
+    PosAdjustmentNoteReceived:
+      summary: Nota de ajuste recibida
+      value:
+        id: 0199f6b4-7c15-7e02-b6d8-1a2b3c4d5e6f
+        environment: SANDBOX
+        issuerId: 0199f6a2-5b1c-7c3e-9a51-2f8d4c6e7a10
+        number: NAPS1
+        status: RECEIVED
+        cude: null
+        qrUrl: null
+        issueDate: "2026-12-31"
+        currency: COP
+        posTicket:
+          id: 0199f6b0-0a2e-7d41-8c3f-5e6a7b8c9d02
+          number: POSS1
+          cude: 8bb918b19ba22a694f1da11c643b5e9de39adf60311cf179179e9b33381030bcd4c3c3f156c506ed5908f9276f5bd9b4
+        concept: CANCELLATION
+        description: El cliente devolvió la compra
+        totals:
+          lineExtension: 20000.00
+          taxExclusive: 20000.00
+          taxInclusive: 23800.00
+          payable: 23800.00
+        dian:
+          statusCode: null
+          statusMessage: null
+          errors: []
+          rules: []
+          validatedAt: null
+        externalReference: null
+        createdAt: "2026-12-31T15:20:10.456Z"
         deliveries: []
     CancellationCreditNote:
       summary: Anulación total de una factura
