@@ -8,20 +8,28 @@ from ...client import AuthenticatedClient, Client
 from ...models.pos_ticket_request import PosTicketRequest
 from ...models.pos_ticket_response import PosTicketResponse
 from ...models.problem_detail import ProblemDetail
-from ...types import Response
+from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(
     *,
     body: PosTicketRequest,
+    wait: int | Unset = UNSET,
     idempotency_key: str,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
     headers["Idempotency-Key"] = idempotency_key
 
+    params: dict[str, Any] = {}
+
+    params["wait"] = wait
+
+    params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
+
     _kwargs: dict[str, Any] = {
         "method": "post",
         "url": "/v1/pos-tickets",
+        "params": params,
     }
 
     _kwargs["json"] = body.to_dict()
@@ -35,6 +43,11 @@ def _get_kwargs(
 def _parse_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
 ) -> PosTicketResponse | ProblemDetail | None:
+    if response.status_code == 200:
+        response_200 = PosTicketResponse.from_dict(response.json())
+
+        return response_200
+
     if response.status_code == 202:
         response_202 = PosTicketResponse.from_dict(response.json())
 
@@ -101,17 +114,19 @@ def sync_detailed(
     *,
     client: AuthenticatedClient,
     body: PosTicketRequest,
+    wait: int | Unset = UNSET,
     idempotency_key: str,
 ) -> Response[PosTicketResponse | ProblemDetail]:
     """Crear un tiquete POS
 
      Valida la venta, le asigna el siguiente número del rango de tiquetes del emisor y la encola.
     Responde 202 con estado `RECEIVED`; Cetus firma el documento equivalente, lo envía a la DIAN y, si
-    el comprador tiene correo, se lo entrega. Consulta el resultado con `GET /v1/pos-tickets/{id}` o con
-    el webhook `pos_ticket.accepted`. Fuera del sandbox, el emisor necesita el software registrado ante
-    la DIAN para el documento POS.
+    el comprador tiene correo, se lo entrega. Con `wait`, responde 200 con el resultado si llega a
+    tiempo. Si no, consúltalo con `GET /v1/pos-tickets/{id}` o con el webhook `pos_ticket.accepted`.
+    Fuera del sandbox, el emisor necesita el software registrado ante la DIAN para el documento POS.
 
     Args:
+        wait (int | Unset):
         idempotency_key (str):
         body (PosTicketRequest): Un tiquete POS: el documento equivalente electrónico de una venta
             en caja.
@@ -126,6 +141,7 @@ def sync_detailed(
 
     kwargs = _get_kwargs(
         body=body,
+        wait=wait,
         idempotency_key=idempotency_key,
     )
 
@@ -140,17 +156,19 @@ def sync(
     *,
     client: AuthenticatedClient,
     body: PosTicketRequest,
+    wait: int | Unset = UNSET,
     idempotency_key: str,
 ) -> PosTicketResponse | ProblemDetail | None:
     """Crear un tiquete POS
 
      Valida la venta, le asigna el siguiente número del rango de tiquetes del emisor y la encola.
     Responde 202 con estado `RECEIVED`; Cetus firma el documento equivalente, lo envía a la DIAN y, si
-    el comprador tiene correo, se lo entrega. Consulta el resultado con `GET /v1/pos-tickets/{id}` o con
-    el webhook `pos_ticket.accepted`. Fuera del sandbox, el emisor necesita el software registrado ante
-    la DIAN para el documento POS.
+    el comprador tiene correo, se lo entrega. Con `wait`, responde 200 con el resultado si llega a
+    tiempo. Si no, consúltalo con `GET /v1/pos-tickets/{id}` o con el webhook `pos_ticket.accepted`.
+    Fuera del sandbox, el emisor necesita el software registrado ante la DIAN para el documento POS.
 
     Args:
+        wait (int | Unset):
         idempotency_key (str):
         body (PosTicketRequest): Un tiquete POS: el documento equivalente electrónico de una venta
             en caja.
@@ -166,6 +184,7 @@ def sync(
     return sync_detailed(
         client=client,
         body=body,
+        wait=wait,
         idempotency_key=idempotency_key,
     ).parsed
 
@@ -174,17 +193,19 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
     body: PosTicketRequest,
+    wait: int | Unset = UNSET,
     idempotency_key: str,
 ) -> Response[PosTicketResponse | ProblemDetail]:
     """Crear un tiquete POS
 
      Valida la venta, le asigna el siguiente número del rango de tiquetes del emisor y la encola.
     Responde 202 con estado `RECEIVED`; Cetus firma el documento equivalente, lo envía a la DIAN y, si
-    el comprador tiene correo, se lo entrega. Consulta el resultado con `GET /v1/pos-tickets/{id}` o con
-    el webhook `pos_ticket.accepted`. Fuera del sandbox, el emisor necesita el software registrado ante
-    la DIAN para el documento POS.
+    el comprador tiene correo, se lo entrega. Con `wait`, responde 200 con el resultado si llega a
+    tiempo. Si no, consúltalo con `GET /v1/pos-tickets/{id}` o con el webhook `pos_ticket.accepted`.
+    Fuera del sandbox, el emisor necesita el software registrado ante la DIAN para el documento POS.
 
     Args:
+        wait (int | Unset):
         idempotency_key (str):
         body (PosTicketRequest): Un tiquete POS: el documento equivalente electrónico de una venta
             en caja.
@@ -199,6 +220,7 @@ async def asyncio_detailed(
 
     kwargs = _get_kwargs(
         body=body,
+        wait=wait,
         idempotency_key=idempotency_key,
     )
 
@@ -211,17 +233,19 @@ async def asyncio(
     *,
     client: AuthenticatedClient,
     body: PosTicketRequest,
+    wait: int | Unset = UNSET,
     idempotency_key: str,
 ) -> PosTicketResponse | ProblemDetail | None:
     """Crear un tiquete POS
 
      Valida la venta, le asigna el siguiente número del rango de tiquetes del emisor y la encola.
     Responde 202 con estado `RECEIVED`; Cetus firma el documento equivalente, lo envía a la DIAN y, si
-    el comprador tiene correo, se lo entrega. Consulta el resultado con `GET /v1/pos-tickets/{id}` o con
-    el webhook `pos_ticket.accepted`. Fuera del sandbox, el emisor necesita el software registrado ante
-    la DIAN para el documento POS.
+    el comprador tiene correo, se lo entrega. Con `wait`, responde 200 con el resultado si llega a
+    tiempo. Si no, consúltalo con `GET /v1/pos-tickets/{id}` o con el webhook `pos_ticket.accepted`.
+    Fuera del sandbox, el emisor necesita el software registrado ante la DIAN para el documento POS.
 
     Args:
+        wait (int | Unset):
         idempotency_key (str):
         body (PosTicketRequest): Un tiquete POS: el documento equivalente electrónico de una venta
             en caja.
@@ -238,6 +262,7 @@ async def asyncio(
         await asyncio_detailed(
             client=client,
             body=body,
+            wait=wait,
             idempotency_key=idempotency_key,
         )
     ).parsed

@@ -1,5 +1,7 @@
 package com.cantte.cetus.api.auth;
 
+import com.cantte.cetus.api.replicas.ReplicaChannel;
+import com.cantte.cetus.api.replicas.ReplicaListener;
 import com.cantte.cetus.cache.Cache;
 import com.cantte.cetus.cache.Caches;
 import com.cantte.cetus.cache.RateLimiter;
@@ -21,12 +23,12 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 /**
  * What every request reads before it does anything: its API key, and its account's status and request
  * limits, found by ID or by organization. A revoked key or an account's new status reaches every replica once
- * committed: this one at once, the others through a NOTIFY on {@value #CHANNEL} ({@link AccessListener}). Other
+ * committed: this one at once, the others through a NOTIFY on {@value #CHANNEL} ({@link ReplicaListener}). Other
  * changes, such as a subscription the worker started, show within {@link #TTL}. Loads run in their own
  * transaction, so a caller's uncommitted change is never cached.
  */
 @ApplicationScoped
-public class AccessCache {
+public class AccessCache implements ReplicaChannel {
 
     private static final Duration TTL = Duration.ofSeconds(30);
 
@@ -159,6 +161,16 @@ public class AccessCache {
         String payload = ACCOUNT + account.id + ":" + account.organizationId;
         notifyReplicas(payload);
         afterCommit.run(() -> invalidate(payload));
+    }
+
+    @Override
+    public String channel() {
+        return CHANNEL;
+    }
+
+    @Override
+    public void received(String payload) {
+        invalidate(payload);
     }
 
     /** Drops what a notification names from this replica's caches; anything else is ignored. */

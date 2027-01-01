@@ -85,6 +85,20 @@ components:
         minLength: 1
         maxLength: 100
       example: 6f1c2a3e-4b5d-4e6f-8a9b-0c1d2e3f4a5b
+    WaitSeconds:
+      name: wait
+      in: query
+      required: false
+      description: |
+        Segundos que la respuesta puede esperar el resultado de la DIAN, de 1 a 30. Si llega a tiempo, la
+        respuesta es 200 con el resultado; si no, 202, y el documento sigue en proceso. Sin `wait`, la respuesta
+        es inmediata.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 30
+      example: 10
     DocumentId:
       name: id
       in: path

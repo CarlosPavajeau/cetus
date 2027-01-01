@@ -6,6 +6,7 @@ import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
+import java.util.Map;
 import java.util.Optional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
@@ -52,13 +53,12 @@ public class JobListener {
         }
         // Whatever was enqueued while not listening is claimed on each connection.
         listener = new ChannelListener(new ChannelListener.Settings(
-                CHANNEL,
                 "cetus-worker-listener",
                 url.get(),
                 username.orElse(null),
                 password.orElse(null),
                 runner::wake,
-                payload -> runner.wake()));
+                Map.of(CHANNEL, payload -> runner.wake())));
         listener.start();
         runner.listening(listener::listening);
     }

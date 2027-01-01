@@ -36,6 +36,32 @@ La respuesta es `202` con estado `RECEIVED`. Consulta el resultado con `GET /v1/
 webhook `pos_ticket.accepted`, `pos_ticket.rejected` o `pos_ticket.failed`. El XML y el PDF se descargan con
 `GET /v1/pos-tickets/{id}/files/{file}`.
 
+## Esperar el resultado en la caja
+
+Si tu caja imprime el recibo apenas cobra, agrega `?wait=10` y la misma respuesta trae el resultado, con el `cude` y
+la `qrUrl`:
+
+```bash
+curl "https://cetus-api.cantte.com/v1/pos-tickets?wait=10" \
+  -H "Authorization: Bearer $CETUS_API_KEY" \
+  -H "Idempotency-Key: venta-2041" \
+  -H "Content-Type: application/json" \
+  -d @tiquete.json
+```
+
+`wait` es el tiempo máximo de espera, de 1 a 30 segundos. Cetus responde apenas hay resultado, sin agotarlo.
+
+| Respuesta | Qué significa                                                                               |
+| --------- | ------------------------------------------------------------------------------------------- |
+| `200`     | El proceso terminó. Mira `status`: `ACCEPTED`, `REJECTED` o `FAILED`.                       |
+| `202`     | El tiempo se agotó. El tiquete ya está creado y sigue en proceso: el webhook trae el final. |
+
+- Un `200` no significa aceptado: decide siempre según `status`.
+- Si recibes `202` o se corta la conexión, repite la petición con la **misma** `Idempotency-Key` y `wait`: espera el
+  resultado del mismo tiquete, sin emitir otro.
+- El tiempo de espera de tu cliente HTTP debe ser mayor que `wait`.
+- Las notas de ajuste (`POST /v1/pos-adjustment-notes`) también aceptan `wait`.
+
 ## Los datos de la caja
 
 `register` es obligatorio. Cada campo va en una sola línea, de 1 a 100 caracteres.
@@ -118,4 +144,3 @@ set de pruebas, y los tiquetes se numeran con un rango autorizado propio. Sin es
 - Notas de ajuste de tipo débito, que aumentan el valor de un tiquete. Si cobraste de menos, anúlalo y emite otro.
 - El PDF en formato de recibo para impresora térmica: el PDF actual es tamaño carta.
 - Contingencia.
-- Respuesta síncrona: la validación ocurre en segundo plano, en unos segundos.
