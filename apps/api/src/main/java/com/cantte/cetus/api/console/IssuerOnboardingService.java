@@ -257,12 +257,15 @@ public class IssuerOnboardingService {
             IssuerEntity issuer, IssuerViews.SoftwareRequest request, Actor actor, RequestOrigin origin) {
         requireOwnSetup(issuer);
         lock(issuer);
-        // The DIAN's ranges belong to the software: those asked for the previous one no longer apply.
-        DianRangeLookupEntity.deleteByIssuer(issuer.id);
-        SoftwareCredentialEntity.deactivateAll(issuer.id, SoftwarePurpose.INVOICING);
+        if (request.purpose() == SoftwarePurpose.INVOICING) {
+            // The DIAN's ranges belong to the software: those asked for the previous one no longer apply.
+            DianRangeLookupEntity.deleteByIssuer(issuer.id);
+        }
+        SoftwareCredentialEntity.deactivateAll(issuer.id, request.purpose());
         SoftwareCredentialEntity credential = new SoftwareCredentialEntity();
         credential.id = Ids.newId();
         credential.issuerId = issuer.id;
+        credential.purpose = request.purpose();
         credential.softwareId = request.softwareId();
         credential.pinSealed = cipher.sealText(request.pin());
         credential.testSetId = request.testSetId();
@@ -275,6 +278,8 @@ public class IssuerOnboardingService {
                 Map.of(
                         "softwareId",
                         credential.softwareId,
+                        "purpose",
+                        credential.purpose,
                         "hasTestSet",
                         credential.testSetId != null && !credential.testSetId.isBlank()));
         refreshStatus(issuer, actor, origin);
@@ -367,6 +372,15 @@ public class IssuerOnboardingService {
                 && issuer.environment == Environment.TEST
                 && request.technicalKey() == null) {
             throw new DomainException("technical_key_required", "Habilitación invoice ranges need their technical key");
+        }
+        // The ticket states its resolution, as an invoice does, and the DIAN rejects it without one.
+        if (request.documentType() == DocumentType.POS_TICKET
+                && (request.resolutionNumber() == null
+                        || request.resolutionDate() == null
+                        || request.validFrom() == null
+                        || request.validTo() == null)) {
+            throw new DomainException(
+                    "resolution_required", "POS ticket ranges need their DIAN resolution, its date and its validity");
         }
         NumberingRangeEntity range = new NumberingRangeEntity();
         range.id = Ids.newId();
@@ -542,11 +556,8 @@ public class IssuerOnboardingService {
         }
         // Without a TestSetId Cetus never sees the set, so the person's word that habilitación is done stands.
         boolean waiting = SoftwareCredentialEntity.findActive(test.id, SoftwarePurpose.INVOICING)
-                .filter(software -> software.testSetId != null && !software.testSetId.isBlank())
-                .map(software -> SoftwareCredentialEntity.testSetAcceptedAt(
-                                test.id, SoftwarePurpose.INVOICING, software.testSetId)
-                        == null)
-                .orElse(false);
+                .filter(IssuerOnboardingService::waitsForTestSet)
+                .isPresent();
         if (waiting) {
             throw new DomainException(
                     "test_set_not_accepted",
@@ -579,14 +590,12 @@ public class IssuerOnboardingService {
         live.operationMode = test.operationMode;
         live.persist();
 
-        SoftwareCredentialEntity.findActive(test.id, SoftwarePurpose.INVOICING).ifPresent(software -> {
-            SoftwareCredentialEntity copy = new SoftwareCredentialEntity();
-            copy.id = Ids.newId();
-            copy.issuerId = live.id;
-            copy.softwareId = software.softwareId;
-            copy.pinSealed = software.pinSealed;
-            copy.persist();
-        });
+        SoftwareCredentialEntity.findActive(test.id, SoftwarePurpose.INVOICING)
+                .ifPresent(software -> copySoftware(software, live));
+        // The POS software has a habilitación of its own: until it is done, production starts without it.
+        SoftwareCredentialEntity.findActive(test.id, SoftwarePurpose.POS)
+                .filter(software -> !waitsForTestSet(software))
+                .ifPresent(software -> copySoftware(software, live));
         boolean certificateCopied = SigningCertificateEntity.findActive(test.id)
                 .filter(certificate -> certificate.validTo.isAfter(OffsetDateTime.now()))
                 .map(certificate -> {
@@ -621,6 +630,24 @@ public class IssuerOnboardingService {
                         "promotedFrom", test.id,
                         "certificateCopied", certificateCopied));
         return live;
+    }
+
+    /** Whether the DIAN has yet to accept the software's test set, when Cetus knows it. */
+    private static boolean waitsForTestSet(SoftwareCredentialEntity software) {
+        return software.testSetId != null
+                && !software.testSetId.isBlank()
+                && SoftwareCredentialEntity.testSetAcceptedAt(software.issuerId, software.purpose, software.testSetId)
+                        == null;
+    }
+
+    private static void copySoftware(SoftwareCredentialEntity software, IssuerEntity live) {
+        SoftwareCredentialEntity copy = new SoftwareCredentialEntity();
+        copy.id = Ids.newId();
+        copy.issuerId = live.id;
+        copy.purpose = software.purpose;
+        copy.softwareId = software.softwareId;
+        copy.pinSealed = software.pinSealed;
+        copy.persist();
     }
 
     /**

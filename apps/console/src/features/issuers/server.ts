@@ -4,6 +4,8 @@ import { type } from "arktype";
 import { CetusApiError, api } from "~/lib/api/client";
 import type { IssuerDetail } from "~/lib/api/types";
 
+import { posRangeSchema, softwareSchema } from "../setup/schema";
+import { call, posRangeBody, softwareBody } from "../setup/server-helpers";
 import { noteRangeSchema } from "./noteRangeSchema";
 
 export const listIssuers = createServerFn({ method: "GET" }).handler(() =>
@@ -59,7 +61,7 @@ const noteRangeMessages: Record<string, string> = {
     "Estos números ya están en otro rango del emisor con el mismo prefijo. Revisa el prefijo y los números inicial y final.",
 };
 
-/** Adds a range for credit or debit notes, which need no resolution. */
+/** Adds a range for credit, debit or POS adjustment notes, which need no resolution. */
 export const addNoteRange = createServerFn({ method: "POST" })
   .validator(type({ id: "string.uuid", range: noteRangeSchema }))
   .handler(async ({ data: { id, range } }) => {
@@ -84,6 +86,29 @@ export const addNoteRange = createServerFn({ method: "POST" })
       throw error;
     }
   });
+
+/** Saves the software registered at the DIAN for POS tickets, next to the invoicing one. */
+export const setPosSoftware = createServerFn({ method: "POST" })
+  .validator(type({ id: "string.uuid", software: softwareSchema }))
+  .handler(({ data }) =>
+    call(() =>
+      api.put("/console/issuers/{id}/software", {
+        params: { path: { id: data.id } },
+        body: { ...softwareBody(data.software), purpose: "POS" },
+      }),
+    ),
+  );
+
+export const addPosRange = createServerFn({ method: "POST" })
+  .validator(type({ id: "string.uuid", range: posRangeSchema }))
+  .handler(({ data }) =>
+    call(() =>
+      api.post("/console/issuers/{id}/numbering-ranges", {
+        params: { path: { id: data.id } },
+        body: posRangeBody(data.range),
+      }),
+    ),
+  );
 
 const verificationMessages: Record<string, string> = {
   issuer_not_ready:

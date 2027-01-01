@@ -30,6 +30,8 @@ export type NumberingRange = Schemas["NumberingRangeView"];
 export type DianRangeLookup = Schemas["DianRangeLookupView"];
 export type DianRange = Schemas["DianRangeView"];
 
+export type SoftwarePurpose = Schemas["SoftwarePurpose"];
+
 export type TestSetProgress = Schemas["TestSetProgressView"];
 
 export type DocumentType = Schemas["DocumentType"];

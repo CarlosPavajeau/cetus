@@ -2,7 +2,7 @@
 // the API client into the client bundle.
 import { CetusApiError } from "~/lib/api/client";
 
-import type { NumberingValues, SoftwareValues } from "./schema";
+import type { NumberingValues, PosRangeValues, SoftwareValues } from "./schema";
 
 const messages: Record<string, string> = {
   check_digit_invalid: "El NIT no coincide con su dígito de verificación.",
@@ -13,6 +13,8 @@ const messages: Record<string, string> = {
     "Revisa el rango: el número inicial no puede ser mayor que el final, ni la vigencia empezar después de terminar.",
   range_overlap:
     "Estos números ya están en otro rango del emisor con el mismo prefijo. Revisa el prefijo y los números inicial y final.",
+  resolution_required:
+    "Los tiquetes POS necesitan el número, la fecha y la vigencia de su resolución de la DIAN.",
   person_type_locked:
     "El tipo de persona viene con el NIT: no cambia una vez configurado el emisor.",
   issuer_already_exists:
@@ -59,10 +61,8 @@ export function softwareBody(software: SoftwareValues) {
   };
 }
 
-/** An invoice range, as the assistant and the administration add it. */
-export function rangeBody(range: NumberingValues) {
+function resolutionBody(range: PosRangeValues) {
   return {
-    documentType: "INVOICE" as const,
     resolutionNumber: range.resolutionNumber,
     resolutionDate: range.resolutionDate,
     prefix: range.prefix.toUpperCase(),
@@ -70,6 +70,18 @@ export function rangeBody(range: NumberingValues) {
     to: Number(range.to),
     validFrom: range.validFrom,
     validTo: range.validTo,
+  };
+}
+
+/** An invoice range, as the assistant and the administration add it. */
+export function rangeBody(range: NumberingValues) {
+  return {
+    documentType: "INVOICE" as const,
+    ...resolutionBody(range),
     technicalKey: range.technicalKey.trim() || undefined,
   };
+}
+
+export function posRangeBody(range: PosRangeValues) {
+  return { documentType: "POS_TICKET" as const, ...resolutionBody(range) };
 }

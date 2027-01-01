@@ -3817,13 +3817,13 @@ export interface components {
             dian: components["schemas"]["Dian"];
             externalReference: string | null;
             createdAt: components["schemas"]["OffsetDateTime"];
-            /** @description Notes issued against an invoice; empty for a note */
+            /** @description Credit notes of an invoice or adjustment notes of a POS ticket; empty for a note */
             creditNotes: components["schemas"]["DocumentNote"][];
-            /** @description Notes issued against an invoice; empty for a note */
+            /** @description Debit notes of an invoice; empty for any other document */
             debitNotes: components["schemas"]["DocumentNote"][];
-            /** @description What credit notes can still take; only for invoices */
+            /** @description What the credit or adjustment notes can still take; null for a note */
             balance: number | null;
-            /** @description The invoice a note corrects */
+            /** @description The invoice or POS ticket a note corrects */
             invoice: ((components["schemas"]["DocumentInvoice"] | null) | null) | components["schemas"]["DocumentInvoice"] | null;
             /** @description Correction concept of a note */
             concept: string | null;
@@ -4377,6 +4377,9 @@ export interface components {
             certificate: components["schemas"]["CertificateView"] | null;
             ranges: components["schemas"]["NumberingRangeView"][];
             testSet: components["schemas"]["TestSetProgressView"] | null;
+            /** @description The software the DIAN registered for POS tickets */
+            posSoftware: ((components["schemas"]["SoftwareView"] | null) | null) | components["schemas"]["SoftwareView"] | null;
+            posTestSet: components["schemas"]["TestSetProgressView"] | null;
         };
         /** @enum {string} */
         IssuerGap: "SOFTWARE_MISSING" | "CERTIFICATE_MISSING" | "CERTIFICATE_EXPIRED" | "INVOICE_RANGE_MISSING" | "INVOICE_RANGE_UNVERIFIED";
@@ -5329,10 +5332,14 @@ export interface components {
              */
             expYear: number;
         };
+        /** @enum {string} */
+        SoftwarePurpose: "INVOICING" | "POS";
         SoftwareRequest: {
             softwareId: string;
             pin: string;
             testSetId?: string;
+            /** @description What the DIAN registered the software for; INVOICING when it is not said */
+            purpose?: components["schemas"]["SoftwarePurpose"];
         };
         SoftwareView: {
             softwareId: string;
